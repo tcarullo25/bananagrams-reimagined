@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { displayedBoard, type BoardAction } from '../lib/board'
-import type { GameModeKind, RoomRole, RoomSettingsDto } from '../lib/contracts'
+import type { GameModeKind, PingKind, RoomRole, RoomSettingsDto } from '../lib/contracts'
 import { haptics, sound } from '../design'
 import { GameConnection } from '../lib/hub'
 import { rejectionMessage } from '../lib/messages'
@@ -54,6 +54,12 @@ export function useGameRoom() {
       }),
       conn.on('TvGrid', (grid) => dispatch({ type: 'tvGrid', grid })),
       conn.on('Scoreboard', (scoreboard) => dispatch({ type: 'scoreboard', scoreboard })),
+      conn.on('TeamPing', (p) => {
+        const text = { NeedVowel: 'needs a vowel!', NeedConsonant: 'needs a consonant!', Stuck: "is stuck!", LookHere: 'says look here!' }[p.kind]
+        showToast(`${p.fromName} ${text}`, 'info')
+        if (p.kind === 'LookHere' && p.cell) dispatch({ type: 'lookHere', x: p.cell.x, y: p.cell.y, from: p.fromName })
+        haptics.play('place')
+      }),
       conn.on('DrawHappened', (e) => {
         dispatch({ type: 'pool', poolCount: e.poolCount })
         dispatch({ type: 'drew', playerId: e.byPlayerId })
@@ -154,6 +160,17 @@ export function useGameRoom() {
     (playerId: number) => (conn ? conn.kick(playerId).catch((e: Error) => showToast(e.message)) : Promise.resolve()),
     [conn, showToast])
 
+  const setTeam = useCallback(
+    (playerId: number, team: number) => (conn ? conn.setTeam(playerId, team).catch((e: Error) => showToast(e.message)) : Promise.resolve()),
+    [conn, showToast])
+  const balanceTeams = useCallback(
+    () => (conn ? conn.balanceTeams().catch((e: Error) => showToast(e.message)) : Promise.resolve()),
+    [conn, showToast])
+  const ping = useCallback((kind: PingKind, cell: { x: number; y: number } | null = null) => {
+    if (!conn) return
+    conn.ping(kind, cell).then(() => showToast('Sent to your team', 'info'), (e: Error) => showToast(e.message))
+  }, [conn, showToast])
+
   /** Applies a board action optimistically and sends it. */
   const act = useCallback((action: BoardAction) => {
     if (!conn) return
@@ -196,6 +213,6 @@ export function useGameRoom() {
   return {
     ready: conn !== null, status, state, board, toast, showToast,
     clearToast: useCallback(() => setToast(null), []),
-    createRoom, join, leave, startRound, act, done, draw, updateSettings, kick, kicked,
+    createRoom, join, leave, startRound, act, done, draw, updateSettings, kick, kicked, setTeam, balanceTeams, ping,
   }
 }

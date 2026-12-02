@@ -183,6 +183,8 @@ Pick **Play Solo** (beat the clock), **Race the CPU**, or **Play with friends** 
 
 **Party mode (TV):** on a laptop plugged into the TV (or a smart-TV browser), open the game and pick **Host on a TV**. The TV shows a room code and a QR code; everyone joins on their phone. The first phone in is the VIP and runs the game; the TV just shows everyone's grid live, who drew, who's frozen, and the scoreboard (winner +3, anyone with 5 or fewer tiles left +1, first to 10 wins). Tap the speaker icon on the TV for sound. Phones must reach the server over your network (section 4).
 
+**Teams:** in the lobby the VIP sets **Teams** to 2, 3 or 4. Each team builds one shared grid while everyone keeps their own rack; anyone can move any tile on the team's grid. DRAW! and DONE! need every rack on the team empty. Quick buttons ping your teammates (Vowel? / Consonant? / Stuck), and **Look here** then a tap on the grid points them at a spot.
+
 **Playing with friends:** one person taps **Create a room** and gets a 4-letter code and an invite link. Everyone else opens the link, or taps **Play with friends** and types the code. The first person in is the **VIP**: they pick the settings (CPU players, starting tiles, pool, shortest word, what an invalid DONE costs), can remove players, and press **GO!**. Anyone who joins mid-round is dealt in next round. To play with people in the same house, everyone opens the address from section 4 on their phone.
 
 - Press **GO!** to get your tiles (21 by default; in Solo pick 11–30 on the start screen).

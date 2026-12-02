@@ -13,6 +13,8 @@ export interface SetupSettings {
   /** Party rooms only. */
   pointsToWin: number
   familyFilter: boolean
+  /** 0 = off; 2–4 teams (online rooms). */
+  teamCount: number
 }
 
 export type SetupKind = 'clock' | 'cpu' | 'online'
@@ -26,6 +28,7 @@ export const defaultSetup = (kind: SetupKind): SetupSettings => ({
   donePenalty: 'PartyFreeze',
   pointsToWin: 10,
   familyFilter: false,
+  teamCount: 0,
 })
 
 export const defaultHandSize = (players: number) => (players <= 4 ? 21 : players <= 6 ? 15 : 11)
@@ -43,6 +46,7 @@ export function toRoomSettings(s: SetupSettings, kind: SetupKind, players: numbe
     donePenalty: s.donePenalty,
     pointsToWin: s.pointsToWin,
     familyFilter: s.familyFilter,
+    teamCount: kind === 'online' ? s.teamCount : 0,
   }
 }
 
@@ -56,6 +60,7 @@ export function fromRoomSettings(dto: RoomSettingsDto): SetupSettings {
     donePenalty: dto.donePenalty ?? 'PartyFreeze',
     pointsToWin: dto.pointsToWin ?? 10,
     familyFilter: dto.familyFilter ?? false,
+    teamCount: dto.teamCount ?? 0,
   }
 }
 
@@ -92,7 +97,23 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
 
   return (
     <div className="grid w-full max-w-xs gap-5" data-testid="settings">
-      {kind !== 'clock' && (
+      {kind === 'online' && (
+        <fieldset>
+          <legend className="font-semibold">Teams</legend>
+          <div className="mt-2 grid grid-cols-4 gap-2">
+            {[0, 2, 3, 4].map((n) => (
+              <button key={n} type="button" disabled={readOnly} aria-pressed={value.teamCount === n}
+                aria-label={n === 0 ? 'No teams' : `${n} teams`}
+                onClick={() => set({ teamCount: n, cpuCount: n > 0 ? 0 : value.cpuCount })} className={chip(value.teamCount === n)}>
+                {n === 0 ? 'Off' : n}
+              </button>
+            ))}
+          </div>
+          {value.teamCount > 0 && <p className="mt-1.5 text-xs opacity-70">Each team builds one grid together; everyone keeps their own rack.</p>}
+        </fieldset>
+      )}
+
+      {kind !== 'clock' && value.teamCount === 0 && (
         <fieldset>
           <legend className="font-semibold">{kind === 'cpu' ? 'Opponents' : 'CPU players'}</legend>
           <div className={`mt-2 grid gap-2 ${cpuChoices.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>

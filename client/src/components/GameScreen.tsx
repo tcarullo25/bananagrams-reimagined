@@ -50,6 +50,12 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const frozen = frozenFor > 0
   const participants = snapshot.players.filter((p) => p.status === 'Active').length || 1
   const primary: 'DRAW!' | 'DONE!' = !isSolo && state.poolCount >= participants ? 'DRAW!' : 'DONE!'
+  // Teams: DRAW!/DONE! also wait for every teammate's rack to be empty.
+  const myTeam = snapshot.players.find((p) => p.id === me)?.team ?? null
+  const teammatesLeft = myTeam === null ? 0 : snapshot.players
+    .filter((p) => p.team === myTeam && p.id !== me && p.status === 'Active').reduce((n, p) => n + p.rackCount, 0)
+  const [lookMode, setLookMode] = useState(false)
+  const lookHere = useFlash(state.lookHere, 5000)
 
   const interaction = useTileInteraction({
     grid, board, act: room.act, enabled: playing && !frozen,
@@ -67,7 +73,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     else room.showToast('Drag a tile onto SWAP, or select one first.', 'info')
   }, [interaction.selection, room])
 
-  const primaryReady = board.rack.length === 0 && playing && !frozen
+  const primaryReady = board.rack.length === 0 && teammatesLeft === 0 && playing && !frozen
   const keyboard = useKeyboardPlay({
     board, rack, act: room.act, grid,
     enabled: playing && !frozen,
@@ -80,9 +86,10 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   })
 
   const onCellTap = useCallback((cell: { x: number; y: number }) => {
+    if (lookMode) { room.ping('LookHere', cell); setLookMode(false); return }
     if (interaction.selection || !keyboard.active) interaction.tapCell(cell)
     else keyboard.clickCell(cell)
-  }, [interaction, keyboard])
+  }, [interaction, keyboard, lookMode, room])
 
   const returnAll = () => {
     for (const t of board.grid) room.act({ kind: 'return', tileId: t.id })
@@ -118,7 +125,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   return (
     <main className="h-dvh bg-table flex flex-col overflow-hidden overscroll-none select-none">
       {topBar}
-      {!isSolo && <OpponentStrip players={snapshot.players} me={me} />}
+      {!isSolo && <OpponentStrip players={snapshot.players} me={me} myTeam={myTeam} />}
       {frozen && (
         <div className="flex items-center justify-center gap-2 bg-player-2 py-1.5 font-bold" role="status" data-testid="frozen">
           <Icon name="snowflake" title="Frozen" /> Frozen for {frozenFor}s: fix your grid, then try DONE again
@@ -133,9 +140,22 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         fitKey={game?.round}
         cursor={keyboard.active && playing ? keyboard.cursor : null}
         shake={state.shake}
+        marker={lookHere}
         onCellTap={onCellTap}
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
       />
+      {myTeam !== null && playing && (
+        <div className="flex justify-center gap-1.5 overflow-x-auto px-3.5 pt-1.5 text-sm" data-testid="pings">
+          {([['NeedVowel', 'Vowel?', 'Need a vowel'], ['NeedConsonant', 'Consonant?', 'Need a consonant'], ['Stuck', 'Stuck', "I'm stuck"]] as const).map(([kind, short, full]) => (
+            <button key={kind} type="button" onClick={() => room.ping(kind)} aria-label={full} title={full}
+              className="shrink-0 rounded-full bg-black/25 px-3 py-1.5 font-semibold active:bg-black/40">{short}</button>
+          ))}
+          <button type="button" aria-pressed={lookMode} onClick={() => setLookMode((v) => !v)}
+            className={`shrink-0 rounded-full px-3 py-1.5 font-semibold ${lookMode ? 'bg-action text-ink' : 'bg-black/25 active:bg-black/40'}`}>
+            {lookMode ? 'Tap a spot…' : 'Look here'}
+          </button>
+        </div>
+      )}
       <ActionBar
         poolCount={state.poolCount}
         primary={primary}
@@ -158,7 +178,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         onAlphabetize={() => setRackOrder(null)}
         onReturnAll={() => setConfirmReturnAll(true)}
         onShowKeys={keyboard.active ? () => keyboard.setShowHelp(true) : undefined}
-        emptyHint={playing ? `press ${primary}` : undefined}
+        emptyHint={!playing ? undefined : teammatesLeft > 0 ? `waiting for your team (${teammatesLeft} left)` : `press ${primary}`}
       />
 
       {interaction.drag && (
@@ -211,11 +231,23 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       )}
 
       {phase === 'Ended' && state.results && (
-        <ResultsView results={state.results} me={me} solo={isSolo} actions={resultsActions} scoreboard={state.scoreboard} />
+        <ResultsView results={state.results} me={me} myTeam={myTeam} solo={isSolo} actions={resultsActions} scoreboard={state.scoreboard} />
       )}
 
       <ConnectionBanner status={room.status} />
       <Toast toast={room.toast} onClear={room.clearToast} />
     </main>
   )
+}
+
+/** Shows a value for `ms` after it changes (e.g. a teammate's "look here"), then null. */
+function useFlash<T>(value: T | null, ms: number): T | null {
+  const [shown, setShown] = useState<T | null>(null)
+  useEffect(() => {
+    if (value === null) return
+    setShown(value)
+    const t = setTimeout(() => setShown(null), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return shown
 }

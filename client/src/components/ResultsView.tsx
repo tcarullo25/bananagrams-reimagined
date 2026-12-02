@@ -6,6 +6,8 @@ import { formatClock } from '../lib/board'
 interface Props {
   results: RoundResultsDto
   me: number | null
+  /** Teams: my team number, so a team win reads "Your team wins!". */
+  myTeam?: number | null
   /** Solo is a race against the clock; otherwise a race against other players. */
   solo: boolean
   /** Buttons (or a waiting message) under the results; differs for solo, the VIP and everyone else. */
@@ -14,11 +16,12 @@ interface Props {
   scoreboard?: ScoreboardDto | null
 }
 
-export function ResultsView({ results, me, solo, actions, scoreboard }: Props) {
+export function ResultsView({ results, me, myTeam = null, solo, actions, scoreboard }: Props) {
   const won = results.winnerPlayerId != null
-  const iWon = won && results.winnerPlayerId === me
+  const teamWin = results.winnerTeam != null
+  const iWon = won && (teamWin ? results.winnerTeam === myTeam : results.winnerPlayerId === me)
   const title = solo ? (won ? 'Solved!' : 'Round over')
-    : iWon ? 'You win!' : won ? `${results.winnerName} wins` : 'Round over'
+    : iWon ? (teamWin ? 'Your team wins!' : 'You win!') : won ? `${results.winnerName} wins` : 'Round over'
   const words = results.winningWords.length
   return (
     <TableSurface className="fixed inset-0 z-40 overflow-y-auto p-4" role="dialog" aria-modal aria-label="Results">

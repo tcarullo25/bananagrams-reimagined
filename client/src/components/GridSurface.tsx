@@ -28,6 +28,8 @@ interface Props {
   cursor?: { x: number; y: number; dir: 'across' | 'down' } | null
   /** The tile whose move was just refused; a new `n` replays its shake. */
   shake?: { tileId: number; n: number } | null
+  /** Teams: a teammate's "look here" cell, pulsing for a few seconds. */
+  marker?: { x: number; y: number; from: string; n: number } | null
   onCellTap: (cell: { x: number; y: number }) => void
   onTilePointerDown: (e: React.PointerEvent, tile: PlacedTileDto) => void
 }
@@ -57,7 +59,7 @@ type Gesture =
  * double-tap empty space to recenter. Tiles are DOM elements in a transformed layer.
  */
 export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function GridSurface(
-  { tiles, selectedId, draggingId, hasSelection, fitKey, cursor, shake, onCellTap, onTilePointerDown }, ref,
+  { tiles, selectedId, draggingId, hasSelection, fitKey, cursor, shake, marker, onCellTap, onTilePointerDown }, ref,
 ) {
   // Tiles already on the grid at first render (a reconnect) shouldn't all bounce in.
   const settled = useRef(false)
@@ -217,6 +219,11 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
       >
         <DotGrid near={tiles} />
+        {marker && (
+          <div key={marker.n} data-testid="look-here" data-cell={`${marker.x},${marker.y}`} aria-label={`${marker.from} says look here`}
+            className="pointer-events-none absolute z-20 animate-ping rounded-full border-4 border-action motion-reduce:animate-none"
+            style={{ left: marker.x * CELL - 6, top: marker.y * CELL - 6, width: CELL + 12, height: CELL + 12, animationIterationCount: 4 }} />
+        )}
         {cursor && (
           <div
             data-testid="cursor"

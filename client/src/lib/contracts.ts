@@ -20,6 +20,8 @@ export interface RoomSettingsDto {
   /** Classic only: computer opponents (0–3). */
   cpuOpponents?: number
   cpuDifficulty?: CpuDifficulty
+  /** 0 = everyone for themselves; 2–4 = teams sharing a grid per team. */
+  teamCount?: number
   /** Party only: first to this many points wins the match (5–30, default 10). */
   pointsToWin?: number
 }
@@ -44,7 +46,12 @@ export interface PlayerDto {
   rackCount: number
   gridCount: number
   frozenUntilUtc?: string | null
+  /** Team number (1–4) when teams are on. */
+  team?: number | null
 }
+
+export type PingKind = 'NeedVowel' | 'NeedConsonant' | 'Stuck' | 'LookHere'
+export interface TeamPingDto { fromPlayerId: number; fromName: string; kind: PingKind; cell: CellDto | null }
 
 /** A player's grid: only the TV host and spectators receive these. */
 export interface OwnerGridDto { playerId: number; version: number; tiles: PlacedTileDto[] }
@@ -78,6 +85,8 @@ export interface RoundResultsDto {
   longestWord: LongestWordDto | null
   fastestDraw: FastestDrawDto | null
   elapsedSeconds: number
+  /** Teams: the winning team number. */
+  winnerTeam?: number | null
 }
 
 export interface RoomSnapshotDto {
@@ -120,4 +129,5 @@ export interface ServerEvents {
   Kicked: string
   TvGrid: OwnerGridDto
   Scoreboard: ScoreboardDto
+  TeamPing: TeamPingDto
 }

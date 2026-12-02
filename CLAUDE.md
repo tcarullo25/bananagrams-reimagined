@@ -100,6 +100,7 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `GridValidator.cs` | connectivity + maximal across/down runs |
 | `GameSettings.cs` | hand size, tile set, Done penalty, freeze length |
 | `GameState.cs` | all round state + `Fingerprint()` for determinism tests |
+| `TeamsMode.cs` | Teams: owner = team number; Draw/Done need the whole team's racks empty |
 | `IGameMode.cs`, `ClassicMode.cs` | mode rules: owners, participants, Draw / Swap / Done / Tick |
 | `Game.cs` | façade: `Start`, place/move/return/`MoveTiles`, Draw, Swap, Done, `RemovePlayer`, `Tick`, `DrainEvents` |
 | `GameEvents.cs`, `RoundResults.cs` | domain events and end-of-round results |
@@ -127,7 +128,11 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
   phones join by code/QR; panels show every grid live; scoreboard across rounds. `e2e/party.spec.ts`
   plays three rounds with a TV, two phones and a spectator, checking the scoreboard carries over. The
   acceptance criterion also asks for a real party (4+ phones and a TV): needs the user.
-- Next: **M4** Teams.
+- **M4 Teams: done.** Teams is a room setting (`TeamCount` 0 or 2–4), usable with or without a TV.
+  `e2e/teams.spec.ts` plays 2v2 on four phones to a team win and covers edge cases 9 and 10, pings and
+  "Look here"; engine tests cover 9 and 10 with the real `TeamsMode` (`SharedGridMode` in TestKit is now
+  redundant but harmless).
+- Next: **M5** Co-op ("Build Together").
 
 ### Deferred (not forgotten)
 
@@ -254,6 +259,15 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     by default for rooms created by `/host`. "Just watch" on /join (or joining a full room) = spectator
     with the TV view. Phones get "Look at the TV!" in the lobby and on others' Draws.
 40. **TV sound** is off until someone presses the speaker button (browsers block autoplay anyway).
+
+41. **Teams (M4)** is a setting, not a mode: `RoomSettingsDto.TeamCount` 0/2/3/4 in Classic or Party
+    rooms. Turning it on balances players; the VIP moves players (`SetTeam`) or shuffles
+    (`BalanceTeams`); late joiners go to the smallest team; a round needs players on ≥ 2 teams.
+    Engine `TeamsMode`: Swap from your own rack only; Party freeze freezes only the presser; Strict
+    puts the whole team out. Results name the team ("Team 1 (Maya & Leo)"); Party points go to every
+    member (+3 for the winning team; +1 if the team has ≤ 5 tiles left between them). CPUs and teams
+    don't mix yet (the server refuses both at once). Pings: NeedVowel / NeedConsonant / Stuck /
+    LookHere(cell), to teammates only, rate-limited with game actions. The TV shows one panel per team.
 
 ## Open questions (for the user)
 

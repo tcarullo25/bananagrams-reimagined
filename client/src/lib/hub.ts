@@ -1,6 +1,6 @@
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr'
 import type {
-  CreateRoomResult, GameModeKind, JoinRoomResult, RoomRole, RoomSettingsDto, ServerEvents, TileMoveDto,
+  CreateRoomResult, GameModeKind, JoinRoomResult, PingKind, RoomRole, RoomSettingsDto, ServerEvents, TileMoveDto,
 } from './contracts'
 
 /** Typed wrapper around the SignalR hub (contract: DESIGN.md §8.5). */
@@ -40,6 +40,9 @@ export class GameConnection {
   startRound = () => this.invoke<void>('StartRound')
   updateSettings = (settings: RoomSettingsDto) => this.invoke<void>('UpdateSettings', settings)
   kick = (playerId: number) => this.invoke<void>('Kick', playerId)
+  setTeam = (playerId: number, team: number) => this.invoke<void>('SetTeam', playerId, team)
+  balanceTeams = () => this.invoke<void>('BalanceTeams')
+  ping = (kind: PingKind, cell: { x: number; y: number } | null) => this.invoke<void>('Ping', kind, cell)
   leaveRoom = () => this.invoke<void>('LeaveRoom')
 
   placeTile = (id: string, tileId: number, x: number, y: number) => this.invoke<void>('PlaceTile', id, tileId, x, y)

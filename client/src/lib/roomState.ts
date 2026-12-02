@@ -24,6 +24,8 @@ export interface RoomState {
   scoreboard: ScoreboardDto | null
   /** Who drew last (`n` changes every Draw), for the TV spotlight. */
   lastDraw: { playerId: number; n: number } | null
+  /** Teams: a teammate's "Look here" (`n` changes each time). */
+  lookHere: { x: number; y: number; from: string; n: number } | null
 }
 
 export const initialRoomState: RoomState = {
@@ -40,6 +42,7 @@ export const initialRoomState: RoomState = {
   tvGrids: {},
   scoreboard: null,
   lastDraw: null,
+  lookHere: null,
 }
 
 export type RoomEvent =
@@ -58,6 +61,7 @@ export type RoomEvent =
   | { type: 'tvGrid'; grid: OwnerGridDto }
   | { type: 'scoreboard'; scoreboard: ScoreboardDto }
   | { type: 'drew'; playerId: number }
+  | { type: 'lookHere'; x: number; y: number; from: string }
   | { type: 'reset' }
 
 export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
@@ -127,6 +131,8 @@ export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
     }
     case 'scoreboard':
       return { ...state, scoreboard: e.scoreboard }
+    case 'lookHere':
+      return { ...state, lookHere: { x: e.x, y: e.y, from: e.from, n: (state.lookHere?.n ?? 0) + 1 } }
     case 'drew':
       return { ...state, lastDraw: { playerId: e.playerId, n: (state.lastDraw?.n ?? 0) + 1 } }
     case 'reset':

@@ -7,6 +7,7 @@ import { ResultsButton } from '../components/ResultsView'
 import { SettingsForm, fromRoomSettings, toRoomSettings } from '../components/SettingsForm'
 import { Toast } from '../components/Toast'
 import { ActionToken, Button, Icon, PlayerMarker, TableSurface, Tile } from '../design'
+import type { PlayerDto } from '../lib/contracts'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { session } from '../lib/session'
 
@@ -74,6 +75,7 @@ function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }) {
   const humans = snapshot.players.filter((p) => !p.isBot).length
   const vip = snapshot.players.find((p) => p.isVip)
   const enoughPlayers = snapshot.players.length >= 2
+  const teamCount = snapshot.settings.teamCount ?? 0
   const link = `${location.origin}/join/${snapshot.code}`
   const [copied, setCopied] = useState(false)
 
@@ -99,7 +101,23 @@ function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }) {
 
       <section className="mt-8 w-full max-w-xs">
         <h2 className="font-semibold">Players <span className="opacity-70">({snapshot.players.length}/8)</span></h2>
-        <ul className="mt-2 grid gap-1.5" data-testid="lobby-players">
+        {teamCount >= 2 && (
+          <div className="mt-2 grid gap-3" data-testid="lobby-teams">
+            {Array.from({ length: teamCount }, (_, i) => i + 1).map((team) => (
+              <div key={team} data-testid={`lobby-team-${team}`}>
+                <h3 className="flex items-center gap-2 text-sm font-bold"><PlayerMarker seat={team - 1} size={16} />Team {team}</h3>
+                <ul className="mt-1 grid gap-1">
+                  {snapshot.players.filter((p) => p.team === team).map((p) => (
+                    <TeamRow key={p.id} p={p} me={me.playerId} vipView={me.isVip} teamCount={teamCount}
+                      onMove={(t) => void room.setTeam(p.id, t)} />
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {me.isVip && <Button onClick={() => void room.balanceTeams()}>Shuffle teams</Button>}
+          </div>
+        )}
+        <ul className={`mt-2 grid gap-1.5 ${teamCount >= 2 ? 'sr-only' : ''}`} data-testid="lobby-players">
           {snapshot.players.map((p, seat) => (
             <li key={p.id} className="flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2">
               <PlayerMarker seat={seat} size={18} title={p.isBot ? 'CPU player' : 'Player'} />
@@ -146,6 +164,26 @@ function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }) {
       <ConnectionBanner status={room.status} />
       <Toast toast={room.toast} onClear={room.clearToast} />
     </TableSurface>
+  )
+}
+
+function TeamRow({ p, me, vipView, teamCount, onMove }: {
+  p: PlayerDto; me: number | null; vipView: boolean; teamCount: number; onMove: (team: number) => void
+}) {
+  return (
+    <li className="flex items-center gap-2 rounded-lg bg-black/25 px-3 py-1.5" data-testid={`team-player-${p.name}`}>
+      <span className="font-semibold">{p.name}</span>
+      {p.id === me && <span className="text-xs opacity-70">(you)</span>}
+      {p.isVip && <span className="rounded bg-action px-1.5 text-xs font-black text-ink">VIP</span>}
+      {vipView && (
+        <span className="ml-auto flex gap-1">
+          {Array.from({ length: teamCount }, (_, i) => i + 1).filter((t) => t !== p.team).map((t) => (
+            <button key={t} type="button" onClick={() => onMove(t)} aria-label={`Move ${p.name} to team ${t}`}
+              className="rounded bg-black/30 px-2 text-xs font-bold active:bg-black/50">→{t}</button>
+          ))}
+        </span>
+      )}
+    </li>
   )
 }
 

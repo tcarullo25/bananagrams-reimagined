@@ -96,7 +96,23 @@ function TvLobby({ room, joinPath }: { room: GameRoom; joinPath: string }) {
 function TvPanels({ room }: { room: GameRoom }) {
   const { state } = room
   const snapshot = state.snapshot!
-  const players = snapshot.players.filter((p) => p.status !== 'Waiting')
+  const all = snapshot.players.filter((p) => p.status !== 'Waiting')
+  // Teams: one panel per team (they share a grid), named for the team.
+  const teams = [...new Set(all.map((p) => p.team).filter((t): t is number => t != null))].sort()
+  const players: (PlayerDto & { seatOverride?: number })[] = teams.length >= 2
+    ? teams.map((t) => {
+      const members = all.filter((p) => p.team === t)
+      return {
+        ...members[0],
+        name: `Team ${t}`,
+        isVip: members.some((m) => m.isVip),
+        rackCount: members.reduce((n, m) => n + m.rackCount, 0),
+        status: members.some((m) => m.status === 'Active') ? 'Active' : members[0].status,
+        seatOverride: t - 1,
+        members: members.map((m) => m.name).join(' & '),
+      } as PlayerDto & { seatOverride: number }
+    })
+    : all
   const n = players.length
   const narrow = typeof window !== 'undefined' && window.innerWidth < 700
   const cols = narrow ? (n > 1 ? 2 : 1) : n <= 2 ? n : n <= 4 ? 2 : n <= 6 ? 3 : 4
@@ -104,7 +120,8 @@ function TvPanels({ room }: { room: GameRoom }) {
   return (
     <main className="grid flex-1 gap-[0.8em] p-[0.8em] pt-0" style={{ gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }} data-testid="tv-panels">
       {players.map((p) => (
-        <Panel key={p.id} player={p} seat={snapshot.players.indexOf(p)} room={room} spotlight={spotlight === p.id} />
+        <Panel key={p.id} player={p} seat={p.seatOverride ?? snapshot.players.indexOf(p)} room={room}
+          spotlight={spotlight !== null && (spotlight === p.id || (p.team != null && snapshot.players.find((x) => x.id === spotlight)?.team === p.team))} />
       ))}
     </main>
   )
