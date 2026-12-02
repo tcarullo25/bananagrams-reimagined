@@ -23,6 +23,8 @@ public sealed record RoomSettingsDto
     /// <summary>Classic only: computer opponents added to the room (0–3).</summary>
     public int CpuOpponents { get; init; }
     public string CpuDifficulty { get; init; } = "Medium";         // Easy | Medium | Hard
+    /// <summary>0 = everyone for themselves; 2–4 = teams sharing a grid per team (DESIGN.md §4.4).</summary>
+    public int TeamCount { get; init; }
     /// <summary>Party only: first to this many points wins the match (5–30).</summary>
     public int PointsToWin { get; init; } = 10;
     /// <summary>Testing only (TileParty:AllowTestTiles): the exact tiles in the set, e.g. "QUIZZED".</summary>
@@ -38,7 +40,12 @@ public sealed record CellDto(int X, int Y);
 public sealed record TileMoveDto(int TileId, int X, int Y);
 
 public sealed record PlayerDto(int Id, string Name, bool IsVip, bool IsBot, bool Connected, string Status, int RackCount, int GridCount,
-    DateTimeOffset? FrozenUntilUtc = null);
+    DateTimeOffset? FrozenUntilUtc = null,
+    /// <summary>Team number (1–4) when teams are on.</summary>
+    int? Team = null);
+
+/// <summary>Teams: a quick ping to teammates. Kinds: NeedVowel, NeedConsonant, Stuck, LookHere (with a cell).</summary>
+public sealed record TeamPingDto(int FromPlayerId, string FromName, string Kind, CellDto? Cell);
 
 /// <summary>A player's grid, for the TV and spectators (never sent to other players mid-round).</summary>
 public sealed record OwnerGridDto(int PlayerId, int Version, IReadOnlyList<PlacedTileDto> Tiles);
@@ -71,7 +78,9 @@ public sealed record RoundResultsDto(
     IReadOnlyList<TilesRemainingDto> TilesRemaining,
     LongestWordDto? LongestWord,
     FastestDrawDto? FastestDraw,
-    double ElapsedSeconds);
+    double ElapsedSeconds,
+    /// <summary>Teams: the winning team number.</summary>
+    int? WinnerTeam = null);
 
 public sealed record RoomSnapshotDto(
     string Code,
@@ -111,4 +120,5 @@ public static class ClientEvents
     /// <summary>To the TV group only, at most every 100 ms per player.</summary>
     public const string TvGrid = nameof(TvGrid);
     public const string Scoreboard = nameof(Scoreboard);
+    public const string TeamPing = nameof(TeamPing);
 }

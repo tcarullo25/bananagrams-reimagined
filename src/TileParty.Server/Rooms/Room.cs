@@ -104,6 +104,10 @@ public sealed class Room : IAsyncDisposable
     public Task UpdateSettingsAsync(string connectionId, RoomSettingsDto settings) =>
         RunAsync(() => UpdateSettings(connectionId, settings));
 
+    public Task SetTeamAsync(string connectionId, int playerId, int team) => RunAsync(() => SetTeam(connectionId, playerId, team));
+    public Task BalanceTeamsAsync(string connectionId) => RunAsync(() => BalanceTeams(connectionId, shuffle: true));
+    public Task PingAsync(string connectionId, string kind, CellDto? cell) => RunAsync(() => Ping(connectionId, kind, cell));
+
     /// <summary>VIP only. Removes a player (or CPU) from the room; a kicked human can rejoin with the code.</summary>
     public Task KickAsync(string connectionId, int playerId) => RunAsync(() => Kick(connectionId, playerId));
 
@@ -214,6 +218,7 @@ public sealed class Room : IAsyncDisposable
                 PlayerId = role == RoomRole.Player ? new PlayerId(_nextPlayerId++) : null,
             };
             _members.Add(existing);
+            if (TeamsOn && existing.Role == RoomRole.Player) existing.Team = SmallestTeam();
         }
 
         EmptySince = null;
@@ -256,6 +261,13 @@ public sealed class Room : IAsyncDisposable
         if (players.Count < MinPlayers) throw new RoomException($"Need at least {MinPlayers} players.");
 
         IGameMode mode = Mode == GameModeKind.Solo ? new SoloMode() : new ClassicMode();
+        if (TeamsOn)
+        {
+            var inRound = _members.Where(m => m.PlayerId is { } id && players.Contains(id)).ToList();
+            foreach (var m in inRound.Where(m => m.Team is null || m.Team > Settings.TeamCount)) m.Team = SmallestTeam();
+            if (inRound.Select(m => m.Team).Distinct().Count() < 2) throw new RoomException("Teams need players on at least two teams.");
+            mode = new TeamsMode(inRound.ToDictionary(m => m.PlayerId!.Value, m => m.Team!.Value));
+        }
         var settings = BuildEngineSettings(Settings, _options, players.Count, Mode, clampPool: true);
         IWordList words = Settings.FamilyFilter ? _words.FamilyFiltered : _words.Standard;
 
@@ -293,13 +305,70 @@ public sealed class Room : IAsyncDisposable
 
         bool botsChanged = settings.CpuOpponents != Settings.CpuOpponents
             || ParseDifficulty(settings.CpuDifficulty) != ParseDifficulty(Settings.CpuDifficulty);
+        bool teamsChanged = settings.TeamCount != Settings.TeamCount;
         Settings = settings;
         if (botsChanged)
         {
             _members.RemoveAll(m => m.IsBot);
             AddBots();
         }
+        if (teamsChanged) BalanceTeams(connectionId, shuffle: false);
         BroadcastSnapshots();
+    }
+
+    // ---- Teams ------------------------------------------------------------------------------------
+
+    private bool TeamsOn => Settings.TeamCount >= 2;
+
+    private int SmallestTeam() =>
+        Enumerable.Range(1, Settings.TeamCount)
+            .OrderBy(t => _members.Count(m => m.Role == RoomRole.Player && m.Team == t)).ThenBy(t => t).First();
+
+    private void SetTeam(string connectionId, int playerId, int team)
+    {
+        RequireVipBetweenRounds(connectionId);
+        if (!TeamsOn) throw new RoomException("Turn teams on first.");
+        if (team < 1 || team > Settings.TeamCount) throw new RoomException($"Pick a team from 1 to {Settings.TeamCount}.");
+        var target = _members.Find(m => m.PlayerId?.Value == playerId && m.Role == RoomRole.Player) ?? throw new RoomException("No such player.");
+        target.Team = team;
+        BroadcastSnapshots();
+    }
+
+    /// <summary>Spreads players evenly over the teams (shuffled for "Shuffle teams"); clears teams when off.</summary>
+    private void BalanceTeams(string connectionId, bool shuffle)
+    {
+        RequireVipBetweenRounds(connectionId);
+        var players = _members.Where(m => m.Role == RoomRole.Player).ToList();
+        if (!TeamsOn) { players.ForEach(m => m.Team = null); BroadcastSnapshots(); return; }
+        if (shuffle) players = players.OrderBy(_ => _seedSource()).ToList();
+        for (int i = 0; i < players.Count; i++) players[i].Team = i % Settings.TeamCount + 1;
+        BroadcastSnapshots();
+    }
+
+    private static readonly HashSet<string> PingKinds = ["NeedVowel", "NeedConsonant", "Stuck", "LookHere"];
+
+    /// <summary>A quick ping to the sender's teammates (no free-text chat in v1).</summary>
+    private void Ping(string connectionId, string kind, CellDto? cell)
+    {
+        var from = _members.Find(m => m.ConnectionId == connectionId);
+        if (from?.Team is not { } team || Phase != RoomPhase.Playing) return;
+        if (!PingKinds.Contains(kind)) throw new RoomException("Unknown ping.");
+        var dto = new TeamPingDto(from.PlayerId!.Value.Value, from.Name, kind, kind == "LookHere" ? cell : null);
+        foreach (var mate in _members.Where(m => m.Team == team && m != from && m.ConnectionId is not null))
+            ToConnection(mate.ConnectionId, ClientEvents.TeamPing, dto);
+    }
+
+    private void RequireVipBetweenRounds(string connectionId)
+    {
+        var member = _members.Find(m => m.ConnectionId == connectionId) ?? throw new RoomException("You are not in this room.");
+        if (member != Vip) throw new RoomException("Only the VIP can change teams.");
+        if (Phase == RoomPhase.Playing) throw new RoomException("Teams can change between rounds.");
+    }
+
+    private string TeamLabel(int team)
+    {
+        var names = _members.Where(m => m.Team == team && m.Role == RoomRole.Player).Select(m => m.Name).ToList();
+        return names.Count == 0 ? $"Team {team}" : $"Team {team} ({string.Join(" & ", names)})";
     }
 
     private void Kick(string connectionId, int playerId)
@@ -567,7 +636,10 @@ public sealed class Room : IAsyncDisposable
         _lastPoints.Clear();
         foreach (var p in _game!.State.Players)
         {
-            int pts = p.Id == r.WinningPlayer ? 3 : p.IsActive && p.Rack.Count <= 5 ? 1 : 0;
+            // Teams: the whole winning team gets 3; a team "close to finishing" has ≤ 5 tiles left between them.
+            bool won = r.Winner is { } w && p.Owner == w && (TeamsOn || p.Id == r.WinningPlayer);
+            int left = TeamsOn ? _game.State.Players.Where(x => x.Owner == p.Owner).Sum(x => x.Rack.Count) : p.Rack.Count;
+            int pts = won ? 3 : p.IsActive && left <= 5 ? 1 : 0;
             _lastPoints[p.Id] = pts;
             _scores[p.Id] = _scores.GetValueOrDefault(p.Id) + pts;
         }
@@ -618,7 +690,7 @@ public sealed class Room : IAsyncDisposable
             var p = _game?.State.FindPlayer(x.PlayerId!.Value);
             return new PlayerDto(x.PlayerId!.Value.Value, x.Name, x == Vip, x.IsBot, x.IsBot || x.ConnectionId is not null,
                 p?.Status.ToString() ?? "Waiting", p?.Rack.Count ?? 0, p is null ? 0 : _game!.State.GridOf(p).Count,
-                p?.FrozenUntil);
+                p?.FrozenUntil, x.Team);
         }).ToList();
 
     private RoundResultsDto BuildResults(RoundResults r)
@@ -629,13 +701,14 @@ public sealed class Room : IAsyncDisposable
         return new RoundResultsDto(
             _round,
             r.WinningPlayer?.Value,
-            r.WinningPlayer is { } wp ? NameOf(wp) : null,
+            r.WinningPlayer is { } wp ? (TeamsOn && r.Winner is { } wt ? TeamLabel(wt.Value) : NameOf(wp)) : null,
             winnerGrid,
             r.WinningWords.Select(x => new WordDto(x.Text, x.Direction.ToString(), x.Cells.Select(c => new CellDto(c.X, c.Y)).ToList())).ToList(),
             r.TilesRemaining.Select(kv => new TilesRemainingDto(kv.Key.Value, NameOf(kv.Key), kv.Value)).ToList(),
             r.LongestWord is { } l ? new LongestWordDto(l.Word, longestPlayer?.Id.Value, longestPlayer is null ? null : NameOf(longestPlayer.Id)) : null,
             r.FastestDraw is { } f ? new FastestDrawDto(f.Player.Value, NameOf(f.Player), f.Duration.TotalSeconds) : null,
-            r.Elapsed.TotalSeconds);
+            r.Elapsed.TotalSeconds,
+            TeamsOn && r.Winner is { } team ? team.Value : null);
     }
 
     private static IReadOnlyList<TileDto> RackDto(PlayerState p) =>
@@ -681,6 +754,9 @@ public sealed class Room : IAsyncDisposable
 
         if (dto.CpuOpponents is < 0 or > 3) throw new RoomException("Choose 0–3 CPU opponents.");
         if (dto.CpuOpponents > 0 && mode == GameModeKind.Solo) throw new RoomException("CPU opponents need a Classic room.");
+        if (dto.TeamCount is not (0 or 2 or 3 or 4)) throw new RoomException("Teams: off, or 2–4 teams.");
+        if (dto.TeamCount > 0 && mode == GameModeKind.Solo) throw new RoomException("Solo has no teams.");
+        if (dto.TeamCount > 0 && dto.CpuOpponents > 0) throw new RoomException("CPU players can't join teams yet. Remove them, or turn teams off.");
         if (mode == GameModeKind.Party && dto.PointsToWin is < 5 or > 30) throw new RoomException("Points to win must be 5–30.");
 
         var settings = new GameSettings
@@ -727,6 +803,8 @@ public sealed class Room : IAsyncDisposable
         public PlayerId? PlayerId { get; init; }
         /// <summary>Set for CPU players.</summary>
         public BotDifficulty? Bot { get; init; }
+        /// <summary>Team number when teams are on.</summary>
+        public int? Team { get; set; }
         public bool IsBot => Bot is not null;
         public string? ConnectionId { get; set; } = connectionId;
         public DateTimeOffset? DisconnectedAt { get; set; }

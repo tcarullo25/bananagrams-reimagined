@@ -31,6 +31,16 @@ public sealed class GameHub(RoomManager rooms, HubRateLimiter limiter) : Hub
 
     public Task UpdateSettings(RoomSettingsDto settings) => Guard(() => Current().UpdateSettingsAsync(Context.ConnectionId, settings));
 
+    public Task SetTeam(int playerId, int team) => Guard(() => Current().SetTeamAsync(Context.ConnectionId, playerId, team));
+
+    public Task BalanceTeams() => Guard(() => Current().BalanceTeamsAsync(Context.ConnectionId));
+
+    public Task Ping(string kind, CellDto? cell) => Guard(() =>
+    {
+        if (!limiter.TryTake(Context.ConnectionId)) throw new RoomException("Slow down!");
+        return Current().PingAsync(Context.ConnectionId, kind, cell);
+    });
+
     public Task Kick(int playerId) => Guard(() => Current().KickAsync(Context.ConnectionId, playerId));
 
     public Task PlaceTile(string clientActionId, int tileId, int x, int y) =>
