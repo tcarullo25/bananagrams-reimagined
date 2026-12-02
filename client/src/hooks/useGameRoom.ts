@@ -1,0 +1,146 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { displayedBoard, type BoardAction } from '../lib/board'
+import type { GameModeKind, RoomRole, RoomSettingsDto } from '../lib/contracts'
+import { GameConnection } from '../lib/hub'
+import { rejectionMessage } from '../lib/messages'
+import { initialRoomState, roomReducer } from '../lib/roomState'
+import { session } from '../lib/session'
+
+export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected'
+
+export interface Toast { id: number; text: string; tone: 'error' | 'info' }
+
+const haptic = (ms: number | number[]) => navigator.vibrate?.(ms)
+
+let actionCounter = 0
+const nextActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}`
+
+/**
+ * Owns one SignalR connection and the state of the room it has joined.
+ * Board actions are applied optimistically and rolled back when the server rejects them.
+ */
+export function useGameRoom() {
+  const [conn, setConn] = useState<GameConnection | null>(null)
+  const [state, dispatch] = useReducer(roomReducer, initialRoomState)
+  const [status, setStatus] = useState<ConnectionStatus>('connecting')
+  const [toast, setToast] = useState<Toast | null>(null)
+  const joined = useRef<{ code: string; name: string; role: RoomRole } | null>(null)
+
+  const showToast = useCallback((text: string, tone: Toast['tone'] = 'error') => {
+    setToast({ id: Date.now(), text, tone })
+  }, [])
+
+  useEffect(() => {
+    // One connection per mount (StrictMode mounts twice in dev; each gets its own).
+    const conn = new GameConnection()
+    let alive = true
+    const set = (st: ConnectionStatus) => { if (alive) setStatus(st) }
+    setConn(conn)
+    const offs = [
+      conn.on('RoomSnapshot', (s) => dispatch({ type: 'snapshot', snapshot: s, newRound: false, receivedAt: Date.now() })),
+      conn.on('RoundStarted', (s) => dispatch({ type: 'snapshot', snapshot: s, newRound: true, receivedAt: Date.now() })),
+      conn.on('RackChanged', (rack) => dispatch({ type: 'rack', rack })),
+      conn.on('GridChanged', (grid) => dispatch({ type: 'grid', grid })),
+      conn.on('SwapHappened', (e) => dispatch({ type: 'pool', poolCount: e.poolCount })),
+      conn.on('DrawHappened', (e) => dispatch({ type: 'pool', poolCount: e.poolCount })),
+      conn.on('ActionAck', (id) => dispatch({ type: 'ack', id })),
+      conn.on('ActionRejected', (r) => {
+        dispatch({ type: 'rejected', rejection: r })
+        haptic([30, 40, 30])
+        showToast(rejectionMessage(r))
+      }),
+      conn.on('RoundEnded', (results) => {
+        dispatch({ type: 'ended', results })
+        setToast(null)
+        haptic([20, 30, 60])
+      }),
+    ]
+
+    conn.hub.onreconnecting(() => set('reconnecting'))
+    conn.hub.onreconnected(async () => {
+      set('connected')
+      const j = joined.current
+      if (j) {
+        try { await conn.joinRoom(j.code, j.name, j.role, session.token(j.code)) }
+        catch (e) { showToast((e as Error).message) }
+      }
+    })
+    conn.hub.onclose(() => set('disconnected'))
+
+    conn.start().then(() => set('connected'), () => set('disconnected'))
+    return () => {
+      alive = false
+      offs.forEach((off) => off())
+      void conn.stop()
+    }
+  }, [showToast])
+
+  const ensureStarted = useCallback(async () => {
+    if (!conn) throw new Error('Still connecting…')
+    await conn.start()
+    setStatus('connected')
+    return conn
+  }, [conn])
+
+  const join = useCallback(async (code: string, name: string, role: RoomRole) => {
+    const c = await ensureStarted()
+    const result = await c.joinRoom(code, name, role, session.token(code))
+    session.saveToken(code, result.playerToken)
+    joined.current = { code, name, role }
+    return result
+  }, [ensureStarted])
+
+  const createRoom = useCallback(async (mode: GameModeKind, settings: RoomSettingsDto) => {
+    const c = await ensureStarted()
+    return c.createRoom(mode, settings)
+  }, [ensureStarted])
+
+  const leave = useCallback(async () => {
+    joined.current = null
+    dispatch({ type: 'reset' })
+    if (conn?.connected) await conn.leaveRoom().catch(() => {})
+  }, [conn])
+
+  const startRound = useCallback(
+    () => (conn ? conn.startRound().catch((e: Error) => showToast(e.message)) : Promise.resolve()),
+    [conn, showToast])
+
+  /** Applies a board action optimistically and sends it. */
+  const act = useCallback((action: BoardAction) => {
+    if (!conn) return
+    const id = nextActionId()
+    dispatch({ type: 'pending', action: { id, action } })
+    haptic(8)
+    const send = (() => {
+      switch (action.kind) {
+        case 'place': return conn.placeTile(id, action.tileId, action.x, action.y)
+        case 'move': return conn.moveTile(id, action.tileId, action.x, action.y)
+        case 'return': return conn.returnTile(id, action.tileId)
+        case 'moveMany': return conn.moveTiles(id, action.moves)
+        case 'swap': return conn.swap(id, action.tileId)
+      }
+    })()
+    send.catch((e: Error) => {
+      dispatch({ type: 'dropped', id })
+      showToast(e.message)
+    })
+  }, [conn, showToast])
+
+  const done = useCallback(() => {
+    if (!conn) return
+    const id = nextActionId()
+    dispatch({ type: 'done-sent', id })
+    conn.done(id).catch((e: Error) => {
+      dispatch({ type: 'dropped', id })
+      showToast(e.message)
+    })
+  }, [conn, showToast])
+
+  const board = useMemo(() => displayedBoard(state.server, state.pending), [state.server, state.pending])
+
+  return {
+    ready: conn !== null, status, state, board, toast, showToast,
+    clearToast: useCallback(() => setToast(null), []),
+    createRoom, join, leave, startRound, act, done,
+  }
+}

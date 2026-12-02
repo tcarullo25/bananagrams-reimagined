@@ -1,0 +1,98 @@
+// Hand-maintained mirror of src/TileParty.Server/Contracts/Contracts.cs. Keep both in sync.
+
+export type GameModeKind = 'Solo' | 'Classic'
+export type RoomRole = 'Player' | 'Host' | 'Spectator'
+export type RoomPhase = 'Lobby' | 'Playing' | 'Ended'
+
+export interface RoomSettingsDto {
+  handSize?: number | null
+  tileSet?: 'Standard' | 'Double'
+  donePenalty?: 'PartyFreeze' | 'Strict'
+  freezeSeconds?: number
+  familyFilter?: boolean
+  /** Only honored when the server runs with TileParty:AllowTestTiles=true. */
+  testTiles?: string | null
+}
+
+export interface CreateRoomResult { code: string }
+export interface JoinRoomResult { playerToken: string; playerId: number | null }
+
+export interface TileDto { id: number; letter: string }
+export interface PlacedTileDto { id: number; letter: string; x: number; y: number }
+export interface CellDto { x: number; y: number }
+export interface TileMoveDto { tileId: number; x: number; y: number }
+
+export interface PlayerDto {
+  id: number
+  name: string
+  isVip: boolean
+  connected: boolean
+  status: 'Waiting' | 'Active' | 'Eliminated' | 'Removed'
+  rackCount: number
+  gridCount: number
+}
+
+export interface YouDto { playerId: number | null; role: RoomRole; isVip: boolean }
+
+export interface GameDto {
+  round: number
+  startedAtUtc: string
+  poolCount: number
+  yourRack: TileDto[] | null
+  yourGrid: PlacedTileDto[] | null
+  yourGridVersion: number
+  frozenUntilUtc: string | null
+}
+
+export interface WordDto { text: string; direction: 'Across' | 'Down'; cells: CellDto[] }
+export interface TilesRemainingDto { playerId: number; name: string; tiles: number }
+export interface LongestWordDto { word: string; playerId: number | null; name: string | null }
+export interface FastestDrawDto { playerId: number; name: string; seconds: number }
+
+export interface RoundResultsDto {
+  round: number
+  winnerPlayerId: number | null
+  winnerName: string | null
+  winningGrid: PlacedTileDto[]
+  winningWords: WordDto[]
+  tilesRemaining: TilesRemainingDto[]
+  longestWord: LongestWordDto | null
+  fastestDraw: FastestDrawDto | null
+  elapsedSeconds: number
+}
+
+export interface RoomSnapshotDto {
+  code: string
+  mode: GameModeKind
+  phase: RoomPhase
+  settings: RoomSettingsDto
+  you: YouDto
+  players: PlayerDto[]
+  game: GameDto | null
+  results: RoundResultsDto | null
+  serverNowUtc: string
+}
+
+export interface GridChangedDto { ownerId: number; version: number; tiles: PlacedTileDto[] }
+export interface ActionRejectedDto {
+  clientActionId: string
+  reasonCode: string
+  invalidWords: string[]
+  isConnected: boolean | null
+}
+export interface PoolEventDto { byPlayerId: number; poolCount: number }
+
+/** Server → client events and their payloads. */
+export interface ServerEvents {
+  RoomSnapshot: RoomSnapshotDto
+  RoundStarted: RoomSnapshotDto
+  RackChanged: TileDto[]
+  GridChanged: GridChangedDto
+  ActionAck: string
+  ActionRejected: ActionRejectedDto
+  DrawHappened: PoolEventDto
+  SwapHappened: PoolEventDto
+  PlayerFrozen: { playerId: number; untilUtc: string; invalidWords: string[] }
+  PlayerUnfrozen: number
+  RoundEnded: RoundResultsDto
+}

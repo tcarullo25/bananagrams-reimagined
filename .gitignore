@@ -6,3 +6,4 @@ obj/
 TestResults/
 node_modules/
 dist/
+src/TileParty.Server/wwwroot/

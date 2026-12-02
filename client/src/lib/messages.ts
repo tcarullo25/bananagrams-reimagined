@@ -1,0 +1,24 @@
+import type { ActionRejectedDto } from './contracts'
+
+/** Short, friendly toast text for a rejected action. */
+export function rejectionMessage(r: ActionRejectedDto): string {
+  switch (r.reasonCode) {
+    case 'InvalidGrid':
+      if (r.invalidWords.length === 1) return `${r.invalidWords[0]} isn't a word.`
+      if (r.invalidWords.length > 1) return `Not words: ${r.invalidWords.join(', ')}.`
+      if (r.isConnected === false) return 'All your tiles need to connect.'
+      return 'Your grid needs at least one word.'
+    case 'RackNotEmpty': return 'Place all your tiles first.'
+    case 'CellOccupied': return 'That spot is taken.'
+    case 'GridTooLarge': return "Your grid can't grow past 40×40."
+    case 'PoolTooSmall': return 'Not enough tiles left in the pool.'
+    case 'Frozen': return "You're frozen for a moment."
+    case 'GridUnchanged': return 'Change your grid before trying again.'
+    case 'DoneNotAvailable': return 'The pool still has tiles. Keep drawing!'
+    case 'WrongPhase': return "The round isn't running."
+    case 'NotSupportedInMode': return "That isn't part of this mode."
+    case 'TileNotInRack':
+    case 'TileNotOnGrid': return 'That tile moved. Try again.'
+    default: return "That move didn't work."
+  }
+}

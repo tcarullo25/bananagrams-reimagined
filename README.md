@@ -1,0 +1,206 @@
+# Tile Party
+
+A real-time word-tile race you play in the browser. Build a crossword from every tile in your rack before anyone else.
+
+> "Tile Party" is a working title. See [DESIGN.md](DESIGN.md) for the full plan and [CLAUDE.md](CLAUDE.md) for decisions made along the way.
+
+**Status:** Solo mode is playable. Classic Online, Party (TV), Teams and Co-op are coming (see the milestones in DESIGN.md §12).
+
+| Piece | Tech | Folder |
+|---|---|---|
+| Rules engine | C# class library, no I/O | `src/TileParty.Engine` |
+| Game server | ASP.NET Core + SignalR (WebSockets), all state in memory | `src/TileParty.Server` |
+| Web client | React + TypeScript + Vite + Tailwind | `client` |
+
+---
+
+## 1. Install the prerequisites
+
+You need two things:
+
+| Tool | Version | Check with | Get it |
+|---|---|---|---|
+| .NET SDK | 10.0 or newer | `dotnet --version` | https://dotnet.microsoft.com/download |
+| Node.js | 22 or newer (includes npm) | `node --version` | https://nodejs.org |
+
+On macOS with Homebrew:
+
+```bash
+brew install --cask dotnet-sdk
+```
+
+```bash
+brew install node
+```
+
+On Windows with winget:
+
+```bash
+winget install Microsoft.DotNet.SDK.10
+```
+
+```bash
+winget install OpenJS.NodeJS.LTS
+```
+
+On Linux, follow the .NET link above for your distro, or use Microsoft's install script:
+
+```bash
+curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0
+```
+
+(The script installs into `~/.dotnet`. Add that folder to your `PATH`.)
+
+## 2. Get the code and install dependencies
+
+```bash
+git clone https://github.com/tcarullo25/bananagrams-reimagined.git
+```
+
+```bash
+cd bananagrams-reimagined
+```
+
+```bash
+dotnet restore
+```
+
+```bash
+npm --prefix client install
+```
+
+## 3. Run it
+
+There are two ways. Use **development mode** while working on the code, and **single-server mode** to just play.
+
+### Option A: development mode (hot reload)
+
+Open two terminals in the repo folder.
+
+Terminal 1, the game server on http://localhost:5080:
+
+```bash
+dotnet run --project src/TileParty.Server
+```
+
+Terminal 2, the client with hot reload on http://localhost:5173:
+
+```bash
+npm --prefix client run dev
+```
+
+Open **http://localhost:5173** and press **Play Solo**. The client dev server forwards game traffic (`/hub`) to the .NET server, so both must be running.
+
+### Option B: single server (closest to production)
+
+Build the client once. The build goes straight into the server's `wwwroot` folder:
+
+```bash
+npm --prefix client run build
+```
+
+Then run just the server:
+
+```bash
+dotnet run --project src/TileParty.Server
+```
+
+Open **http://localhost:5080**. Rebuild the client after any client change.
+
+## 4. Play on your phone
+
+Your phone and computer must be on the same Wi-Fi.
+
+1. Start the server (Terminal 1 above).
+2. Start the client so it listens on your network, not just your computer:
+
+   ```bash
+   npm --prefix client run dev:lan
+   ```
+
+3. Vite prints a **Network** address such as `http://192.168.1.23:5173`. Open that on your phone.
+
+If the phone can't connect, your computer's firewall is probably blocking port 5173. Allow Node through the firewall, or on macOS allow incoming connections for `node` when prompted.
+
+## 5. Run the tests
+
+Engine and server tests (xUnit):
+
+```bash
+dotnet test
+```
+
+Client unit tests (Vitest):
+
+```bash
+npm --prefix client test
+```
+
+End-to-end browser tests (Playwright) play real games against the real server on a phone-sized and a desktop-sized browser. The first time, download the browser:
+
+```bash
+npx --prefix client playwright install chromium
+```
+
+Then build the client and run the tests. They start their own server on port 5199.
+
+```bash
+npm --prefix client run build
+```
+
+```bash
+npm --prefix client run e2e
+```
+
+## 6. How to play (Solo)
+
+- Press **GO!** to get your tiles (21 by default; pick 11–30 on the start screen).
+- **Tap** a rack tile, then **tap** a spot on the grid to place it. Or **drag** it there.
+- Tap or drag a placed tile to move it. Tap a placed tile, then tap the rack, to take it back. Drag it onto the rack works too.
+- **Pan** by dragging empty space, **zoom** with a pinch or the mouse wheel, **double-tap** empty space to recenter.
+- Stuck with a Q? Drag it onto **SWAP** to trade it for 3 random tiles.
+- When your rack is empty and every row and column reads as a word, all connected, press **DONE!**
+
+Words come from the public-domain ENABLE word list (`data/enable1.txt`). It reads left-to-right and top-to-bottom only.
+
+## 7. Project layout
+
+```
+src/TileParty.Engine/        Pure rules: tiles, pool, grid, validator, game modes
+src/TileParty.Server/        ASP.NET Core host, SignalR hub (/hub), rooms
+  Contracts/                 Messages exchanged with the client (mirrored in client/src/lib/contracts.ts)
+  Rooms/                     Room (single command queue per game), RoomManager, room codes
+tests/TileParty.Engine.Tests/
+tests/TileParty.Server.Tests/
+client/                      React app
+  src/lib/                   Contracts, board state, SignalR wrapper (unit tested)
+  src/components/            Grid surface, rack, action bar, results
+  src/pages/                 Landing and Solo screens
+  e2e/                       Playwright tests
+data/                        Word list and family-filter blocklist
+```
+
+## 8. Configuration
+
+Server settings live in `src/TileParty.Server/appsettings.json` under `TileParty`, or come from environment variables with a double underscore, for example `TileParty__ReconnectGrace=00:01:30`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `TileParty:ReconnectGrace` | `00:01:00` | How long a dropped player keeps their seat |
+| `TileParty:EmptyRoomLifetime` | `00:30:00` | Rooms are removed this long after everyone leaves |
+| `TileParty:MaxRoomLifetime` | `04:00:00` | Rooms are removed this long after creation regardless |
+| `TileParty:DataDirectory` | `data` next to the server binary | Where `enable1.txt` and `blocklist.txt` are read from |
+| `TileParty:AllowTestTiles` | `false` | Lets clients choose exact tiles. **Tests only, never in production.** |
+
+To change the server port, set `ASPNETCORE_URLS`, for example `ASPNETCORE_URLS=http://localhost:6000`. If you do that in development mode, also update the proxy target in `client/vite.config.ts`.
+
+## 9. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Can't reach the game server` in the browser | The .NET server isn't running, or isn't on port 5080. Start it (step 3). |
+| `Address already in use` | Something else is on port 5080 or 5173. Stop it, or change the port (section 8). |
+| Blank page at http://localhost:5080 | You haven't built the client yet: `npm --prefix client run build`. Or use development mode. |
+| Phone can't open the Network URL | Same Wi-Fi? Started with `dev:lan`? Check the firewall (section 4). |
+| `dotnet: command not found` | Install the .NET 10 SDK, then open a new terminal so `PATH` updates. |
+| Playwright says the browser is missing | Run `npx --prefix client playwright install chromium`. |

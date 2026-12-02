@@ -20,21 +20,51 @@ never "Split / Peel / Dump / Bananas".
 
 ## Commands
 
+See README.md for full setup. Quick reference (from the repo root):
+
 ```bash
-dotnet build
-dotnet test
+dotnet test                                   # engine + server tests
+npm --prefix client test                      # client unit tests (Vitest)
+npm --prefix client run build                 # builds client into src/TileParty.Server/wwwroot
+npm --prefix client run e2e                   # Playwright; starts its own server on :5199
+dotnet run --project src/TileParty.Server     # server on :5080
+npm --prefix client run dev                   # client dev server on :5173, proxies /hub to :5080
 ```
 
-Requires the .NET 10 SDK.
+Requires the .NET 10 SDK and Node 22+. In cloud sessions with the preinstalled Playwright browser,
+run e2e with `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`.
 
 ## Layout
 
 ```
-src/TileParty.Engine/        pure rules library
-tests/TileParty.Engine.Tests/ xUnit tests (TestKit.cs has rigging helpers)
-data/enable1.txt             word list (public domain ENABLE)
-data/blocklist.txt           family-filter blocklist (placeholder, empty)
+src/TileParty.Engine/         pure rules library
+src/TileParty.Server/         ASP.NET Core + SignalR (Hubs/, Rooms/, Contracts/, Dictionary/)
+tests/TileParty.Engine.Tests/ xUnit (TestKit.cs has rigging helpers)
+tests/TileParty.Server.Tests/ xUnit: Room with fake clock + SignalR end-to-end
+client/                       React + TS + Vite + Tailwind; src/lib is the tested core; e2e/ is Playwright
+data/enable1.txt              word list (public domain ENABLE)
+data/blocklist.txt            family-filter blocklist (placeholder, empty)
 ```
+
+### Server map
+
+| File | What |
+|---|---|
+| `Hubs/GameHub.cs` | thin adapter: each hub call → a Room operation; `RoomException` → `HubException` |
+| `Rooms/Room.cs` | one game: `Channel<Func<Task>>` single consumer, 250 ms ticker, members, snapshots, per-player rack/grid sync |
+| `Rooms/RoomManager.cs` | rooms by code, connection→room map, sweeper (30 min empty / 4 h max) |
+| `Contracts/Contracts.cs` | DTOs + event names. **Mirror changes in `client/src/lib/contracts.ts`.** |
+
+### Client map
+
+| File | What |
+|---|---|
+| `lib/board.ts` | optimistic board actions, rack ordering, word extraction |
+| `lib/roomState.ts` | reducer: server state + pending actions |
+| `lib/hub.ts` | typed SignalR wrapper |
+| `hooks/useGameRoom.ts` | owns the connection, rejoins after reconnect, sends actions |
+| `hooks/useTileInteraction.ts` | tap-to-place and drag/drop |
+| `components/GridSurface.tsx` | pan / pinch / wheel zoom / double-tap recenter |
 
 ### Engine map
 
@@ -57,7 +87,17 @@ data/blocklist.txt           family-filter blocklist (placeholder, empty)
 - **M0 Engine: done.** 90 tests pass. Section 10 edge cases covered at engine level: 1–8, 14, 15,
   plus 9 and 10 using a test-only shared-grid mode (`SharedGridMode` in `TestKit.cs`) until real Teams
   mode lands in M4. Deferred: 11 (Co-op, M5), 12 and 13 (reconnect / TV rejoin, server-level, M2/M3).
-- Next: **M1** server skeleton + Solo.
+- **M1 Server + Solo: built, needs real-device check.** Solo is fully playable end to end; Playwright
+  covers it on emulated phone and desktop. The acceptance criterion asks for a real iPhone and Android
+  phone: not done yet (needs the user).
+- Next: **M2** Classic Online.
+
+### Deferred (not forgotten)
+
+- Rate limit of 20 hub calls/s per connection (§11): M2, when strangers share rooms.
+- Long-press to select and drag a whole word (§7.2): the server already supports `MoveTiles`; UI in M6.
+- Haptics are minimal (`navigator.vibrate`, no iOS support); PWA install: M6.
+- `GridPatched` diffs + 10/s throttling for the TV: M3.
 
 ## Decisions log
 
@@ -83,6 +123,26 @@ data/blocklist.txt           family-filter blocklist (placeholder, empty)
 10. **Throwing:** the engine throws only for bad configuration (`GameSettings.Validate`, duplicate player
     ids), never for moves. `Game` is not thread-safe: the room's single command consumer serializes calls.
 11. **Test rigging:** `InternalsVisibleTo` exposes `TileBag.TakeLetter` to tests for setting exact racks.
+
+12. **Solo invalid Done** is rejected with the bad words, no penalty (nobody to race).
+13. **Solo hand size** 11–30 is enforced by the server; the engine allows 7–30 for all modes.
+14. **Test tile sets** (`TileParty:AllowTestTiles`, `RoomSettingsDto.TestTiles`): deal the exact set to
+    make games solvable in tests. Off by default; e2e and server tests turn it on.
+15. **Room creation:** `CreateRoom` returns only `{ code }`; the creator then calls `JoinRoom`, which
+    returns `{ playerToken, playerId }`. (§8.5 had CreateRoom return a token; separating them lets a TV
+    create a room without being a player.) Non-Solo modes are refused until M2.
+16. **Grid updates** send the owner's whole grid (`GridChanged`) instead of `GridPatched` diffs. Fine for
+    one viewer; revisit for TV fan-out in M3.
+17. **Optimistic UI:** the server sends `RackChanged` / `GridChanged` *before* `ActionAck` /
+    `ActionRejected`. The client shows server state + still-pending actions; dropping a pending action on
+    reject is the rollback.
+18. **Rack wraps onto rows** instead of scrolling sideways (§7.2 said scroll): sideways scrolling fights
+    with dragging tiles on touch screens.
+19. **Tapping an occupied cell** selects that tile instead of trying to place onto it.
+20. **Grid zoom** goes down to 0.4× for an overview, so grid letters can drop under 20 px when zoomed
+    out. Rack letters are always ≥ 20 px.
+21. **One SignalR connection per page mount** (StrictMode-safe); after an automatic reconnect the client
+    re-sends `JoinRoom` with its stored token.
 
 ## Open questions (for the user)
 

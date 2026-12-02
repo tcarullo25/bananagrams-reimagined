@@ -1,0 +1,220 @@
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import type { PlacedTileDto } from '../lib/contracts'
+import { TileFace } from './TileFace'
+
+export const CELL = 48
+const MIN_SCALE = 0.4
+const MAX_SCALE = 2.5
+const TAP_SLOP = 6
+
+interface View { x: number; y: number; scale: number }
+
+export interface GridSurfaceHandle {
+  /** The grid cell under a screen point, or null if the point is outside the surface. */
+  cellAt(clientX: number, clientY: number): { x: number; y: number } | null
+  recenter(): void
+}
+
+interface Props {
+  tiles: PlacedTileDto[]
+  selectedId: number | null
+  draggingId: number | null
+  hasSelection: boolean
+  /** Changing this re-fits the view (e.g. a new round). */
+  fitKey: unknown
+  onCellTap: (cell: { x: number; y: number }) => void
+  onTilePointerDown: (e: React.PointerEvent, tile: PlacedTileDto) => void
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+function fitView(tiles: PlacedTileDto[], width: number, height: number): View {
+  if (tiles.length === 0) return { x: width / 2 - CELL / 2, y: height / 2 - CELL / 2, scale: 1 }
+  const xs = tiles.map((t) => t.x)
+  const ys = tiles.map((t) => t.y)
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
+  const pad = CELL * 1.5
+  const w = (maxX - minX + 1) * CELL
+  const h = (maxY - minY + 1) * CELL
+  const scale = clamp(Math.min((width - pad * 2) / w, (height - pad * 2) / h), MIN_SCALE, 1.25)
+  const cx = ((minX + maxX + 1) / 2) * CELL
+  const cy = ((minY + maxY + 1) / 2) * CELL
+  return { scale, x: width / 2 - cx * scale, y: height / 2 - cy * scale }
+}
+
+type Gesture =
+  | { kind: 'pan'; startX: number; startY: number; view: View; moved: boolean }
+  | { kind: 'pinch'; dist: number; midX: number; midY: number; view: View }
+
+/**
+ * Pannable, zoomable grid (DESIGN.md §7.2): one-finger pan on empty space, pinch or wheel to zoom,
+ * double-tap empty space to recenter. Tiles are DOM elements in a transformed layer.
+ */
+export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function GridSurface(
+  { tiles, selectedId, draggingId, hasSelection, fitKey, onCellTap, onTilePointerDown }, ref,
+) {
+  const surface = useRef<HTMLDivElement>(null)
+  const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 })
+  const viewRef = useRef(view)
+  viewRef.current = view
+  const tilesRef = useRef(tiles)
+  tilesRef.current = tiles
+
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const gesture = useRef<Gesture | null>(null)
+  const pinched = useRef(false)
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null)
+
+  const recenter = useCallback(() => {
+    const el = surface.current
+    if (el) setView(fitView(tilesRef.current, el.clientWidth, el.clientHeight))
+  }, [])
+
+  useLayoutEffect(recenter, [fitKey, recenter])
+
+  useImperativeHandle(ref, () => ({
+    cellAt(clientX, clientY) {
+      const el = surface.current
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null
+      const v = viewRef.current
+      return {
+        x: Math.floor((clientX - r.left - v.x) / (CELL * v.scale)),
+        y: Math.floor((clientY - r.top - v.y) / (CELL * v.scale)),
+      }
+    },
+    recenter,
+  }), [recenter])
+
+  // Zoom keeping the world point under (clientX, clientY) fixed.
+  const zoomAt = useCallback((clientX: number, clientY: number, from: View, scale: number): View => {
+    const r = surface.current!.getBoundingClientRect()
+    const s = clamp(scale, MIN_SCALE, MAX_SCALE)
+    const wx = (clientX - r.left - from.x) / from.scale
+    const wy = (clientY - r.top - from.y) / from.scale
+    return { scale: s, x: clientX - r.left - wx * s, y: clientY - r.top - wy * s }
+  }, [])
+
+  useEffect(() => {
+    const el = surface.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const v = viewRef.current
+      setView(zoomAt(e.clientX, e.clientY, v, v.scale * Math.exp(-e.deltaY * 0.0015)))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [zoomAt])
+
+  const startPinch = () => {
+    const [a, b] = [...pointers.current.values()]
+    gesture.current = {
+      kind: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2, view: viewRef.current,
+    }
+    pinched.current = true
+  }
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pointers.current.size === 1) {
+      pinched.current = false
+      gesture.current = { kind: 'pan', startX: e.clientX, startY: e.clientY, view: viewRef.current, moved: false }
+    } else if (pointers.current.size === 2) {
+      startPinch()
+    }
+  }
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.has(e.pointerId)) return
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const g = gesture.current
+    if (!g) return
+    if (g.kind === 'pinch' && pointers.current.size >= 2) {
+      const [a, b] = [...pointers.current.values()]
+      const dist = Math.hypot(a.x - b.x, a.y - b.y)
+      const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2
+      const zoomed = zoomAt(g.midX, g.midY, g.view, g.view.scale * (dist / g.dist))
+      setView({ ...zoomed, x: zoomed.x + (midX - g.midX), y: zoomed.y + (midY - g.midY) })
+    } else if (g.kind === 'pan') {
+      const dx = e.clientX - g.startX, dy = e.clientY - g.startY
+      if (!g.moved && Math.hypot(dx, dy) > TAP_SLOP) g.moved = true
+      if (g.moved) setView({ ...g.view, x: g.view.x + dx, y: g.view.y + dy })
+    }
+  }
+
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.has(e.pointerId)) return
+    pointers.current.delete(e.pointerId)
+    const g = gesture.current
+    if (pointers.current.size === 1) {
+      // Pinch → pan with the remaining finger, never a tap.
+      const [p] = [...pointers.current.values()]
+      gesture.current = { kind: 'pan', startX: p.x, startY: p.y, view: viewRef.current, moved: true }
+      return
+    }
+    if (pointers.current.size > 0) return
+    gesture.current = null
+    if (e.type === 'pointercancel' || g?.kind !== 'pan' || g.moved || pinched.current) return
+
+    const now = performance.now()
+    const prev = lastTap.current
+    if (!hasSelection && prev && now - prev.t < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 30) {
+      lastTap.current = null
+      recenter()
+      return
+    }
+    lastTap.current = { t: now, x: e.clientX, y: e.clientY }
+    const r = surface.current!.getBoundingClientRect()
+    const v = viewRef.current
+    onCellTap({
+      x: Math.floor((e.clientX - r.left - v.x) / (CELL * v.scale)),
+      y: Math.floor((e.clientY - r.top - v.y) / (CELL * v.scale)),
+    })
+  }
+
+  const step = CELL * view.scale
+  return (
+    <div
+      ref={surface}
+      data-drop="grid"
+      data-testid="grid"
+      className="relative flex-1 min-h-0 overflow-hidden touch-none bg-stone-800"
+      style={{
+        backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.22) 1.5px, transparent 1.8px)',
+        backgroundSize: `${step}px ${step}px`,
+        backgroundPosition: `${view.x}px ${view.y}px`,
+        cursor: hasSelection ? 'crosshair' : 'grab',
+      }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+    >
+      <div
+        className="absolute left-0 top-0 origin-top-left"
+        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+      >
+        {tiles.map((t) => (
+          <div
+            key={t.id}
+            data-tile={t.id}
+            data-letter={t.letter}
+            data-cell={`${t.x},${t.y}`}
+            className="absolute touch-none"
+            style={{ left: t.x * CELL + 2, top: t.y * CELL + 2 }}
+            onPointerDown={(e) => onTilePointerDown(e, t)}
+            role="button"
+            aria-label={`${t.letter} at ${t.x}, ${t.y}`}
+          >
+            <TileFace letter={t.letter} size={CELL - 4} selected={t.id === selectedId} dimmed={t.id === draggingId} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}))

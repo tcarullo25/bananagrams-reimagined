@@ -391,7 +391,7 @@ public sealed class Room : IAsyncDisposable
             if (!options.AllowTestTiles) throw new RoomException("Test tile sets are disabled.");
             var letters = test.ToUpperInvariant().Where(char.IsAsciiLetterUpper).ToList();
             tileSet = new TileSetDefinition("Test", letters.GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count()));
-            hand ??= Math.Max(GameSettings.MinHandSize, letters.Count / players);
+            hand = Math.Max(GameSettings.MinHandSize, letters.Count / players); // deal the whole test set
         }
         else
         {

@@ -1,0 +1,70 @@
+import type { TileDto } from '../lib/contracts'
+import { TileFace } from './TileFace'
+
+interface Props {
+  tiles: TileDto[]
+  selectedId: number | null
+  draggingId: number | null
+  canReturnAll: boolean
+  onTilePointerDown: (e: React.PointerEvent, tile: TileDto) => void
+  onRackTap: () => void
+  onShuffle: () => void
+  onAlphabetize: () => void
+  onReturnAll: () => void
+}
+
+/**
+ * The player's rack. Tiles wrap onto extra rows instead of scrolling sideways: on touch screens a
+ * sideways scroll fights with dragging tiles (decision logged in CLAUDE.md).
+ */
+export function Rack(p: Props) {
+  return (
+    <div
+      data-drop="rack"
+      data-testid="rack"
+      className="bg-stone-950/90 border-t border-stone-700 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest('[data-tile],button')) p.onRackTap()
+      }}
+    >
+      <div className="flex items-center gap-2 mb-2 text-sm">
+        <span className="text-stone-400 mr-auto" aria-live="polite">
+          {p.tiles.length === 0 ? 'Rack empty' : `${p.tiles.length} tile${p.tiles.length === 1 ? '' : 's'} on rack`}
+        </span>
+        <RackButton onClick={p.onShuffle} label="Shuffle rack">⤮ Shuffle</RackButton>
+        <RackButton onClick={p.onAlphabetize} label="Sort rack A to Z">A→Z</RackButton>
+        <RackButton onClick={p.onReturnAll} label="Return all tiles to rack" disabled={!p.canReturnAll}>↩ All</RackButton>
+      </div>
+      <div className="flex flex-wrap gap-1.5 min-h-12 justify-center">
+        {p.tiles.map((t) => (
+          <div
+            key={t.id}
+            data-tile={t.id}
+            data-letter={t.letter}
+            role="button"
+            aria-label={`Rack tile ${t.letter}`}
+            aria-pressed={t.id === p.selectedId}
+            className="touch-none cursor-grab"
+            onPointerDown={(e) => p.onTilePointerDown(e, t)}
+          >
+            <TileFace letter={t.letter} size={44} selected={t.id === p.selectedId} dimmed={t.id === p.draggingId} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function RackButton(props: { onClick: () => void; label: string; disabled?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={props.label}
+      disabled={props.disabled}
+      onClick={props.onClick}
+      className="rounded-md bg-stone-800 px-2.5 py-1.5 font-semibold text-stone-200 active:bg-stone-700 disabled:opacity-40"
+    >
+      {props.children}
+    </button>
+  )
+}
