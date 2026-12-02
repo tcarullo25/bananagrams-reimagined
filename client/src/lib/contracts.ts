@@ -7,6 +7,8 @@ export type RoomPhase = 'Lobby' | 'Playing' | 'Ended'
 export interface RoomSettingsDto {
   handSize?: number | null
   tileSet?: 'Standard' | 'Double'
+  /** Tiles left in the pool after dealing (0–200). Omit for the standard 144-tile set. */
+  poolSize?: number | null
   donePenalty?: 'PartyFreeze' | 'Strict'
   freezeSeconds?: number
   familyFilter?: boolean

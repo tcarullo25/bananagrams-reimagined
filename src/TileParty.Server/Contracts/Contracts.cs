@@ -12,6 +12,8 @@ public sealed record RoomSettingsDto
     /// <summary>Null = by player count (Solo: 21).</summary>
     public int? HandSize { get; init; }
     public string TileSet { get; init; } = "Standard";              // Standard | Double
+    /// <summary>Tiles left in the pool after dealing (0–200). Null = whatever the tile set leaves.</summary>
+    public int? PoolSize { get; init; }
     public string DonePenalty { get; init; } = "PartyFreeze";       // PartyFreeze | Strict
     public int FreezeSeconds { get; init; } = 15;
     public bool FamilyFilter { get; init; }

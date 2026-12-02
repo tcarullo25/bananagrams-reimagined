@@ -497,6 +497,8 @@ public sealed class Room : IAsyncDisposable
 
     // ---- Helpers ----------------------------------------------------------------------------------
 
+    public const int MaxPoolSize = 200;
+
     public static GameSettings BuildEngineSettings(RoomSettingsDto dto, TilePartyOptions options, int players, GameModeKind mode)
     {
         TileSetDefinition tileSet;
@@ -513,6 +515,13 @@ public sealed class Room : IAsyncDisposable
             tileSet = dto.TileSet == "Double" ? TileSetDefinition.Double : TileSetDefinition.Standard;
             if (mode == GameModeKind.Solo && hand is { } h && h < 11)
                 throw new RoomException("Solo hands are 11–30 tiles.");
+            if (dto.PoolSize is { } pool)
+            {
+                if (pool is < 0 or > MaxPoolSize) throw new RoomException($"The pool can hold 0–{MaxPoolSize} tiles.");
+                // Build a set that deals everyone's hand and leaves exactly this many in the pool.
+                int dealt = (hand ?? GameSettings.DefaultHandSize(players)) * players;
+                tileSet = TileSetDefinition.Standard.Scaled(dealt + pool);
+            }
         }
 
         if (dto.CpuOpponents is < 0 or > 3) throw new RoomException("Choose 0–3 CPU opponents.");

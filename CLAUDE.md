@@ -205,6 +205,12 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 32. **Shipping:** the user pulls `main` to try changes, so every tested change is pushed to both the
     work branch and `main` (fast-forward).
 
+33. **Custom tile counts** (user request): `RoomSettingsDto.HandSize` (7–30; Solo 11–30) and `PoolSize`
+    (0–200 tiles left after dealing). With a pool size, the server builds
+    `TileSetDefinition.Standard.Scaled(hand × players + pool)`: same letter mix (largest remainder),
+    every letter kept at 52+ tiles. Omitting `PoolSize` keeps the standard 144 set. Setup screen: tiles
+    slider for both modes, pool slider for CPU races (and the M2 lobby).
+
 ## Open questions (for the user)
 
 - **A. Two-letter words missing from ENABLE** (QI, ZA, and similar). Less pressing now that the default

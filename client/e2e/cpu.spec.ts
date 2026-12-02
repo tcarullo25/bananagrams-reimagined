@@ -30,3 +30,23 @@ test('pick two Easy CPUs; both show up as opponents', async ({ page }) => {
   await expect(page.locator('[data-testid=rack] [data-tile]')).toHaveCount(21)
   await expect(page.getByTestId('stat-pool')).toHaveText(/^\d+$/)
 })
+
+test('choose starting tiles and pool size for a CPU race', async ({ page }) => {
+  await page.goto('/solo?vs=cpu')
+  const hand = page.getByRole('slider', { name: 'Starting tiles' })
+  await hand.focus()
+  await page.keyboard.press('Home')               // 7
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('hand-size')).toHaveText('10')
+  await expect(page.getByTestId('pool-size')).toHaveText('124') // standard set: 144 - 10 × 2
+
+  const pool = page.getByRole('slider', { name: 'Pool size' })
+  await pool.focus()
+  await page.keyboard.press('Home')               // 0
+  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight') // step 2
+  await expect(page.getByTestId('pool-size')).toHaveText('20')
+
+  await page.getByRole('button', { name: 'GO!' }).click()
+  await expect(page.locator('[data-testid=rack] [data-tile]')).toHaveCount(10)
+  await expect(page.getByTestId('stat-pool')).toHaveText(/^(20|18|16)$/) // the CPU may already have drawn
+})

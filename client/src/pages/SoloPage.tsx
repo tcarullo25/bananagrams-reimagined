@@ -40,6 +40,12 @@ export function SoloPage() {
   const [difficulty, setDifficulty] = useState<CpuDifficulty>('Medium')
   const [handSize, setHandSize] = useState(21)
   const [minWordLength, setMinWordLength] = useState(3)
+  const [poolSize, setPoolSize] = useState<number | null>(null) // null = what the standard set leaves
+  const players = opponent === 'cpu' ? cpuCount + 1 : 1
+  const minHand = opponent === 'clock' ? 11 : 7
+  const hand = Math.max(handSize, minHand)
+  const standardPool = Math.max(0, 144 - hand * players)
+  const shownPool = poolSize ?? standardPool
   const [busy, setBusy] = useState(false)
   const [resuming, setResuming] = useState(() => session.soloRoom() !== null)
   const [swapTile, setSwapTile] = useState<number | null>(null)
@@ -66,8 +72,10 @@ export function SoloPage() {
     try {
       const testTiles = params.get('testTiles')
       const { code } = opponent === 'clock'
-        ? await room.createRoom('Solo', { handSize, testTiles, minWordLength })
-        : await room.createRoom('Classic', { cpuOpponents: cpuCount, cpuDifficulty: difficulty, testTiles, minWordLength })
+        ? await room.createRoom('Solo', { handSize: hand, testTiles, minWordLength })
+        : await room.createRoom('Classic', {
+          cpuOpponents: cpuCount, cpuDifficulty: difficulty, testTiles, minWordLength, handSize: hand, poolSize,
+        })
       session.saveSoloRoom(code)
       await room.join(code, PLAYER_NAME, 'Player')
       await room.startRound()
@@ -156,15 +164,6 @@ export function SoloPage() {
             <p className="mt-4 max-w-xs text-center text-stone-400">
               Use every tile in one connected crossword, as fast as you can. Swap a tricky tile for three new ones.
             </p>
-            <label className="mt-6 w-full max-w-xs">
-              <span className="flex justify-between font-semibold">Tiles <span className="tabular-nums text-amber-300">{handSize}</span></span>
-              <input
-                type="range" min={11} max={30} value={handSize}
-                onChange={(e) => setHandSize(Number(e.target.value))}
-                className="mt-2 w-full accent-amber-400"
-              />
-              <span className="flex justify-between text-xs text-stone-500"><span>11 · quick</span><span>30 · long</span></span>
-            </label>
           </>
         ) : (
           <>
@@ -195,6 +194,39 @@ export function SoloPage() {
             </fieldset>
           </>
         )}
+        <label className="mt-6 w-full max-w-xs">
+          <span className="flex justify-between font-semibold">
+            Starting tiles {opponent === 'cpu' ? 'each' : ''}<span className="tabular-nums text-amber-300" data-testid="hand-size">{hand}</span>
+          </span>
+          <input
+            type="range" min={minHand} max={30} value={hand} aria-label="Starting tiles"
+            onChange={(e) => setHandSize(Number(e.target.value))}
+            className="mt-2 w-full accent-amber-400"
+          />
+          <span className="flex justify-between text-xs text-stone-500"><span>{minHand} · quick</span><span>30 · long</span></span>
+        </label>
+
+        {opponent === 'cpu' && (
+          <label className="mt-5 w-full max-w-xs">
+            <span className="flex justify-between font-semibold">
+              Pool <span className="tabular-nums text-amber-300" data-testid="pool-size">{shownPool}</span>
+            </span>
+            <input
+              type="range" min={0} max={200} step={2} value={shownPool} aria-label="Pool size"
+              onChange={(e) => setPoolSize(Number(e.target.value))}
+              className="mt-2 w-full accent-amber-400"
+            />
+            <span className="flex justify-between text-xs text-stone-500">
+              <span>0 · straight to DONE</span>
+              {poolSize === null
+                ? <span>standard set</span>
+                : <button type="button" className="underline" onClick={() => setPoolSize(null)}>reset to standard</button>}
+              <span>200 · marathon</span>
+            </span>
+            <span className="mt-1 block text-xs text-stone-500">The shared pile you DRAW from. More tiles, longer race.</span>
+          </label>
+        )}
+
         <fieldset className="mt-6 w-full max-w-xs">
           <legend className="font-semibold">Shortest word</legend>
           <div className="mt-2 grid grid-cols-2 gap-2">

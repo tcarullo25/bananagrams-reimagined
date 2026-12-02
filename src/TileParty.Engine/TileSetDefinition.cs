@@ -30,6 +30,33 @@ public sealed class TileSetDefinition
     public static TileSetDefinition Double { get; } =
         new("Double", Standard.Counts.ToDictionary(kv => kv.Key, kv => kv.Value * 2));
 
+    /// <summary>
+    /// A set of exactly <paramref name="total"/> tiles with this set's letter mix, scaled by largest
+    /// remainder. Sets of 52+ tiles keep at least one of every letter.
+    /// </summary>
+    public TileSetDefinition Scaled(int total)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(total);
+        if (total == Total) return this;
+        var letters = Counts.Keys.Order().ToList();
+        var exact = letters.ToDictionary(l => l, l => (double)Counts[l] / Total * total);
+        var counts = letters.ToDictionary(l => l, l => (int)Math.Floor(exact[l]));
+        int left = total - counts.Values.Sum();
+        foreach (var l in letters.OrderByDescending(l => exact[l] - Math.Floor(exact[l])).ThenBy(l => l).Take(left))
+            counts[l]++;
+        if (total >= 52)
+        {
+            // Every letter at least once, paid for by the most plentiful letter.
+            foreach (var l in letters.Where(l => Counts[l] > 0 && counts[l] == 0))
+            {
+                counts[l] = 1;
+                var richest = letters.OrderByDescending(x => counts[x]).ThenBy(x => x).First();
+                counts[richest]--;
+            }
+        }
+        return new TileSetDefinition($"{Name} ×{total}", counts);
+    }
+
     /// <summary>Creates the tiles in a stable order (A..Z) with ids 0..Total-1.</summary>
     public IReadOnlyList<Tile> CreateTiles()
     {

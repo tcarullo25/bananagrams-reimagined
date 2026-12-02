@@ -186,6 +186,7 @@ Pick **Play Solo** (beat the clock) or **Race the CPU** on the home screen.
 - Tap or drag a placed tile to move it. Tap a placed tile, then tap the rack, to take it back. Drag it onto the rack works too.
 - **Pan** by dragging empty space, **zoom** with a pinch or the mouse wheel, **double-tap** empty space to recenter.
 - Stuck with a Q? Drag it onto **SWAP** to trade it for 3 random tiles.
+- **Starting tiles and pool** (start screen): how many tiles everyone starts with (7–30), and in CPU races how many sit in the shared pool you DRAW from (0–200). The letter mix stays the same at any size.
 - **Shortest word** (start screen): 3 letters by default, or 2. It applies to every word on the grid, crossings included, and to the CPUs.
 - When your rack is empty and every row and column reads as a word, all connected, press **DONE!**
 
