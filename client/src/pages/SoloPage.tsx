@@ -45,7 +45,9 @@ export function SoloPage() {
   const minHand = opponent === 'clock' ? 11 : 7
   const hand = Math.max(handSize, minHand)
   const standardPool = Math.max(0, 144 - hand * players)
-  const shownPool = poolSize ?? standardPool
+  // Never more than the real 144 tiles, so no letter exceeds its standard count (two Qs, etc.).
+  const maxPool = standardPool
+  const shownPool = Math.min(poolSize ?? standardPool, maxPool)
   const [busy, setBusy] = useState(false)
   const [resuming, setResuming] = useState(() => session.soloRoom() !== null)
   const [swapTile, setSwapTile] = useState<number | null>(null)
@@ -75,7 +77,8 @@ export function SoloPage() {
       const { code } = opponent === 'clock'
         ? await room.createRoom('Solo', { handSize: hand, testTiles, minWordLength })
         : await room.createRoom('Classic', {
-          cpuOpponents: cpuCount, cpuDifficulty: difficulty, testTiles, minWordLength, handSize: hand, poolSize,
+          cpuOpponents: cpuCount, cpuDifficulty: difficulty, testTiles, minWordLength, handSize: hand,
+          poolSize: poolSize === null ? null : shownPool,
         })
       session.saveSoloRoom(code)
       await room.join(code, PLAYER_NAME, 'Player')
@@ -213,18 +216,21 @@ export function SoloPage() {
               Pool <span className="tabular-nums text-amber-300" data-testid="pool-size">{shownPool}</span>
             </span>
             <input
-              type="range" min={0} max={200} step={2} value={shownPool} aria-label="Pool size"
+              type="range" min={0} max={maxPool} step={2} value={shownPool} aria-label="Pool size"
               onChange={(e) => setPoolSize(Number(e.target.value))}
               className="mt-2 w-full accent-amber-400"
             />
             <span className="flex justify-between text-xs text-stone-500">
               <span>0 · straight to DONE</span>
-              {poolSize === null
-                ? <span>standard set</span>
-                : <button type="button" className="underline" onClick={() => setPoolSize(null)}>reset to standard</button>}
-              <span>200 · marathon</span>
+              {poolSize === null || shownPool === maxPool
+                ? <span>all 144 tiles</span>
+                : <button type="button" className="underline" onClick={() => setPoolSize(null)}>use all 144</button>}
+              <span>{maxPool} · full set</span>
             </span>
-            <span className="mt-1 block text-xs text-stone-500">The shared pile you DRAW from. More tiles, longer race.</span>
+            <span className="mt-1 block text-xs text-stone-500">
+              The shared pile you DRAW from. Smaller games use fewer tiles with the same mix, never more than the
+              144-tile set (so at most 2 Qs).
+            </span>
           </label>
         )}
 

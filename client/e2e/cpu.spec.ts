@@ -38,7 +38,8 @@ test('choose starting tiles and pool size for a CPU race', async ({ page }) => {
   await page.keyboard.press('Home')               // 7
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
   await expect(page.getByTestId('hand-size')).toHaveText('10')
-  await expect(page.getByTestId('pool-size')).toHaveText('124') // standard set: 144 - 10 × 2
+  await expect(page.getByTestId('pool-size')).toHaveText('124') // all 144: 144 - 10 × 2
+  await expect(page.getByRole('slider', { name: 'Pool size' })).toHaveAttribute('max', '124')
 
   const pool = page.getByRole('slider', { name: 'Pool size' })
   await pool.focus()

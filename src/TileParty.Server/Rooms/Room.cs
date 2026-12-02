@@ -52,7 +52,7 @@ public sealed class Room : IAsyncDisposable
 
     public string Code { get; }
     public GameModeKind Mode { get; }
-    public RoomSettingsDto Settings { get; }
+    public RoomSettingsDto Settings { get; private set; }
     public DateTimeOffset CreatedAt { get; }
 
     /// <summary>When the last connection left (null while anyone is connected). Read from any thread.</summary>
@@ -99,6 +99,13 @@ public sealed class Room : IAsyncDisposable
     public Task DisconnectAsync(string connectionId) => RunAsync(() => Disconnect(connectionId));
 
     public Task StartRoundAsync(string connectionId) => RunAsync(() => StartRound(connectionId));
+
+    /// <summary>VIP only, between rounds. Re-creates the CPU players if their count or difficulty changed.</summary>
+    public Task UpdateSettingsAsync(string connectionId, RoomSettingsDto settings) =>
+        RunAsync(() => UpdateSettings(connectionId, settings));
+
+    /// <summary>VIP only. Removes a player (or CPU) from the room; a kicked human can rejoin with the code.</summary>
+    public Task KickAsync(string connectionId, int playerId) => RunAsync(() => Kick(connectionId, playerId));
 
     public Task TickAsync() => RunAsync(Tick);
 
@@ -196,6 +203,7 @@ public sealed class Room : IAsyncDisposable
             name = name.Trim();
             if (name.Length is < 1 or > 16) throw new RoomException("Names must be 1–16 characters.");
             if (_words.IsOffensiveName(name)) throw new RoomException("Please pick a different name.");
+            name = UniqueName(name);
             if (role == RoomRole.Player && _members.Count(m => m.Role == RoomRole.Player) >= MaxPlayers)
             {
                 if (Mode == GameModeKind.Solo) throw new RoomException("This room is full.");
@@ -242,7 +250,9 @@ public sealed class Room : IAsyncDisposable
         var member = _members.Find(m => m.ConnectionId == connectionId) ?? throw new RoomException("You are not in this room.");
         if (member != Vip) throw new RoomException("Only the VIP can start the round.");
         if (Phase == RoomPhase.Playing) throw new RoomException("A round is already in progress.");
-        var players = _members.Where(m => m.Role == RoomRole.Player && m.PlayerId is not null).Select(m => m.PlayerId!.Value).ToList();
+        // Players who are disconnected when the round starts sit it out (they rejoin for the next one).
+        var players = _members.Where(m => m.Role == RoomRole.Player && m.PlayerId is not null && (m.IsBot || m.ConnectionId is not null))
+            .Select(m => m.PlayerId!.Value).ToList();
         if (players.Count < MinPlayers) throw new RoomException($"Need at least {MinPlayers} players.");
 
         IGameMode mode = Mode == GameModeKind.Solo ? new SoloMode() : new ClassicMode();
@@ -259,6 +269,67 @@ public sealed class Room : IAsyncDisposable
             var snapshot = BuildSnapshot(m);
             m.MarkSent(_game);
             ToConnection(m.ConnectionId, ClientEvents.RoundStarted, snapshot);
+        }
+    }
+
+    private void UpdateSettings(string connectionId, RoomSettingsDto settings)
+    {
+        var member = _members.Find(m => m.ConnectionId == connectionId) ?? throw new RoomException("You are not in this room.");
+        if (member != Vip) throw new RoomException("Only the VIP can change settings.");
+        if (Phase == RoomPhase.Playing) throw new RoomException("Settings can change between rounds.");
+        int humans = _members.Count(m => m.Role == RoomRole.Player && !m.IsBot);
+        if (Mode == GameModeKind.Classic && humans + settings.CpuOpponents > MaxPlayers)
+            throw new RoomException($"Rooms hold {MaxPlayers} players, CPUs included.");
+        BuildEngineSettings(settings, _options, Math.Max(MinPlayers, humans + settings.CpuOpponents), Mode); // validates
+
+        bool botsChanged = settings.CpuOpponents != Settings.CpuOpponents
+            || ParseDifficulty(settings.CpuDifficulty) != ParseDifficulty(Settings.CpuDifficulty);
+        Settings = settings;
+        if (botsChanged)
+        {
+            _members.RemoveAll(m => m.IsBot);
+            AddBots();
+        }
+        BroadcastSnapshots();
+    }
+
+    private void Kick(string connectionId, int playerId)
+    {
+        var vip = _members.Find(m => m.ConnectionId == connectionId) ?? throw new RoomException("You are not in this room.");
+        if (vip != Vip) throw new RoomException("Only the VIP can remove players.");
+        var target = _members.Find(m => m.PlayerId?.Value == playerId) ?? throw new RoomException("No such player.");
+        if (target == vip) throw new RoomException("You can't remove yourself. Leave instead.");
+
+        _members.Remove(target);
+        if (_game?.State.Phase == GamePhase.Playing && IsInRound(target.PlayerId!.Value))
+            _game.RemovePlayer(target.PlayerId!.Value, _time.GetUtcNow());
+        if (target.IsBot)
+        {
+            Settings = Settings with { CpuOpponents = _members.Count(m => m.IsBot) };
+        }
+        else if (target.ConnectionId is { } conn)
+        {
+            ToConnection(conn, ClientEvents.Kicked, "The VIP removed you from the room.");
+            RemoveFromGroups(conn, target);
+            _outbox.Add(() => { _onKicked?.Invoke(conn); return Task.CompletedTask; });
+        }
+        UpdateEmptySince();
+        BroadcastSnapshots();
+    }
+
+    /// <summary>Lets the manager forget a kicked connection's room mapping.</summary>
+    private Action<string>? _onKicked;
+    public void OnKicked(Action<string> handler) => _onKicked = handler;
+
+    private string UniqueName(string name)
+    {
+        bool Taken(string n) => _members.Any(m => string.Equals(m.Name, n, StringComparison.OrdinalIgnoreCase));
+        if (!Taken(name)) return name;
+        for (int i = 2; ; i++)
+        {
+            var suffix = $" {i}";
+            var candidate = (name.Length + suffix.Length > 16 ? name[..(16 - suffix.Length)] : name) + suffix;
+            if (!Taken(candidate)) return candidate;
         }
     }
 
@@ -497,8 +568,6 @@ public sealed class Room : IAsyncDisposable
 
     // ---- Helpers ----------------------------------------------------------------------------------
 
-    public const int MaxPoolSize = 200;
-
     public static GameSettings BuildEngineSettings(RoomSettingsDto dto, TilePartyOptions options, int players, GameModeKind mode)
     {
         TileSetDefinition tileSet;
@@ -508,7 +577,8 @@ public sealed class Room : IAsyncDisposable
             if (!options.AllowTestTiles) throw new RoomException("Test tile sets are disabled.");
             var letters = test.ToUpperInvariant().Where(char.IsAsciiLetterUpper).ToList();
             tileSet = new TileSetDefinition("Test", letters.GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count()));
-            hand = Math.Max(GameSettings.MinHandSize, letters.Count / players); // deal the whole test set
+            // Deal the whole test set, or the chosen hand if smaller (the rest becomes the pool).
+            hand = Math.Max(GameSettings.MinHandSize, Math.Min(hand ?? int.MaxValue, letters.Count / players));
         }
         else
         {
@@ -517,9 +587,11 @@ public sealed class Room : IAsyncDisposable
                 throw new RoomException("Solo hands are 11–30 tiles.");
             if (dto.PoolSize is { } pool)
             {
-                if (pool is < 0 or > MaxPoolSize) throw new RoomException($"The pool can hold 0–{MaxPoolSize} tiles.");
-                // Build a set that deals everyone's hand and leaves exactly this many in the pool.
+                // Build a set that deals everyone's hand and leaves exactly this many in the pool, never
+                // more than the real 144 tiles: no letter ever exceeds its standard count (two Qs, etc.).
                 int dealt = (hand ?? GameSettings.DefaultHandSize(players)) * players;
+                int max = Math.Max(0, TileSetDefinition.Standard.Total - dealt);
+                if (pool < 0 || pool > max) throw new RoomException($"With these hands the pool can hold 0–{max} tiles.");
                 tileSet = TileSetDefinition.Standard.Scaled(dealt + pool);
             }
         }

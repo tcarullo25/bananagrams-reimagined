@@ -10,6 +10,17 @@ public class ScaledTileSetTests
         Assert.Equal(total, TileSetDefinition.Standard.Scaled(total).Total);
 
     [Fact]
+    public void Smaller_sets_never_have_more_of_a_letter_than_the_standard_set()
+    {
+        for (int total = 1; total <= 144; total++)
+        {
+            var set = TileSetDefinition.Standard.Scaled(total);
+            Assert.All(set.Counts, kv => Assert.True(kv.Value <= TileSetDefinition.Standard.Counts[kv.Key], $"{total}: {kv.Key}"));
+        }
+        Assert.Equal(2, TileSetDefinition.Standard.Counts['Q']);
+    }
+
+    [Fact]
     public void Scaling_to_the_same_size_is_the_standard_set() =>
         Assert.Same(TileSetDefinition.Standard, TileSetDefinition.Standard.Scaled(144));
 

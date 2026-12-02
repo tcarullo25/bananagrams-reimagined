@@ -11,6 +11,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<WordListProvider>();
 builder.Services.AddSingleton<IRoomPublisher, SignalRRoomPublisher>();
 builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddSingleton<TileParty.Server.Hubs.HubRateLimiter>();
 builder.Services.AddHostedService<RoomSweeper>();
 builder.Services.AddSignalR()
     .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

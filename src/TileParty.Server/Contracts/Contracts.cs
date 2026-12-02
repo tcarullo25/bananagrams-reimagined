@@ -12,7 +12,7 @@ public sealed record RoomSettingsDto
     /// <summary>Null = by player count (Solo: 21).</summary>
     public int? HandSize { get; init; }
     public string TileSet { get; init; } = "Standard";              // Standard | Double
-    /// <summary>Tiles left in the pool after dealing (0–200). Null = whatever the tile set leaves.</summary>
+    /// <summary>Tiles left in the pool after dealing (0 up to what's left of the 144). Null = the standard set.</summary>
     public int? PoolSize { get; init; }
     public string DonePenalty { get; init; } = "PartyFreeze";       // PartyFreeze | Strict
     public int FreezeSeconds { get; init; } = 15;
@@ -93,4 +93,5 @@ public static class ClientEvents
     public const string PlayerUnfrozen = nameof(PlayerUnfrozen);
     public const string RoundEnded = nameof(RoundEnded);
     public const string PlayersChanged = nameof(PlayersChanged);
+    public const string Kicked = nameof(Kicked);
 }

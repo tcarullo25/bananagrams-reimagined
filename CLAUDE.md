@@ -206,7 +206,8 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     work branch and `main` (fast-forward).
 
 33. **Custom tile counts** (user request): `RoomSettingsDto.HandSize` (7–30; Solo 11–30) and `PoolSize`
-    (0–200 tiles left after dealing). With a pool size, the server builds
+    (tiles left after dealing; at most 144 − hand × players, so a game never exceeds the real 144-tile set
+    and no letter ever exceeds its standard count, e.g. at most 2 Qs: user requirement). With a pool size, the server builds
     `TileSetDefinition.Standard.Scaled(hand × players + pool)`: same letter mix (largest remainder),
     every letter kept at 52+ tiles. Omitting `PoolSize` keeps the standard 144 set. Setup screen: tiles
     slider for both modes, pool slider for CPU races (and the M2 lobby).

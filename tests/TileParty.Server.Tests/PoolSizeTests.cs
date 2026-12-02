@@ -9,7 +9,7 @@ public class PoolSizeTests
     [Theory]
     [InlineData(2, 21, 0)]
     [InlineData(2, 15, 40)]
-    [InlineData(4, 30, 200)]
+    [InlineData(4, 30, 24)]
     public void Pool_size_and_hand_size_set_the_exact_tile_count(int players, int hand, int pool)
     {
         var s = Room.BuildEngineSettings(new RoomSettingsDto { HandSize = hand, PoolSize = pool }, Options(), players, GameModeKind.Classic);
@@ -17,8 +17,13 @@ public class PoolSizeTests
     }
 
     [Fact]
-    public void Pool_out_of_range_is_refused() =>
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { PoolSize = 201 }, Options(), 2, GameModeKind.Classic));
+    public void A_game_never_uses_more_than_the_144_real_tiles()
+    {
+        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { HandSize = 21, PoolSize = 103 }, Options(), 2, GameModeKind.Classic));
+        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { PoolSize = -1 }, Options(), 2, GameModeKind.Classic));
+        var full = Room.BuildEngineSettings(new RoomSettingsDto { HandSize = 21, PoolSize = 102 }, Options(), 2, GameModeKind.Classic);
+        Assert.Same(TileParty.Engine.TileSetDefinition.Standard, full.TileSet);
+    }
 
     [Fact]
     public async Task Cpu_game_deals_the_chosen_hand_and_pool()

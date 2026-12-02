@@ -9,7 +9,7 @@ namespace TileParty.Server.Hubs;
 /// Thin adapter: every call becomes a command on the caller's room. Client → server contract is
 /// DESIGN.md §8.5; RoomException becomes a HubException the client can show.
 /// </summary>
-public sealed class GameHub(RoomManager rooms) : Hub
+public sealed class GameHub(RoomManager rooms, HubRateLimiter limiter) : Hub
 {
     public Task<CreateRoomResult> CreateRoom(GameModeKind mode, RoomSettingsDto? settings) => Guard(() =>
     {
@@ -28,6 +28,10 @@ public sealed class GameHub(RoomManager rooms) : Hub
     });
 
     public Task StartRound() => Guard(() => Current().StartRoundAsync(Context.ConnectionId));
+
+    public Task UpdateSettings(RoomSettingsDto settings) => Guard(() => Current().UpdateSettingsAsync(Context.ConnectionId, settings));
+
+    public Task Kick(int playerId) => Guard(() => Current().KickAsync(Context.ConnectionId, playerId));
 
     public Task PlaceTile(string clientActionId, int tileId, int x, int y) =>
         Act(clientActionId, (g, p, now) => g.PlaceTile(p, new TileId(tileId), new Cell(x, y), now));
@@ -60,11 +64,16 @@ public sealed class GameHub(RoomManager rooms) : Hub
             try { await room.DisconnectAsync(Context.ConnectionId); } catch (RoomException) { }
         }
         rooms.Untrack(Context.ConnectionId);
+        limiter.Forget(Context.ConnectionId);
         await base.OnDisconnectedAsync(exception);
     }
 
     private Task Act(string clientActionId, Func<Game, PlayerId, DateTimeOffset, ActionResult> action) =>
-        Guard(() => Current().ActAsync(Context.ConnectionId, clientActionId, action));
+        Guard(() =>
+        {
+            if (!limiter.TryTake(Context.ConnectionId)) throw new RoomException("Slow down! Too many moves at once.");
+            return Current().ActAsync(Context.ConnectionId, clientActionId, action);
+        });
 
     private Room Current() => rooms.ForConnection(Context.ConnectionId) ?? throw new RoomException("Join a room first.");
 

@@ -27,6 +27,7 @@ public sealed class RoomManager(
             if (_rooms.ContainsKey(code)) continue;
             var room = new Room(code, mode, settings, publisher, time, words, options.Value,
                 () => (ulong)Random.Shared.NextInt64());
+            room.OnKicked(Untrack);
             if (_rooms.TryAdd(code, room))
             {
                 logger.LogInformation("Created {Mode} room {Code}", mode, code);
