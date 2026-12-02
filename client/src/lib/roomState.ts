@@ -1,6 +1,6 @@
 import { emptyBoard, type Board, type PendingAction } from './board'
 import type {
-  ActionRejectedDto, GridChangedDto, RoomSnapshotDto, RoundResultsDto, TileDto,
+  ActionRejectedDto, GridChangedDto, PlayerDto, RoomSnapshotDto, RoundResultsDto, TileDto,
 } from './contracts'
 
 export interface RoomState {
@@ -12,7 +12,10 @@ export interface RoomState {
   results: RoundResultsDto | null
   /** serverNow - clientNow, in ms. Add to Date.now() to estimate server time. */
   clockOffsetMs: number
+  /** Pending Done or Draw (not optimistic: we wait for the server). */
   doneActionId: string | null
+  /** When my invalid-Done freeze ends (ISO), if frozen. */
+  frozenUntilUtc: string | null
 }
 
 export const initialRoomState: RoomState = {
@@ -24,6 +27,7 @@ export const initialRoomState: RoomState = {
   results: null,
   clockOffsetMs: 0,
   doneActionId: null,
+  frozenUntilUtc: null,
 }
 
 export type RoomEvent =
@@ -37,6 +41,8 @@ export type RoomEvent =
   | { type: 'rejected'; rejection: ActionRejectedDto }
   | { type: 'dropped'; id: string }
   | { type: 'ended'; results: RoundResultsDto }
+  | { type: 'players'; players: PlayerDto[] }
+  | { type: 'frozen'; playerId: number; untilUtc: string | null }
   | { type: 'reset' }
 
 export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
@@ -53,6 +59,7 @@ export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
         clockOffsetMs: Date.parse(e.snapshot.serverNowUtc) - e.receivedAt,
         pending: e.newRound ? [] : state.pending,
         doneActionId: e.newRound ? null : state.doneActionId,
+        frozenUntilUtc: g?.frozenUntilUtc ?? null,
       }
     }
     case 'rack':
@@ -87,6 +94,11 @@ export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
         results: e.results,
         snapshot: state.snapshot && { ...state.snapshot, phase: 'Ended', results: e.results },
       }
+    case 'players':
+      return state.snapshot ? { ...state, snapshot: { ...state.snapshot, players: e.players } } : state
+    case 'frozen':
+      if (state.snapshot?.you.playerId !== e.playerId) return state
+      return { ...state, frozenUntilUtc: e.untilUtc }
     case 'reset':
       return initialRoomState
   }

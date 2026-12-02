@@ -18,6 +18,7 @@ export default defineConfig({
     url: 'http://localhost:5199/healthz',
     timeout: 120_000,
     reuseExistingServer: !process.env.CI,
-    env: { ASPNETCORE_URLS: 'http://localhost:5199', TileParty__AllowTestTiles: 'true' },
+    // CPU players think 50× faster so race tests finish in seconds.
+    env: { ASPNETCORE_URLS: 'http://localhost:5199', TileParty__AllowTestTiles: 'true', TileParty__BotSpeedMultiplier: '0.02' },
   },
 })

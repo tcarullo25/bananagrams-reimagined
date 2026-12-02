@@ -24,9 +24,10 @@ public static class GridValidator
     /// A grid is valid when it has 2+ tiles, forms one 4-connected component, and every maximal
     /// across/down run of 2+ letters is a word (read left→right and top→bottom only).
     /// </summary>
-    public static ValidationResult Validate(Grid grid, IWordList words)
+    public static ValidationResult Validate(Grid grid, IWordList words) => Validate(grid.Cells, words);
+
+    public static ValidationResult Validate(IReadOnlyDictionary<Cell, Tile> cells, IWordList words)
     {
-        var cells = grid.Cells;
         bool connected = IsConnected(cells);
         var all = ExtractWords(cells);
         var invalid = all.Where(w => !words.Contains(w.Text)).ToList();

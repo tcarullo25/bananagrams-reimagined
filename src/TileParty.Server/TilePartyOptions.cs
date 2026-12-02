@@ -8,4 +8,6 @@ public sealed class TilePartyOptions
     public TimeSpan ReconnectGrace { get; set; } = TimeSpan.FromSeconds(60);
     public TimeSpan EmptyRoomLifetime { get; set; } = TimeSpan.FromMinutes(30);
     public TimeSpan MaxRoomLifetime { get; set; } = TimeSpan.FromHours(4);
+    /// <summary>Scales CPU thinking/placing pauses. 1 = normal, 0 = instant (tests).</summary>
+    public double BotSpeedMultiplier { get; set; } = 1.0;
 }

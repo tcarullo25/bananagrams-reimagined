@@ -13,7 +13,6 @@ public sealed class GameHub(RoomManager rooms) : Hub
 {
     public Task<CreateRoomResult> CreateRoom(GameModeKind mode, RoomSettingsDto? settings) => Guard(() =>
     {
-        if (mode != GameModeKind.Solo) throw new RoomException($"{mode} rooms aren't available yet.");
         var room = rooms.Create(mode, settings ?? new RoomSettingsDto());
         return Task.FromResult(new CreateRoomResult(room.Code));
     });

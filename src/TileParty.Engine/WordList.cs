@@ -22,6 +22,9 @@ public sealed class WordList : IWordList
 
     public int Count => _words.Count;
 
+    /// <summary>Every allowed word (unordered). Used to build bot lexicons.</summary>
+    public IEnumerable<string> AllWords => _words;
+
     public bool Contains(string word) => _words.Contains(word);
 
     /// <summary>Builds a word list. Entries are trimmed and uppercased; anything not A–Z or shorter than 2 is skipped.</summary>

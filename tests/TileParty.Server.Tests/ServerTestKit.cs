@@ -41,7 +41,8 @@ public static class ServerTestKit
 
     public static WordListProvider SharedWordList => SharedWords.Value;
 
-    public static TilePartyOptions Options(bool allowTestTiles = true) => new() { AllowTestTiles = allowTestTiles };
+    public static TilePartyOptions Options(bool allowTestTiles = true) =>
+        new() { AllowTestTiles = allowTestTiles, BotSpeedMultiplier = 0 };
 
     public static (Room Room, RecordingPublisher Pub, FakeTimeProvider Time) NewRoom(
         GameModeKind mode = GameModeKind.Solo, RoomSettingsDto? settings = null, TilePartyOptions? options = null)

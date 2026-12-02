@@ -1,4 +1,5 @@
 using TileParty.Engine;
+using TileParty.Engine.Bots;
 
 namespace TileParty.Server.Dictionary;
 
@@ -15,6 +16,8 @@ public sealed class WordListProvider
 
         Standard = WordList.FromWords(words);
         FamilyFiltered = WordList.FromWords(words, blocked);
+        _standardLexicon = new Lazy<BotLexicon>(() => new BotLexicon(Standard.AllWords));
+        _filteredLexicon = new Lazy<BotLexicon>(() => new BotLexicon(FamilyFiltered.AllWords));
         Blocklist = blocked.Select(WordList.NormalizeWord).OfType<string>().ToHashSet(StringComparer.Ordinal);
         logger.LogInformation("Loaded {Count} words ({Blocked} blocklisted) from {Dir}", Standard.Count, Blocklist.Count, dir);
     }
@@ -22,6 +25,11 @@ public sealed class WordListProvider
     public WordList Standard { get; }
     public WordList FamilyFiltered { get; }
     public IReadOnlySet<string> Blocklist { get; }
+
+    private readonly Lazy<BotLexicon> _standardLexicon, _filteredLexicon;
+
+    /// <summary>Letter-count index for CPU players; built on first use and shared.</summary>
+    public BotLexicon LexiconFor(bool familyFilter) => familyFilter ? _filteredLexicon.Value : _standardLexicon.Value;
 
     /// <summary>True if the letters of the name contain a blocklisted word.</summary>
     public bool IsOffensiveName(string name)

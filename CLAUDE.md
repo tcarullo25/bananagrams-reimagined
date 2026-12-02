@@ -81,6 +81,9 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `IGameMode.cs`, `ClassicMode.cs` | mode rules: owners, participants, Draw / Swap / Done / Tick |
 | `Game.cs` | façade: `Start`, place/move/return/`MoveTiles`, Draw, Swap, Done, `RemovePlayer`, `Tick`, `DrainEvents` |
 | `GameEvents.cs`, `RoundResults.cs` | domain events and end-of-round results |
+| `Bots/BotBrain.cs` | CPU decision-making: `Decide(BotView) → BotDecision` (pure, seeded) |
+| `Bots/BotTypes.cs` | `BotProfile` presets (word cap, randomness, repair effort, pacing), view, decisions |
+| `Bots/BotLexicon.cs` | word list indexed by letter counts, shared per word list |
 
 ## Milestone status
 
@@ -90,7 +93,12 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 - **M1 Server + Solo: built, needs real-device check.** Solo is fully playable end to end; Playwright
   covers it on emulated phone and desktop. The acceptance criterion asks for a real iPhone and Android
   phone: not done yet (needs the user).
-- Next: **M2** Classic Online.
+- **CPU opponents ("Race the CPU"): done** (user chose to pull bots forward from Stretch and build them
+  alongside M2). 1–3 CPUs, Easy/Medium/Hard, Classic rules. Engine tests prove each difficulty can win
+  a full 2-player game alone; e2e races a Hard CPU from the landing page.
+- Next: rest of **M2** Classic Online (create/join by code or link, lobby, multi-human rounds,
+  4-player Playwright round, reconnect test). Classic rooms, Draw, Done, freeze and live opponent counts
+  already work end to end via CPU games.
 
 ### Deferred (not forgotten)
 
@@ -143,6 +151,27 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     out. Rack letters are always ≥ 20 px.
 21. **One SignalR connection per page mount** (StrictMode-safe); after an automatic reconnect the client
     re-sends `JoinRoom` with its stored token.
+
+22. **Bots are pulled forward** from Stretch (user's decision, 2026-12-02): DESIGN.md lists AI bots as a
+    v1 non-goal; that no longer holds for single player.
+23. **Bot architecture:** a CPU is a room member with no connection. Its loop runs off the room's
+    command queue: snapshot its own `BotView` (own rack + grid + public counts only), think on the
+    thread pool, then send ordinary actions back through the queue, paced like a person. The engine
+    re-validates everything, so a bot can't break rules a human couldn't.
+24. **Bot strategy:** lay a word across/along an existing run (or an opening word), checking only the
+    lines touched; when stuck, lift a loose word and rebuild around the leftovers, then full rebuild
+    (≤ 40 tiles), then swap the most awkward tile; otherwise wait. It never presses DONE on an invalid
+    grid.
+25. **Bot difficulty presets** (`BotProfile.For`): Easy words ≤ 5 letters, picks among top 6; Medium ≤ 7,
+    top 3; Hard ≤ 12, always best, more repair effort. Measured real-speed time to first Draw:
+    Easy ~214 s, Medium ~128 s, Hard ~59 s. Tune via the profile pauses or `TileParty:BotSpeedMultiplier`.
+26. **Bot CPU cost** (measured): typical decision 15–50 ms, worst rare repair < 1 s, all off the room
+    queue. Fine for v1; revisit if CPU rooms dominate the 200-room target.
+27. **CPU games use `GameModeKind.Classic`** with `CpuOpponents` 1–3; the human is VIP and can start
+    alone. Rooms count as empty when only CPUs remain. New `PlayersChanged` event pushes live
+    rack/grid counts (also needed for M2).
+28. **Single player screen** offers "Beat the clock" (Solo) or "Race the CPU"; the primary button is
+    DRAW! while the pool covers every player, otherwise DONE! (§3.4).
 
 ## Open questions (for the user)
 

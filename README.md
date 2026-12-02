@@ -4,7 +4,7 @@ A real-time word-tile race you play in the browser. Build a crossword from every
 
 > "Tile Party" is a working title. See [DESIGN.md](DESIGN.md) for the full plan and [CLAUDE.md](CLAUDE.md) for decisions made along the way.
 
-**Status:** Solo mode is playable. Classic Online, Party (TV), Teams and Co-op are coming (see the milestones in DESIGN.md §12).
+**Status:** Single player is playable: **Beat the clock** (Solo) and **Race the CPU** (1–3 computer opponents, Easy / Medium / Hard). Online play with friends, Party (TV), Teams and Co-op are coming (see the milestones in DESIGN.md §12).
 
 | Piece | Tech | Folder |
 |---|---|---|
@@ -152,14 +152,24 @@ npm --prefix client run build
 npm --prefix client run e2e
 ```
 
-## 6. How to play (Solo)
+## 6. How to play
 
-- Press **GO!** to get your tiles (21 by default; pick 11–30 on the start screen).
+Pick **Play Solo** (beat the clock) or **Race the CPU** on the home screen.
+
+- Press **GO!** to get your tiles (21 by default; in Solo pick 11–30 on the start screen).
 - **Tap** a rack tile, then **tap** a spot on the grid to place it. Or **drag** it there.
 - Tap or drag a placed tile to move it. Tap a placed tile, then tap the rack, to take it back. Drag it onto the rack works too.
 - **Pan** by dragging empty space, **zoom** with a pinch or the mouse wheel, **double-tap** empty space to recenter.
 - Stuck with a Q? Drag it onto **SWAP** to trade it for 3 random tiles.
 - When your rack is empty and every row and column reads as a word, all connected, press **DONE!**
+
+**Racing the CPU** uses the full rules:
+
+- Empty your rack with a valid grid and press **DRAW!**: *everyone* (you and every CPU) takes one tile from the pool. The CPUs do the same to you.
+- The bar under the timer shows each CPU's tiles left on its rack and tiles placed. You never see its letters, and it never sees yours.
+- Once the pool has fewer tiles than players, the button becomes **DONE!**. First valid DONE wins.
+- An invalid DONE freezes you for 15 seconds, and you must change your grid before trying again.
+- Difficulty: **Easy** sticks to short words and takes about 3½ minutes for its first 21 tiles; **Medium** about 2 minutes; **Hard** about 1 minute, with long words.
 
 Words come from the public-domain ENABLE word list (`data/enable1.txt`). It reads left-to-right and top-to-bottom only.
 
@@ -167,6 +177,7 @@ Words come from the public-domain ENABLE word list (`data/enable1.txt`). It read
 
 ```
 src/TileParty.Engine/        Pure rules: tiles, pool, grid, validator, game modes
+  Bots/                      CPU player brain (BotBrain) and difficulty profiles
 src/TileParty.Server/        ASP.NET Core host, SignalR hub (/hub), rooms
   Contracts/                 Messages exchanged with the client (mirrored in client/src/lib/contracts.ts)
   Rooms/                     Room (single command queue per game), RoomManager, room codes
@@ -190,6 +201,7 @@ Server settings live in `src/TileParty.Server/appsettings.json` under `TileParty
 | `TileParty:EmptyRoomLifetime` | `00:30:00` | Rooms are removed this long after everyone leaves |
 | `TileParty:MaxRoomLifetime` | `04:00:00` | Rooms are removed this long after creation regardless |
 | `TileParty:DataDirectory` | `data` next to the server binary | Where `enable1.txt` and `blocklist.txt` are read from |
+| `TileParty:BotSpeedMultiplier` | `1` | Scales CPU pauses. `0.5` = twice as fast, `0` = instant (tests) |
 | `TileParty:AllowTestTiles` | `false` | Lets clients choose exact tiles. **Tests only, never in production.** |
 
 To change the server port, set `ASPNETCORE_URLS`, for example `ASPNETCORE_URLS=http://localhost:6000`. If you do that in development mode, also update the proxy target in `client/vite.config.ts`.

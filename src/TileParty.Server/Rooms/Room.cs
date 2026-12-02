@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using TileParty.Engine;
+using TileParty.Engine.Bots;
 using TileParty.Server.Contracts;
 using TileParty.Server.Dictionary;
 
@@ -44,6 +45,7 @@ public sealed class Room : IAsyncDisposable
         _seedSource = seedSource;
         CreatedAt = time.GetUtcNow();
         EmptySince = CreatedAt;
+        AddBots();
         _consumer = Task.Run(ConsumeAsync);
         _ticker = Task.Run(TickLoopAsync);
     }
@@ -64,7 +66,28 @@ public sealed class Room : IAsyncDisposable
     private RoomPhase Phase => _game is null ? RoomPhase.Lobby
         : _game.State.Phase == GamePhase.Playing ? RoomPhase.Playing : RoomPhase.Ended;
 
-    private Member? Vip => _members.FirstOrDefault(m => m.Role == RoomRole.Player);
+    private Member? Vip => _members.FirstOrDefault(m => m.Role == RoomRole.Player && !m.IsBot);
+
+    private static readonly string[] BotNames = ["Ada", "Bolt", "Pixel", "Gizmo", "Nova", "Echo", "Rivet", "Sprocket"];
+    private CancellationTokenSource? _botCts;
+
+    private void AddBots()
+    {
+        if (Mode != GameModeKind.Classic || Settings.CpuOpponents <= 0) return;
+        var difficulty = ParseDifficulty(Settings.CpuDifficulty);
+        var names = BotNames.OrderBy(_ => _seedSource()).Take(Settings.CpuOpponents).ToList();
+        foreach (var name in names)
+        {
+            _members.Add(new Member(Guid.NewGuid().ToString("N"), name, RoomRole.Player, null)
+            {
+                PlayerId = new PlayerId(_nextPlayerId++),
+                Bot = difficulty,
+            });
+        }
+    }
+
+    public static BotDifficulty ParseDifficulty(string? s) =>
+        Enum.TryParse<BotDifficulty>(s, ignoreCase: true, out var d) ? d : BotDifficulty.Medium;
 
     // ---- Public operations (each runs on the room's single consumer) -----------------------------
 
@@ -229,6 +252,7 @@ public sealed class Room : IAsyncDisposable
         _game = Game.Start(mode, players, settings, words, _seedSource(), _time.GetUtcNow());
         _round++;
         _results = null;
+        StartBots(_round);
         foreach (var m in _members)
         {
             m.ResetSent();
@@ -291,11 +315,20 @@ public sealed class Room : IAsyncDisposable
                 case PlayerUnfrozen u: ToRoom(ClientEvents.PlayerUnfrozen, u.Player.Value); break;
                 case PlayerEliminated or PlayerRemoved: BroadcastSnapshots(); break;
                 case RoundEnded r:
+                    _botCts?.Cancel();
                     _results = BuildResults(r.Results);
                     ToRoom(ClientEvents.RoundEnded, _results);
                     BroadcastSnapshots();
                     break;
             }
+        }
+
+        var players = BuildPlayers();
+        var signature = string.Join(';', players.Select(p => $"{p.Id}:{p.Status}:{p.RackCount}:{p.GridCount}:{p.Connected}"));
+        if (signature != _sentPlayers)
+        {
+            _sentPlayers = signature;
+            ToRoom(ClientEvents.PlayersChanged, players);
         }
 
         foreach (var m in _members)
@@ -322,6 +355,7 @@ public sealed class Room : IAsyncDisposable
     private void BroadcastSnapshots() => _snapshotRequested = true;
 
     private bool _snapshotRequested;
+    private string? _sentPlayers;
 
     private void QueueRequestedSnapshots()
     {
@@ -329,6 +363,84 @@ public sealed class Room : IAsyncDisposable
         _snapshotRequested = false;
         foreach (var m in _members)
             if (m.ConnectionId is not null) ToConnection(m.ConnectionId, ClientEvents.RoomSnapshot, BuildSnapshot(m));
+    }
+
+    // ---- CPU players ----------------------------------------------------------------------------
+
+    private void StartBots(int round)
+    {
+        _botCts?.Cancel();
+        var bots = _members.Where(m => m.IsBot).ToList();
+        if (bots.Count == 0) return;
+        _botCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        var ct = _botCts.Token;
+        var lexicon = _words.LexiconFor(Settings.FamilyFilter);
+        IWordList words = Settings.FamilyFilter ? _words.FamilyFiltered : _words.Standard;
+        foreach (var bot in bots)
+        {
+            var brain = new BotBrain(lexicon, words, BotProfile.For(bot.Bot!.Value), new SeededRandom(_seedSource()));
+            _ = Task.Run(() => RunBotAsync(bot.PlayerId!.Value, brain, round, ct), ct);
+        }
+    }
+
+    /// <summary>
+    /// A CPU player behaves like a client: it looks at its own view, thinks off the room's queue,
+    /// then sends ordinary actions back through the queue, paced like a person.
+    /// </summary>
+    private async Task RunBotAsync(PlayerId bot, BotBrain brain, int round, CancellationToken ct)
+    {
+        var profile = brain.Profile;
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await PauseAsync(profile.ThinkTime, ct);
+                var view = await RunAsync(() => IsLive(round) ? BotView.From(_game!.State, _game.Mode, bot) : null);
+                if (view is null) return;
+
+                switch (brain.Decide(view))
+                {
+                    case BotPlace place:
+                        foreach (var (tile, cell) in place.Placements)
+                        {
+                            await PauseAsync(profile.PerTileTime, ct);
+                            if (!await BotActAsync(round, bot, (g, p, now) => g.PlaceTile(p, tile.Id, cell, now))) break;
+                        }
+                        break;
+                    case BotRearrange re:
+                        await PauseAsync(profile.PerTileTime * Math.Max(2, re.Moves.Count / 3), ct);
+                        await BotActAsync(round, bot, (g, p, now) => g.MoveTiles(p, re.Moves, now));
+                        break;
+                    case BotReturn ret:
+                        foreach (var id in ret.Tiles)
+                            if (!await BotActAsync(round, bot, (g, p, now) => g.ReturnTile(p, id, now))) break;
+                        break;
+                    case BotSwap swap:
+                        await BotActAsync(round, bot, (g, p, now) => g.Swap(p, swap.Tile, now));
+                        break;
+                    case BotDraw:
+                        await BotActAsync(round, bot, (g, p, now) => g.Draw(p, now));
+                        break;
+                    case BotDone:
+                        await BotActAsync(round, bot, (g, p, now) => g.Done(p, now));
+                        break;
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (RoomException) { }
+    }
+
+    private bool IsLive(int round) => _game is { State.Phase: GamePhase.Playing } && _round == round;
+
+    private Task<bool> BotActAsync(int round, PlayerId bot, Func<Game, PlayerId, DateTimeOffset, ActionResult> action) =>
+        RunAsync(() => IsLive(round) && action(_game!, bot, _time.GetUtcNow()).IsSuccess);
+
+    private Task PauseAsync(TimeSpan baseDelay, CancellationToken ct)
+    {
+        var scaled = baseDelay * _options.BotSpeedMultiplier * (0.75 + Random.Shared.NextDouble() * 0.5);
+        // Instant bots (tests) still yield 1 ms of real time so a waiting bot never spins a core.
+        return scaled <= TimeSpan.Zero ? Task.Delay(TimeSpan.FromMilliseconds(1), ct) : Task.Delay(scaled, _time, ct);
     }
 
     // ---- DTO builders -----------------------------------------------------------------------------
@@ -346,15 +458,18 @@ public sealed class Room : IAsyncDisposable
                 grid?.Version ?? 0,
                 player?.FrozenUntil);
         }
-        var players = _members.Where(x => x.Role == RoomRole.Player && x.PlayerId is not null).Select(x =>
-        {
-            var p = _game?.State.FindPlayer(x.PlayerId!.Value);
-            return new PlayerDto(x.PlayerId!.Value.Value, x.Name, x == Vip, x.ConnectionId is not null,
-                p?.Status.ToString() ?? "Waiting", p?.Rack.Count ?? 0, p is null ? 0 : _game!.State.GridOf(p).Count);
-        }).ToList();
+        var players = BuildPlayers();
         return new RoomSnapshotDto(Code, Mode, Phase, Settings with { TestTiles = null },
             new YouDto(m.PlayerId?.Value, m.Role, m == Vip), players, game, _results, _time.GetUtcNow());
     }
+
+    private List<PlayerDto> BuildPlayers() =>
+        _members.Where(x => x.Role == RoomRole.Player && x.PlayerId is not null).Select(x =>
+        {
+            var p = _game?.State.FindPlayer(x.PlayerId!.Value);
+            return new PlayerDto(x.PlayerId!.Value.Value, x.Name, x == Vip, x.IsBot, x.IsBot || x.ConnectionId is not null,
+                p?.Status.ToString() ?? "Waiting", p?.Rack.Count ?? 0, p is null ? 0 : _game!.State.GridOf(p).Count);
+        }).ToList();
 
     private RoundResultsDto BuildResults(RoundResults r)
     {
@@ -400,6 +515,9 @@ public sealed class Room : IAsyncDisposable
                 throw new RoomException("Solo hands are 11–30 tiles.");
         }
 
+        if (dto.CpuOpponents is < 0 or > 3) throw new RoomException("Choose 0–3 CPU opponents.");
+        if (dto.CpuOpponents > 0 && mode != GameModeKind.Classic) throw new RoomException("CPU opponents need a Classic room.");
+
         var settings = new GameSettings
         {
             TileSet = tileSet,
@@ -416,7 +534,7 @@ public sealed class Room : IAsyncDisposable
 
     private void UpdateEmptySince()
     {
-        if (_members.All(m => m.ConnectionId is null)) EmptySince ??= _time.GetUtcNow();
+        if (_members.Where(m => !m.IsBot).All(m => m.ConnectionId is null)) EmptySince ??= _time.GetUtcNow();
         else EmptySince = null;
     }
 
@@ -428,6 +546,7 @@ public sealed class Room : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _botCts?.Cancel();
         _queue.Writer.TryComplete();
         await _cts.CancelAsync();
         try { await Task.WhenAll(_consumer, _ticker); } catch { }
@@ -440,6 +559,9 @@ public sealed class Room : IAsyncDisposable
         public string Name { get; } = name;
         public RoomRole Role { get; } = role;
         public PlayerId? PlayerId { get; init; }
+        /// <summary>Set for CPU players.</summary>
+        public BotDifficulty? Bot { get; init; }
+        public bool IsBot => Bot is not null;
         public string? ConnectionId { get; set; } = connectionId;
         public DateTimeOffset? DisconnectedAt { get; set; }
         internal string? SentRack { get; set; }

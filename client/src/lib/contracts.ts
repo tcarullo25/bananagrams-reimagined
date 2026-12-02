@@ -12,7 +12,12 @@ export interface RoomSettingsDto {
   familyFilter?: boolean
   /** Only honored when the server runs with TileParty:AllowTestTiles=true. */
   testTiles?: string | null
+  /** Classic only: computer opponents (0–3). */
+  cpuOpponents?: number
+  cpuDifficulty?: CpuDifficulty
 }
+
+export type CpuDifficulty = 'Easy' | 'Medium' | 'Hard'
 
 export interface CreateRoomResult { code: string }
 export interface JoinRoomResult { playerToken: string; playerId: number | null }
@@ -26,6 +31,7 @@ export interface PlayerDto {
   id: number
   name: string
   isVip: boolean
+  isBot: boolean
   connected: boolean
   status: 'Waiting' | 'Active' | 'Eliminated' | 'Removed'
   rackCount: number
@@ -95,4 +101,5 @@ export interface ServerEvents {
   PlayerFrozen: { playerId: number; untilUtc: string; invalidWords: string[] }
   PlayerUnfrozen: number
   RoundEnded: RoundResultsDto
+  PlayersChanged: PlayerDto[]
 }

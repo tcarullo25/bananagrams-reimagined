@@ -4,16 +4,26 @@ import { ActionBar } from '../components/ActionBar'
 import { Dialog, DialogButton } from '../components/Dialog'
 import { GridSurface, type GridSurfaceHandle } from '../components/GridSurface'
 import { Rack } from '../components/Rack'
+import { OpponentStrip } from '../components/OpponentStrip'
 import { ResultsView } from '../components/ResultsView'
 import { TileFace } from '../components/TileFace'
 import { Toast } from '../components/Toast'
 import { TopBar } from '../components/TopBar'
 import { useGameRoom } from '../hooks/useGameRoom'
+import { useNow } from '../hooks/useNow'
 import { useTileInteraction } from '../hooks/useTileInteraction'
 import { alphabeticalOrder, orderRack, shuffledOrder } from '../lib/board'
+import type { CpuDifficulty } from '../lib/contracts'
 import { session } from '../lib/session'
 
 const PLAYER_NAME = 'You'
+
+type Opponent = 'clock' | 'cpu'
+const DIFFICULTIES: { value: CpuDifficulty; label: string; blurb: string }[] = [
+  { value: 'Easy', label: 'Easy', blurb: 'short words, takes its time' },
+  { value: 'Medium', label: 'Medium', blurb: 'a fair fight' },
+  { value: 'Hard', label: 'Hard', blurb: 'fast, long words' },
+]
 
 export function SoloPage() {
   const navigate = useNavigate()
@@ -23,6 +33,9 @@ export function SoloPage() {
   const snapshot = state.snapshot
   const phase = snapshot?.phase
 
+  const [opponent, setOpponent] = useState<Opponent>(() => (params.get('vs') === 'cpu' ? 'cpu' : 'clock'))
+  const [cpuCount, setCpuCount] = useState(1)
+  const [difficulty, setDifficulty] = useState<CpuDifficulty>('Medium')
   const [handSize, setHandSize] = useState(21)
   const [busy, setBusy] = useState(false)
   const [resuming, setResuming] = useState(() => session.soloRoom() !== null)
@@ -45,7 +58,9 @@ export function SoloPage() {
     setBusy(true)
     try {
       const testTiles = params.get('testTiles')
-      const { code } = await room.createRoom('Solo', { handSize, testTiles })
+      const { code } = opponent === 'clock'
+        ? await room.createRoom('Solo', { handSize, testTiles })
+        : await room.createRoom('Classic', { cpuOpponents: cpuCount, cpuDifficulty: difficulty, testTiles })
       session.saveSoloRoom(code)
       await room.join(code, PLAYER_NAME, 'Player')
       await room.startRound()
@@ -68,8 +83,17 @@ export function SoloPage() {
   }
 
   const playing = phase === 'Playing'
+  const isSolo = snapshot?.mode === 'Solo'
+  const me = snapshot?.you.playerId ?? null
+  const frozenUntil = state.frozenUntilUtc ? Date.parse(state.frozenUntilUtc) : null
+  const now = useNow(frozenUntil !== null)
+  const frozenFor = frozenUntil !== null ? Math.ceil((frozenUntil - (now + state.clockOffsetMs)) / 1000) : 0
+  const frozen = frozenFor > 0
+  const participants = snapshot?.players.filter((p) => p.status === 'Active').length ?? 1
+  const primary: 'DRAW!' | 'DONE!' = !isSolo && state.poolCount >= participants ? 'DRAW!' : 'DONE!'
+
   const interaction = useTileInteraction({
-    grid, board, act: room.act, enabled: playing,
+    grid, board, act: room.act, enabled: playing && !frozen,
     requestSwap: (id) => setSwapTile(id),
   })
 
@@ -92,19 +116,61 @@ export function SoloPage() {
   if (!snapshot || phase === 'Lobby') {
     return (
       <main className="min-h-dvh bg-stone-950 text-stone-100 flex flex-col items-center justify-center p-6">
-        <h1 className="text-4xl font-black text-amber-300">Solo</h1>
-        <p className="mt-2 max-w-xs text-center text-stone-400">
-          Use every tile in one connected crossword, as fast as you can. Swap a tricky tile for three new ones.
-        </p>
-        <label className="mt-8 w-full max-w-xs">
-          <span className="flex justify-between font-semibold">Tiles <span className="tabular-nums text-amber-300">{handSize}</span></span>
-          <input
-            type="range" min={11} max={30} value={handSize}
-            onChange={(e) => setHandSize(Number(e.target.value))}
-            className="mt-2 w-full accent-amber-400"
-          />
-          <span className="flex justify-between text-xs text-stone-500"><span>11 · quick</span><span>30 · long</span></span>
-        </label>
+        <h1 className="text-4xl font-black text-amber-300">Single player</h1>
+        <div className="mt-6 grid w-full max-w-xs grid-cols-2 gap-1 rounded-xl bg-stone-800 p-1" role="radiogroup" aria-label="Opponent">
+          {([['clock', '⏱ Beat the clock'], ['cpu', '🤖 Race the CPU']] as const).map(([value, label]) => (
+            <button key={value} type="button" role="radio" aria-checked={opponent === value}
+              onClick={() => setOpponent(value)}
+              className={`rounded-lg py-2 text-sm font-bold ${opponent === value ? 'bg-amber-400 text-stone-950' : 'text-stone-300'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {opponent === 'clock' ? (
+          <>
+            <p className="mt-4 max-w-xs text-center text-stone-400">
+              Use every tile in one connected crossword, as fast as you can. Swap a tricky tile for three new ones.
+            </p>
+            <label className="mt-6 w-full max-w-xs">
+              <span className="flex justify-between font-semibold">Tiles <span className="tabular-nums text-amber-300">{handSize}</span></span>
+              <input
+                type="range" min={11} max={30} value={handSize}
+                onChange={(e) => setHandSize(Number(e.target.value))}
+                className="mt-2 w-full accent-amber-400"
+              />
+              <span className="flex justify-between text-xs text-stone-500"><span>11 · quick</span><span>30 · long</span></span>
+            </label>
+          </>
+        ) : (
+          <>
+            <p className="mt-4 max-w-xs text-center text-stone-400">
+              Same pool, same rules. Empty your rack to <b>DRAW</b>: everyone gets a tile. When the pool runs dry, first valid <b>DONE</b> wins.
+            </p>
+            <fieldset className="mt-6 w-full max-w-xs">
+              <legend className="font-semibold">Opponents</legend>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {[1, 2, 3].map((n) => (
+                  <button key={n} type="button" aria-pressed={cpuCount === n} onClick={() => setCpuCount(n)}
+                    className={`rounded-lg py-2 font-bold ${cpuCount === n ? 'bg-sky-400 text-stone-950' : 'bg-stone-800 text-stone-300'}`}>
+                    {'🤖'.repeat(n)}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset className="mt-5 w-full max-w-xs">
+              <legend className="font-semibold">Difficulty</legend>
+              <div className="mt-2 grid gap-2">
+                {DIFFICULTIES.map((d) => (
+                  <button key={d.value} type="button" aria-pressed={difficulty === d.value} onClick={() => setDifficulty(d.value)}
+                    className={`flex justify-between rounded-lg px-3 py-2 text-left ${difficulty === d.value ? 'bg-sky-400 text-stone-950' : 'bg-stone-800 text-stone-300'}`}>
+                    <span className="font-bold">{d.label}</span><span className="text-sm opacity-80">{d.blurb}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          </>
+        )}
         <button
           type="button"
           onClick={start}
@@ -131,6 +197,12 @@ export function SoloPage() {
         frozenSeconds={state.results ? state.results.elapsedSeconds : null}
         onQuit={quit}
       />
+      {!isSolo && <OpponentStrip players={snapshot.players} me={me} />}
+      {frozen && (
+        <div className="bg-sky-700 py-1.5 text-center font-bold text-white" role="status" data-testid="frozen">
+          🧊 Frozen for {frozenFor}s: fix your grid, then try DONE again
+        </div>
+      )}
       <GridSurface
         ref={grid}
         tiles={board.grid}
@@ -143,10 +215,11 @@ export function SoloPage() {
       />
       <ActionBar
         poolCount={state.poolCount}
-        rackEmpty={board.rack.length === 0}
-        checkingDone={state.doneActionId !== null}
+        primary={primary}
+        ready={board.rack.length === 0 && playing && !frozen}
+        checking={state.doneActionId !== null}
         onSwapTap={onSwapTap}
-        onDone={room.done}
+        onPrimary={primary === 'DRAW!' ? room.draw : room.done}
       />
       <Rack
         tiles={rack}
@@ -193,6 +266,8 @@ export function SoloPage() {
       {phase === 'Ended' && state.results && (
         <ResultsView
           results={state.results}
+          me={me}
+          solo={isSolo}
           onPlayAgain={() => { setRackOrder([]); void room.startRound() }}
           onChangeSettings={changeSettings}
           onHome={quit}

@@ -50,4 +50,16 @@ describe('roomReducer', () => {
     s = roomReducer(s, { type: 'snapshot', snapshot: snapshot(), newRound: false, receivedAt: 0 })
     expect(s.pending).toHaveLength(1)
   })
+
+  it('tracks live player counts and my own freeze', () => {
+    let s = roomReducer(initialRoomState, { type: 'snapshot', snapshot: snapshot(), newRound: true, receivedAt: 0 })
+    s = roomReducer(s, { type: 'players', players: [{ id: 2, name: 'Ada', isVip: false, isBot: true, connected: true, status: 'Active', rackCount: 3, gridCount: 30 }] })
+    expect(s.snapshot!.players[0].rackCount).toBe(3)
+    s = roomReducer(s, { type: 'frozen', playerId: 2, untilUtc: '2026-01-01T12:01:00Z' })
+    expect(s.frozenUntilUtc).toBeNull() // someone else
+    s = roomReducer(s, { type: 'frozen', playerId: 1, untilUtc: '2026-01-01T12:01:00Z' })
+    expect(s.frozenUntilUtc).toBe('2026-01-01T12:01:00Z')
+    s = roomReducer(s, { type: 'frozen', playerId: 1, untilUtc: null })
+    expect(s.frozenUntilUtc).toBeNull()
+  })
 })

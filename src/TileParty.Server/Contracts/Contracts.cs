@@ -15,6 +15,9 @@ public sealed record RoomSettingsDto
     public string DonePenalty { get; init; } = "PartyFreeze";       // PartyFreeze | Strict
     public int FreezeSeconds { get; init; } = 15;
     public bool FamilyFilter { get; init; }
+    /// <summary>Classic only: computer opponents added to the room (0–3).</summary>
+    public int CpuOpponents { get; init; }
+    public string CpuDifficulty { get; init; } = "Medium";         // Easy | Medium | Hard
     /// <summary>Testing only (TileParty:AllowTestTiles): the exact tiles in the set, e.g. "QUIZZED".</summary>
     public string? TestTiles { get; init; }
 }
@@ -27,7 +30,7 @@ public sealed record PlacedTileDto(int Id, string Letter, int X, int Y);
 public sealed record CellDto(int X, int Y);
 public sealed record TileMoveDto(int TileId, int X, int Y);
 
-public sealed record PlayerDto(int Id, string Name, bool IsVip, bool Connected, string Status, int RackCount, int GridCount);
+public sealed record PlayerDto(int Id, string Name, bool IsVip, bool IsBot, bool Connected, string Status, int RackCount, int GridCount);
 public sealed record YouDto(int? PlayerId, RoomRole Role, bool IsVip);
 
 public sealed record GameDto(
@@ -85,4 +88,5 @@ public static class ClientEvents
     public const string PlayerFrozen = nameof(PlayerFrozen);
     public const string PlayerUnfrozen = nameof(PlayerUnfrozen);
     public const string RoundEnded = nameof(RoundEnded);
+    public const string PlayersChanged = nameof(PlayersChanged);
 }

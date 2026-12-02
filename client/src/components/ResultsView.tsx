@@ -3,17 +3,23 @@ import { formatClock } from '../lib/board'
 
 interface Props {
   results: RoundResultsDto
+  me: number | null
+  /** Solo is a race against the clock; otherwise a race against other players. */
+  solo: boolean
   onPlayAgain: () => void
   onChangeSettings: () => void
   onHome: () => void
 }
 
-export function ResultsView({ results, onPlayAgain, onChangeSettings, onHome }: Props) {
+export function ResultsView({ results, me, solo, onPlayAgain, onChangeSettings, onHome }: Props) {
   const won = results.winnerPlayerId != null
+  const iWon = won && results.winnerPlayerId === me
+  const title = solo ? (won ? 'Solved!' : 'Round over')
+    : iWon ? 'You win!' : won ? `${results.winnerName} wins` : 'Round over'
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-stone-950 p-4" role="dialog" aria-modal aria-label="Results">
       <div className="mx-auto max-w-md pt-[env(safe-area-inset-top)]">
-        <h1 className="mt-6 text-center text-4xl font-black text-amber-300">{won ? 'Solved!' : 'Round over'}</h1>
+        <h1 className={`mt-6 text-center text-4xl font-black ${solo || iWon ? 'text-amber-300' : 'text-sky-300'}`} data-testid="result-title">{title}</h1>
         {won && (
           <p className="mt-1 text-center text-lg text-stone-300">
             Time: <span className="font-bold text-stone-50 tabular-nums" data-testid="result-time">{formatClock(results.elapsedSeconds)}</span>
@@ -30,12 +36,26 @@ export function ResultsView({ results, onPlayAgain, onChangeSettings, onHome }: 
             </ul>
           </>
         )}
+        {!solo && (
+          <ul className="mt-5 grid gap-1" data-testid="result-standings">
+            {[...results.tilesRemaining].sort((a, b) => a.tiles - b.tiles).map((t) => (
+              <li key={t.playerId} className="flex justify-between rounded-md bg-stone-900 px-3 py-1.5">
+                <span className={t.playerId === me ? 'font-bold text-amber-200' : ''}>{t.playerId === me ? 'You' : t.name}</span>
+                <span className="tabular-nums text-stone-300">{t.tiles === 0 ? 'finished' : `${t.tiles} left`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {results.fastestDraw && (
+          <p className="mt-4 text-stone-300">Fastest draw: <span className="font-bold text-stone-50">
+            {results.fastestDraw.playerId === me ? 'You' : results.fastestDraw.name}</span> ({results.fastestDraw.seconds.toFixed(1)} s)</p>
+        )}
         {results.longestWord && (
           <p className="mt-4 text-stone-300">Longest word: <span className="font-bold text-stone-50">{results.longestWord.word}</span></p>
         )}
         <div className="mt-8 grid gap-2 pb-8">
           <button type="button" onClick={onPlayAgain} className="rounded-xl bg-amber-400 py-3 text-lg font-black text-stone-950 active:bg-amber-300">Play again</button>
-          <button type="button" onClick={onChangeSettings} className="rounded-xl bg-stone-800 py-3 font-bold active:bg-stone-700">Change hand size</button>
+          <button type="button" onClick={onChangeSettings} className="rounded-xl bg-stone-800 py-3 font-bold active:bg-stone-700">Change settings</button>
           <button type="button" onClick={onHome} className="rounded-xl py-3 font-semibold text-stone-400 active:bg-stone-900">Home</button>
         </div>
       </div>

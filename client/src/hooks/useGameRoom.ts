@@ -22,6 +22,8 @@ const nextActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toStr
 export function useGameRoom() {
   const [conn, setConn] = useState<GameConnection | null>(null)
   const [state, dispatch] = useReducer(roomReducer, initialRoomState)
+  const stateRef = useRef(state)
+  stateRef.current = state
   const [status, setStatus] = useState<ConnectionStatus>('connecting')
   const [toast, setToast] = useState<Toast | null>(null)
   const joined = useRef<{ code: string; name: string; role: RoomRole } | null>(null)
@@ -42,7 +44,26 @@ export function useGameRoom() {
       conn.on('RackChanged', (rack) => dispatch({ type: 'rack', rack })),
       conn.on('GridChanged', (grid) => dispatch({ type: 'grid', grid })),
       conn.on('SwapHappened', (e) => dispatch({ type: 'pool', poolCount: e.poolCount })),
-      conn.on('DrawHappened', (e) => dispatch({ type: 'pool', poolCount: e.poolCount })),
+      conn.on('DrawHappened', (e) => {
+        dispatch({ type: 'pool', poolCount: e.poolCount })
+        const me = stateRef.current.snapshot?.you.playerId
+        const who = stateRef.current.snapshot?.players.find((p) => p.id === e.byPlayerId)?.name ?? 'Someone'
+        showToast(e.byPlayerId === me ? 'DRAW! Everyone +1' : `${who} drew! Everyone +1`, 'info')
+        haptic([15, 40, 15])
+      }),
+      conn.on('PlayersChanged', (players) => dispatch({ type: 'players', players })),
+      conn.on('PlayerFrozen', (e) => {
+        dispatch({ type: 'frozen', playerId: e.playerId, untilUtc: e.untilUtc })
+        const me = stateRef.current.snapshot?.you.playerId
+        const who = stateRef.current.snapshot?.players.find((p) => p.id === e.playerId)?.name ?? 'Someone'
+        if (e.playerId === me) {
+          const bad = e.invalidWords.length ? ` (${e.invalidWords.join(', ')})` : ''
+          showToast(`Not quite${bad}. Frozen!`)
+        } else {
+          showToast(`${who} froze: invalid DONE`, 'info')
+        }
+      }),
+      conn.on('PlayerUnfrozen', (playerId) => dispatch({ type: 'frozen', playerId, untilUtc: null })),
       conn.on('ActionAck', (id) => dispatch({ type: 'ack', id })),
       conn.on('ActionRejected', (r) => {
         dispatch({ type: 'rejected', rejection: r })
@@ -126,21 +147,24 @@ export function useGameRoom() {
     })
   }, [conn, showToast])
 
-  const done = useCallback(() => {
+  /** Done and Draw aren't optimistic: the server decides, and we show "checking" until it answers. */
+  const claim = useCallback((kind: 'done' | 'draw') => {
     if (!conn) return
     const id = nextActionId()
     dispatch({ type: 'done-sent', id })
-    conn.done(id).catch((e: Error) => {
+    ;(kind === 'done' ? conn.done(id) : conn.draw(id)).catch((e: Error) => {
       dispatch({ type: 'dropped', id })
       showToast(e.message)
     })
   }, [conn, showToast])
+  const done = useCallback(() => claim('done'), [claim])
+  const draw = useCallback(() => claim('draw'), [claim])
 
   const board = useMemo(() => displayedBoard(state.server, state.pending), [state.server, state.pending])
 
   return {
     ready: conn !== null, status, state, board, toast, showToast,
     clearToast: useCallback(() => setToast(null), []),
-    createRoom, join, leave, startRound, act, done,
+    createRoom, join, leave, startRound, act, done, draw,
   }
 }

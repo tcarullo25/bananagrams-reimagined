@@ -82,7 +82,8 @@ public class HubIntegrationTests(TestServerFactory factory) : IClassFixture<Test
         await conn.StartAsync();
         var ex = await Assert.ThrowsAsync<HubException>(() => conn.InvokeAsync<JoinRoomResult>("JoinRoom", "ZZZZ", "Maya", RoomRole.Player, null));
         Assert.Contains("No room with that code", ex.Message);
-        ex = await Assert.ThrowsAsync<HubException>(() => conn.InvokeAsync<CreateRoomResult>("CreateRoom", GameModeKind.Classic, null));
-        Assert.Contains("aren't available yet", ex.Message);
+        ex = await Assert.ThrowsAsync<HubException>(() => conn.InvokeAsync<CreateRoomResult>("CreateRoom", GameModeKind.Solo,
+            new RoomSettingsDto { CpuOpponents = 2 }));
+        Assert.Contains("CPU opponents need a Classic room", ex.Message);
     }
 }
