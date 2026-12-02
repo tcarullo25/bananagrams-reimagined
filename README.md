@@ -8,6 +8,8 @@ A real-time word-tile race you play in the browser. Build a crossword from every
 
 The look and feel is specified in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); preview its components at `/styleguide` while the server is running.
 
+**Just want to play?** Sections 1–3 run it on your computer; section 4 adds phones on your Wi-Fi; section 9 puts it on the internet for anyone.
+
 | Piece | Tech | Folder |
 |---|---|---|
 | Rules engine | C# class library, no I/O | `src/TileParty.Engine` |
@@ -264,9 +266,102 @@ To change the server port, set `ASPNETCORE_URLS`, for example `ASPNETCORE_URLS=h
 
 ## 9. Deploy it (play with anyone, anywhere)
 
-The repo builds into one container: the React client is compiled into the server, which serves the pages and the game. Rooms live in memory, so run **exactly one** instance.
+Running it on your own computer (sections 3–4) only works for people on your Wi-Fi. To play with anyone, anywhere, put it on a server on the internet. Everything needed is already in the repo.
 
-**Try the container locally** (needs Docker):
+### How it works
+
+- **One container holds the whole game.** The `Dockerfile` builds the React client, compiles it into the .NET server, and produces a single image. That server serves the web pages *and* runs the live games (over WebSockets) on port 8080. There's no database: rooms and games live in the server's memory.
+- **So there must be exactly one server.** With two, a phone could land on a different server from its room. `fly.toml` pins it to one machine that stays on all the time.
+- **Fly.io builds it for you.** `fly deploy` sends the repo to Fly, which builds the image on its own builder (you don't need Docker installed), starts the new version, checks `/healthz`, then switches traffic over.
+- **Your address:** the game lives at `https://<app-name>.fly.dev`. Room codes, invite links and the TV's QR code all use whatever address people opened, so there's nothing to configure.
+- **What a redeploy does:** it restarts the server, which **ends any games in progress** (players just start a new room). Deploy between game nights.
+
+### First deploy (once)
+
+1. Create a Fly.io account at https://fly.io and install the Fly command-line tool: https://fly.io/docs/flyctl/install/
+2. Sign in:
+
+   ```bash
+   fly auth login
+   ```
+
+3. Choose an app name. It becomes your address, `<app-name>.fly.dev`, so it must be unique across Fly. Put it in `fly.toml` on the `app = "..."` line. You can also change `primary_region` to a region near you (`fly platform regions` lists them).
+4. Register the app with Fly, using the settings already in `fly.toml`:
+
+   ```bash
+   fly launch --copy-config --no-deploy
+   ```
+
+   If it asks whether to tweak settings or set up a database, say no; none is needed.
+5. Build and start it:
+
+   ```bash
+   fly deploy
+   ```
+
+   The first build takes a few minutes. When it finishes, open the game:
+
+   ```bash
+   fly open
+   ```
+
+### Shipping updates
+
+Whenever `main` has changes you want live:
+
+```bash
+git checkout main
+```
+
+```bash
+git pull
+```
+
+```bash
+fly deploy
+```
+
+You don't need to build the client yourself first: the container build does it.
+
+### Checking on it
+
+Live server logs (Ctrl+C to stop):
+
+```bash
+fly logs
+```
+
+Is it running, and which version:
+
+```bash
+fly status
+```
+
+If a new version misbehaves, list past versions with `fly releases --image`, then redeploy an older image with `fly deploy --image <image from that list>`.
+
+### Your own domain (optional)
+
+Point the domain at the app and get a certificate:
+
+```bash
+fly certs add play.example.com
+```
+
+Then follow the DNS instructions it prints. Fly handles HTTPS.
+
+### Cost, and turning it off
+
+`fly.toml` asks for one small shared machine (1 shared CPU, 512 MB), always on. That's Fly's cheapest tier, typically a few dollars a month; see https://fly.io/docs/about/pricing/ for current prices. One machine of that size comfortably runs many rooms; lots of simultaneous CPU-opponent games would be the first thing to need a bigger one (`fly scale vm` / `fly scale memory`).
+
+To stop paying, delete the app (this can't be undone):
+
+```bash
+fly apps destroy <app-name>
+```
+
+### Without Fly.io
+
+Any host that can run a container and allows WebSockets works the same way: build the image, run **one** copy, and send web traffic to port 8080. Try the image on your own computer first (needs Docker):
 
 ```bash
 docker build -t tile-party .
@@ -277,28 +372,6 @@ docker run -p 8080:8080 tile-party
 ```
 
 Then open http://localhost:8080.
-
-**Fly.io** (the config is in `fly.toml`):
-
-1. Install the Fly CLI and sign in: https://fly.io/docs/flyctl/install/ then `fly auth login`.
-2. Pick a unique app name and put it in `fly.toml` (`app = "..."`), or let the next step choose one.
-3. Create the app from the existing config (don't let it overwrite `fly.toml`):
-
-   ```bash
-   fly launch --copy-config --no-deploy
-   ```
-
-4. Deploy:
-
-   ```bash
-   fly deploy
-   ```
-
-5. Open it with `fly open`. Share `https://<your-app>.fly.dev`; the room codes, invite links and TV QR codes use that address automatically.
-
-`fly.toml` keeps one machine running all the time (stopping it would end games in progress) on a small shared VM. Redeploying restarts the server, which ends any games in progress.
-
-Any other host that runs a container and supports WebSockets works the same way: run the image and send traffic to port 8080.
 
 ## 10. Troubleshooting
 
