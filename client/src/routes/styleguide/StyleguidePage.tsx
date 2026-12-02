@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
-  ActionToken, CELL, DotGrid, LobbyCode, PlayerMarker, PlayerPanel, Rack, TableSurface, Tile, TileGhost, TileGrid,
-  Toast, TrayButton, color, haptics, players, sound, springEasing, springs, type SpringName, type TileGhostHandle,
+  ActionToken, Button, CELL, DotGrid, LobbyCode, PlayerMarker, PlayerPanel, Rack, TableSurface, Tile, TileGhost, TileGrid,
+  Sheet, Toast, TrayButton, color, haptics, players, sound, springEasing, springs, type SpringName, type TileGhostHandle,
 } from '../../design'
 import { PhoneMock, TvGameMock, TvLobbyMock } from './mocks'
 import { gridOf, tvPlayers } from './sampleData'
@@ -45,6 +45,20 @@ export default function StyleguidePage() {
 
         <Section title="Action tokens">
           <TokenStates />
+        </Section>
+
+        <Section title="Buttons and dialog">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+            <Button variant="primary" size="lg">Play again</Button>
+            <Button>Change hand size</Button>
+            <Button variant="ghost">Home</Button>
+            <Button disabled>Join room</Button>
+          </div>
+          <div style={{ position: 'relative', marginTop: 24, height: 230, overflow: 'hidden', borderRadius: 12, transform: 'translateZ(0)' }}>
+            <div style={{ position: 'absolute', inset: 0 }}>
+              <SheetPreview />
+            </div>
+          </div>
         </Section>
 
         <Section title="Rack">
@@ -228,10 +242,20 @@ function TokenStates() {
       <TokenCell caption="SWAP, dragging a tile"><ActionToken variant="swap" drop="armed" sub="Drop here" /></TokenCell>
       <TokenCell caption="SWAP, tile over it"><ActionToken variant="swap" drop="over" sub="Let go to swap" /></TokenCell>
       <TokenCell caption="SWAP, pool too low"><ActionToken variant="swap" state="disabled" sub="Pool under 3" /></TokenCell>
+      <TokenCell caption="GO! on the setup screen"><ActionToken variant="go" state="available" /></TokenCell>
       <TokenCell caption="Becomes available: pops once">
         <ActionToken variant="draw" state={drawOn ? 'available' : 'disabled'} disabled={false} onClick={() => setDrawOn((v) => !v)} sub={drawOn ? undefined : 'Tap to toggle'} />
       </TokenCell>
     </div>
+  )
+}
+
+function SheetPreview() {
+  // The real Sheet is position: fixed; the transformed parent above contains it for the preview.
+  return (
+    <Sheet title="Swap Q?" actions={<><Button>Cancel</Button><Button variant="primary">Swap for 3</Button></>}>
+      It goes back in the pool and you get 3 random tiles.
+    </Sheet>
   )
 }
 

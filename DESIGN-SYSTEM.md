@@ -94,6 +94,8 @@ Spacing is a 4 px base: `0, 2, 4, 8, 12, 16, 24, 32, 48, 64`. TV layouts use the
 | Table patch (TV panel) | 22 px | A felt mat with rounded corners. |
 | Toast | 2 px | A paper slip. |
 | Small tray button | 8 px | Peg on the tray. |
+| Button | 10 px | A flat piece, thinner than a token. |
+| Dialog sheet | 4 px | A score card. |
 | Focus ring | follows the element + 4 px | |
 
 **Depth** (tile thickness) is 7% of tile size, min 2 px: 3 px at 44 px tiles, 6 px on 88 px TV code tiles.
@@ -185,7 +187,9 @@ All presentational: props in, visuals out. No game logic, no SignalR, no app sta
 | `DotGrid` | Cell dots that only appear within ~2.5 cells of placed tiles (CSS mask, in world coordinates). |
 | `Rack` | Walnut tray with a routed groove for tiles and a tools slot. |
 | `TrayButton` | Small engraved peg button for the tray (shuffle, sort, return all). |
-| `ActionToken` | DRAW! / SWAP / DONE!. States: quiet, available, disabled (sunk flat), busy; SWAP adds `armed` and `over` for drag-and-drop. |
+| `ActionToken` | DRAW! / SWAP / DONE! (and GO! on the setup screen). States: quiet, available, disabled (sunk flat), busy; SWAP adds `armed` and `over` for drag-and-drop. Fills its container's width. |
+| `Button` | Everything that isn't a game piece (Play again, Cancel). UI face. Primary = ivory piece with ink text; secondary = dark bakelite; ghost = chalk text. Marigold stays reserved for DRAW!/DONE!. |
+| `Sheet` | Dialog shell: a score card on a dimmed table. |
 | `PlayerPanel` | TV felt mat in a player color, with stitched edge, shape marker, name, tiles left, status. |
 | `PlayerMarker` | The player's shape in their color. |
 | `Toast` | A paper slip dropped on the table. Tones: info, success, error, each with its own glyph. |

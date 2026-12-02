@@ -1,13 +1,13 @@
 import { forwardRef, useEffect, useRef } from 'react'
 import { playPop } from '../motion'
 
-export type ActionVariant = 'draw' | 'swap' | 'done'
+export type ActionVariant = 'draw' | 'swap' | 'done' | 'go'
 /** quiet: there but not urging you. available: go! (DRAW!/DONE! only). disabled: pressed flat. busy: waiting on the server. */
 export type ActionState = 'quiet' | 'available' | 'disabled' | 'busy'
 /** SWAP drop-zone feedback while a tile is being dragged. */
 export type ActionDrop = 'armed' | 'over' | null
 
-const labels: Record<ActionVariant, string> = { draw: 'DRAW!', swap: 'SWAP', done: 'DONE!' }
+const labels: Record<ActionVariant, string> = { draw: 'DRAW!', swap: 'SWAP', done: 'DONE!', go: 'GO!' }
 
 export interface ActionTokenProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   variant: ActionVariant
@@ -20,7 +20,7 @@ export interface ActionTokenProps extends Omit<React.ButtonHTMLAttributes<HTMLBu
 }
 
 /**
- * DRAW! / SWAP / DONE! as chunky game tokens. The face presses down onto its own thickness.
+ * DRAW! / SWAP / DONE! (and GO! on the setup screen) as chunky game tokens. The face presses down onto its own thickness.
  * When `state` turns `available` the token pops once; it never pulses on its own.
  */
 export const ActionToken = forwardRef<HTMLButtonElement, ActionTokenProps>(function ActionToken(

@@ -14,8 +14,10 @@ export interface TileProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'c
   word?: TileWord
   /** Tilt in degrees (drag direction). Only visible while lifted or selected. */
   tilt?: number
-  /** Change this value to play the drop settle. */
+  /** Change this value to play the drop settle (e.g. the tile's cell, `${x},${y}`). */
   settleKey?: unknown
+  /** Also settle when the tile first mounts (a tile that just landed from the rack). */
+  settleOnMount?: boolean
   /** Change this value to play the invalid shake. */
   shakeKey?: unknown
   /** The dent left in the felt while this tile is being dragged elsewhere. */
@@ -29,7 +31,7 @@ export interface TileProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'c
  * The root keeps its size and position; the face moves inside it, so layout never jumps.
  */
 export const Tile = memo(forwardRef<HTMLDivElement, TileProps>(function Tile(
-  { letter, size = 44, state = 'resting', word = null, tilt = 0, settleKey, shakeKey, imprint, faceDown, className, style, ...rest },
+  { letter, size = 44, state = 'resting', word = null, tilt = 0, settleKey, settleOnMount, shakeKey, imprint, faceDown, className, style, ...rest },
   ref,
 ) {
   const face = useRef<HTMLSpanElement>(null)
@@ -37,6 +39,9 @@ export const Tile = memo(forwardRef<HTMLDivElement, TileProps>(function Tile(
   useImperativeHandle(ref, () => root.current!)
 
   useReplay(settleKey, () => face.current && playSettle(face.current))
+  useEffect(() => {
+    if (settleOnMount && face.current) playSettle(face.current)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useReplay(shakeKey, () => face.current && playShake(face.current, Math.max(4, size * 0.14)))
   useReplay(word === 'valid' ? 'valid' : null, () => face.current && playPress(face.current, Math.max(1.5, size * 0.05)), true)
 
