@@ -1,6 +1,10 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { Landing } from './pages/Landing'
 import { SoloPage } from './pages/SoloPage'
+
+// Design system preview (DESIGN-SYSTEM.md). Lazy so the game bundle doesn't carry it.
+const Styleguide = lazy(() => import('./routes/styleguide/StyleguidePage'))
 
 export default function App() {
   return (
@@ -8,6 +12,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/solo" element={<SoloPage />} />
+        <Route path="/styleguide" element={<Suspense><Styleguide /></Suspense>} />
         <Route path="*" element={<Landing />} />
       </Routes>
     </BrowserRouter>
