@@ -19,8 +19,9 @@ export function Landing() {
         <Link to="/solo?vs=cpu" className="rounded-2xl bg-sky-400 py-4 text-center text-xl font-black text-stone-950 shadow-lg active:bg-sky-300">
           🤖 Race the CPU
         </Link>
-        <Soon>Create Room</Soon>
-        <Soon>Join Room</Soon>
+        <Link to="/join" className="rounded-2xl bg-stone-100 py-4 text-center text-xl font-black text-stone-950 shadow-lg active:bg-stone-300">
+          👥 Play with friends
+        </Link>
         <Soon>Host on TV</Soon>
       </nav>
     </main>

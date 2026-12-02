@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { Landing } from './pages/Landing'
+import { JoinPage } from './pages/JoinPage'
+import { PlayPage } from './pages/PlayPage'
 import { SoloPage } from './pages/SoloPage'
 
 // Design system preview (DESIGN-SYSTEM.md). Lazy so the game bundle doesn't carry it.
@@ -12,6 +14,9 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/solo" element={<SoloPage />} />
+        <Route path="/join" element={<JoinPage />} />
+        <Route path="/join/:code" element={<JoinPage />} />
+        <Route path="/play/:code" element={<PlayPage />} />
         <Route path="/styleguide" element={<Suspense><Styleguide /></Suspense>} />
         <Route path="*" element={<Landing />} />
       </Routes>

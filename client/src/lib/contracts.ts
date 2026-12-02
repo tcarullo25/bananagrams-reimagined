@@ -106,4 +106,5 @@ export interface ServerEvents {
   PlayerUnfrozen: number
   RoundEnded: RoundResultsDto
   PlayersChanged: PlayerDto[]
+  Kicked: string
 }

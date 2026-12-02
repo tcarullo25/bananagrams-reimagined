@@ -83,6 +83,9 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `hooks/useTileInteraction.ts` | tap-to-place and drag/drop |
 | `lib/keyboard.ts`, `hooks/useKeyboardPlay.ts` | keyboard play: cursor logic (unit tested) and key wiring |
 | `components/GridSurface.tsx` | pan / pinch / wheel zoom / double-tap recenter |
+| `components/GameScreen.tsx` | the in-game screen shared by single player and online (results actions passed in) |
+| `components/SettingsForm.tsx` | settings UI + `toRoomSettings`/`fromRoomSettings`, shared by setup and lobby |
+| `pages/SoloPage.tsx`, `JoinPage.tsx`, `PlayPage.tsx` | single player; join/create; online lobby + game |
 
 ### Engine map
 
@@ -114,13 +117,13 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 - **CPU opponents ("Race the CPU"): done** (user chose to pull bots forward from Stretch and build them
   alongside M2). 1–3 CPUs, Easy/Medium/Hard, Classic rules. Engine tests prove each difficulty can win
   a full 2-player game alone; e2e races a Hard CPU from the landing page.
-- Next: rest of **M2** Classic Online (create/join by code or link, lobby, multi-human rounds,
-  4-player Playwright round, reconnect test). Classic rooms, Draw, Done, freeze and live opponent counts
-  already work end to end via CPU games.
+- **M2 Classic Online: done.** `/join` (name + code, or create) and `/play/:code` (lobby → round →
+  results → next round). Acceptance met: `e2e/online.spec.ts` plays 4 phones through a full round to a
+  winner with a mid-round page reload, plus kick and late-joiner tests.
+- Next: **M3** Party (TV) mode. The design kit's screen migration (MIGRATION.md) is still pending.
 
 ### Deferred (not forgotten)
 
-- Rate limit of 20 hub calls/s per connection (§11): M2, when strangers share rooms.
 - Long-press to select and drag a whole word (§7.2): the server already supports `MoveTiles`; UI in M6.
 - Haptics are minimal (`navigator.vibrate`, no iOS support); PWA install: M6.
 - `GridPatched` diffs + 10/s throttling for the TV: M3.
@@ -214,6 +217,16 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 
 34. **Rack order** (user request): A→Z by default, and new tiles slot into place (`displayRack`). Shuffle
     switches to a custom order (new tiles appended); A→Z switches back.
+
+35. **Online rooms (M2):** the VIP edits settings live in the lobby (every change is an
+    `UpdateSettings`; others see them read-only) and between rounds ("Change settings" on results). The VIP
+    can remove players (`Kick`; a removed human sees "You were removed" and may rejoin with the code;
+    removing a CPU lowers the CPU count). The VIP passes to the next human if they leave. Duplicate names
+    get " 2", " 3". Late joiners and anyone disconnected when a round starts sit it out and are dealt in
+    next round. A pool that no longer fits 144 tiles after more people join is shrunk at round start.
+    Game actions are limited to 20/s per connection (`HubRateLimiter`).
+36. **Names** are remembered in localStorage (`tileparty:name`); `/play/:code` without a name redirects to
+    `/join/:code`.
 
 ## Open questions (for the user)
 

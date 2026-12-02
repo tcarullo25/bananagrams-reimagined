@@ -6,12 +6,11 @@ interface Props {
   me: number | null
   /** Solo is a race against the clock; otherwise a race against other players. */
   solo: boolean
-  onPlayAgain: () => void
-  onChangeSettings: () => void
-  onHome: () => void
+  /** Buttons (or a waiting message) under the results; differs for solo, the VIP and everyone else. */
+  actions: React.ReactNode
 }
 
-export function ResultsView({ results, me, solo, onPlayAgain, onChangeSettings, onHome }: Props) {
+export function ResultsView({ results, me, solo, actions }: Props) {
   const won = results.winnerPlayerId != null
   const iWon = won && results.winnerPlayerId === me
   const title = solo ? (won ? 'Solved!' : 'Round over')
@@ -53,11 +52,7 @@ export function ResultsView({ results, me, solo, onPlayAgain, onChangeSettings, 
         {results.longestWord && (
           <p className="mt-4 text-stone-300">Longest word: <span className="font-bold text-stone-50">{results.longestWord.word}</span></p>
         )}
-        <div className="mt-8 grid gap-2 pb-8">
-          <button type="button" autoFocus onClick={onPlayAgain} className="rounded-xl bg-amber-400 py-3 text-lg font-black text-stone-950 active:bg-amber-300">Play again</button>
-          <button type="button" onClick={onChangeSettings} className="rounded-xl bg-stone-800 py-3 font-bold active:bg-stone-700">Change settings</button>
-          <button type="button" onClick={onHome} className="rounded-xl py-3 font-semibold text-stone-400 active:bg-stone-900">Home</button>
-        </div>
+        <div className="mt-8 grid gap-2 pb-8">{actions}</div>
       </div>
     </div>
   )
@@ -84,4 +79,16 @@ function MiniGrid({ tiles }: { tiles: PlacedTileDto[] }) {
       </div>
     </div>
   )
+}
+
+/** A results-screen button. `primary` is the big yellow one (give it autoFocus so Enter presses it). */
+export function ResultsButton({ variant = 'secondary', ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'secondary' | 'ghost'
+}) {
+  const style = {
+    primary: 'bg-amber-400 py-3 text-lg font-black text-stone-950 active:bg-amber-300',
+    secondary: 'bg-stone-800 py-3 font-bold active:bg-stone-700',
+    ghost: 'py-3 font-semibold text-stone-400 active:bg-stone-900',
+  }[variant]
+  return <button type="button" className={`rounded-xl ${style}`} {...rest} />
 }

@@ -38,6 +38,8 @@ export class GameConnection {
   joinRoom = (code: string, name: string, role: RoomRole, playerToken: string | null) =>
     this.invoke<JoinRoomResult>('JoinRoom', code, name, role, playerToken)
   startRound = () => this.invoke<void>('StartRound')
+  updateSettings = (settings: RoomSettingsDto) => this.invoke<void>('UpdateSettings', settings)
+  kick = (playerId: number) => this.invoke<void>('Kick', playerId)
   leaveRoom = () => this.invoke<void>('LeaveRoom')
 
   placeTile = (id: string, tileId: number, x: number, y: number) => this.invoke<void>('PlaceTile', id, tileId, x, y)

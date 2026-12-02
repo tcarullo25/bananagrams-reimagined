@@ -256,7 +256,7 @@ public sealed class Room : IAsyncDisposable
         if (players.Count < MinPlayers) throw new RoomException($"Need at least {MinPlayers} players.");
 
         IGameMode mode = Mode == GameModeKind.Solo ? new SoloMode() : new ClassicMode();
-        var settings = BuildEngineSettings(Settings, _options, players.Count, Mode);
+        var settings = BuildEngineSettings(Settings, _options, players.Count, Mode, clampPool: true);
         IWordList words = Settings.FamilyFilter ? _words.FamilyFiltered : _words.Standard;
 
         _game = Game.Start(mode, players, settings, words, _seedSource(), _time.GetUtcNow());
@@ -277,6 +277,8 @@ public sealed class Room : IAsyncDisposable
         var member = _members.Find(m => m.ConnectionId == connectionId) ?? throw new RoomException("You are not in this room.");
         if (member != Vip) throw new RoomException("Only the VIP can change settings.");
         if (Phase == RoomPhase.Playing) throw new RoomException("Settings can change between rounds.");
+        // Snapshots never show TestTiles, so a client can't send them back; keep the room's.
+        settings = settings with { TestTiles = settings.TestTiles ?? Settings.TestTiles };
         int humans = _members.Count(m => m.Role == RoomRole.Player && !m.IsBot);
         if (Mode == GameModeKind.Classic && humans + settings.CpuOpponents > MaxPlayers)
             throw new RoomException($"Rooms hold {MaxPlayers} players, CPUs included.");
@@ -568,7 +570,10 @@ public sealed class Room : IAsyncDisposable
 
     // ---- Helpers ----------------------------------------------------------------------------------
 
-    public static GameSettings BuildEngineSettings(RoomSettingsDto dto, TilePartyOptions options, int players, GameModeKind mode)
+    /// <param name="clampPool">At round start, more players may have joined since the pool was chosen:
+    /// shrink it to fit the 144 tiles instead of refusing to start.</param>
+    public static GameSettings BuildEngineSettings(RoomSettingsDto dto, TilePartyOptions options, int players, GameModeKind mode,
+        bool clampPool = false)
     {
         TileSetDefinition tileSet;
         int? hand = dto.HandSize;
@@ -591,6 +596,7 @@ public sealed class Room : IAsyncDisposable
                 // more than the real 144 tiles: no letter ever exceeds its standard count (two Qs, etc.).
                 int dealt = (hand ?? GameSettings.DefaultHandSize(players)) * players;
                 int max = Math.Max(0, TileSetDefinition.Standard.Total - dealt);
+                if (clampPool) pool = Math.Clamp(pool, 0, max);
                 if (pool < 0 || pool > max) throw new RoomException($"With these hands the pool can hold 0–{max} tiles.");
                 tileSet = TileSetDefinition.Standard.Scaled(dealt + pool);
             }

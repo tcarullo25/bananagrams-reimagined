@@ -26,6 +26,7 @@ export function useGameRoom() {
   stateRef.current = state
   const [status, setStatus] = useState<ConnectionStatus>('connecting')
   const [toast, setToast] = useState<Toast | null>(null)
+  const [kicked, setKicked] = useState<string | null>(null)
   const joined = useRef<{ code: string; name: string; role: RoomRole } | null>(null)
 
   const showToast = useCallback((text: string, tone: Toast['tone'] = 'error') => {
@@ -52,6 +53,11 @@ export function useGameRoom() {
         haptic([15, 40, 15])
       }),
       conn.on('PlayersChanged', (players) => dispatch({ type: 'players', players })),
+      conn.on('Kicked', (message) => {
+        joined.current = null
+        dispatch({ type: 'reset' })
+        setKicked(message)
+      }),
       conn.on('PlayerFrozen', (e) => {
         dispatch({ type: 'frozen', playerId: e.playerId, untilUtc: e.untilUtc })
         const me = stateRef.current.snapshot?.you.playerId
@@ -126,6 +132,13 @@ export function useGameRoom() {
     () => (conn ? conn.startRound().catch((e: Error) => showToast(e.message)) : Promise.resolve()),
     [conn, showToast])
 
+  const updateSettings = useCallback(
+    (settings: RoomSettingsDto) => (conn ? conn.updateSettings(settings).catch((e: Error) => showToast(e.message)) : Promise.resolve()),
+    [conn, showToast])
+  const kick = useCallback(
+    (playerId: number) => (conn ? conn.kick(playerId).catch((e: Error) => showToast(e.message)) : Promise.resolve()),
+    [conn, showToast])
+
   /** Applies a board action optimistically and sends it. */
   const act = useCallback((action: BoardAction) => {
     if (!conn) return
@@ -165,6 +178,6 @@ export function useGameRoom() {
   return {
     ready: conn !== null, status, state, board, toast, showToast,
     clearToast: useCallback(() => setToast(null), []),
-    createRoom, join, leave, startRound, act, done, draw,
+    createRoom, join, leave, startRound, act, done, draw, updateSettings, kick, kicked,
   }
 }

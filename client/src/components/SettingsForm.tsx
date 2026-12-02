@@ -1,0 +1,176 @@
+import type { CpuDifficulty, RoomSettingsDto } from '../lib/contracts'
+
+/** Settings shared by the single-player setup and the online lobby. */
+export interface SetupSettings {
+  /** null = by player count (21 / 15 / 11). */
+  handSize: number | null
+  /** null = all 144 tiles. */
+  poolSize: number | null
+  minWordLength: number
+  cpuCount: number
+  difficulty: CpuDifficulty
+  donePenalty: 'PartyFreeze' | 'Strict'
+}
+
+export type SetupKind = 'clock' | 'cpu' | 'online'
+
+export const defaultSetup = (kind: SetupKind): SetupSettings => ({
+  handSize: kind === 'online' ? null : 21,
+  poolSize: null,
+  minWordLength: 3,
+  cpuCount: kind === 'cpu' ? 1 : 0,
+  difficulty: 'Medium',
+  donePenalty: 'PartyFreeze',
+})
+
+export const defaultHandSize = (players: number) => (players <= 4 ? 21 : players <= 6 ? 15 : 11)
+export const STANDARD_TILES = 144
+
+export function toRoomSettings(s: SetupSettings, kind: SetupKind, players: number): RoomSettingsDto {
+  const hand = s.handSize ?? defaultHandSize(players)
+  const maxPool = Math.max(0, STANDARD_TILES - hand * players)
+  return {
+    handSize: s.handSize,
+    poolSize: kind === 'clock' || s.poolSize === null ? null : Math.min(s.poolSize, maxPool),
+    minWordLength: s.minWordLength,
+    cpuOpponents: kind === 'clock' ? 0 : s.cpuCount,
+    cpuDifficulty: s.difficulty,
+    donePenalty: s.donePenalty,
+  }
+}
+
+export function fromRoomSettings(dto: RoomSettingsDto): SetupSettings {
+  return {
+    handSize: dto.handSize ?? null,
+    poolSize: dto.poolSize ?? null,
+    minWordLength: dto.minWordLength ?? 3,
+    cpuCount: dto.cpuOpponents ?? 0,
+    difficulty: dto.cpuDifficulty ?? 'Medium',
+    donePenalty: dto.donePenalty ?? 'PartyFreeze',
+  }
+}
+
+const DIFFICULTIES: { value: CpuDifficulty; label: string; blurb: string }[] = [
+  { value: 'Easy', label: 'Easy', blurb: 'short words, takes its time' },
+  { value: 'Medium', label: 'Medium', blurb: 'a fair fight' },
+  { value: 'Hard', label: 'Hard', blurb: 'fast, long words' },
+]
+
+const chip = (on: boolean, tone: 'amber' | 'sky' = 'amber') =>
+  `rounded-lg py-2 font-bold disabled:cursor-default ${on
+    ? (tone === 'sky' ? 'bg-sky-400 text-stone-950' : 'bg-amber-400 text-stone-950')
+    : 'bg-stone-800 text-stone-300'}`
+
+/**
+ * @param humans people in the room (1 for single player); used for the default hand and the pool limit.
+ * @param readOnly shows the values without letting them change (non-VIP in the lobby).
+ */
+export function SettingsForm({ value, onChange, kind, humans, readOnly }: {
+  value: SetupSettings
+  onChange: (v: SetupSettings) => void
+  kind: SetupKind
+  humans: number
+  readOnly?: boolean
+}) {
+  const set = (patch: Partial<SetupSettings>) => onChange({ ...value, ...patch })
+  const players = humans + (kind === 'clock' ? 0 : value.cpuCount)
+  const minHand = kind === 'clock' ? 11 : 7
+  const hand = Math.max(value.handSize ?? defaultHandSize(players), minHand)
+  const maxPool = Math.max(0, STANDARD_TILES - hand * players)
+  const pool = Math.min(value.poolSize ?? maxPool, maxPool)
+  const cpuChoices = kind === 'cpu' ? [1, 2, 3] : [0, 1, 2, 3]
+
+  return (
+    <div className="grid w-full max-w-xs gap-5" data-testid="settings">
+      {kind !== 'clock' && (
+        <fieldset>
+          <legend className="font-semibold">{kind === 'cpu' ? 'Opponents' : 'CPU players'}</legend>
+          <div className={`mt-2 grid gap-2 ${cpuChoices.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+            {cpuChoices.map((n) => (
+              <button key={n} type="button" disabled={readOnly} aria-pressed={value.cpuCount === n}
+                aria-label={`${n} CPU${n === 1 ? '' : 's'}`}
+                onClick={() => set({ cpuCount: n })} className={chip(value.cpuCount === n, 'sky')}>
+                {n === 0 ? 'None' : '🤖'.repeat(n)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      {kind !== 'clock' && value.cpuCount > 0 && (
+        <fieldset>
+          <legend className="font-semibold">Difficulty</legend>
+          <div className="mt-2 grid gap-2">
+            {DIFFICULTIES.map((d) => (
+              <button key={d.value} type="button" disabled={readOnly} aria-pressed={value.difficulty === d.value}
+                onClick={() => set({ difficulty: d.value })}
+                className={`flex justify-between px-3 text-left ${chip(value.difficulty === d.value, 'sky')}`}>
+                <span>{d.label}</span><span className="text-sm font-normal opacity-80">{d.blurb}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      <label>
+        <span className="flex justify-between font-semibold">
+          Starting tiles {kind === 'clock' ? '' : 'each'}
+          <span className="tabular-nums text-amber-300" data-testid="hand-size">{hand}</span>
+        </span>
+        <input type="range" min={minHand} max={30} value={hand} aria-label="Starting tiles" disabled={readOnly}
+          onChange={(e) => set({ handSize: Number(e.target.value) })} className="mt-2 w-full accent-amber-400" />
+        <span className="flex justify-between text-xs text-stone-500"><span>{minHand} · quick</span><span>30 · long</span></span>
+      </label>
+
+      {kind !== 'clock' && (
+        <label>
+          <span className="flex justify-between font-semibold">
+            Pool <span className="tabular-nums text-amber-300" data-testid="pool-size">{pool}</span>
+          </span>
+          <input type="range" min={0} max={maxPool} step={2} value={pool} aria-label="Pool size" disabled={readOnly}
+            onChange={(e) => set({ poolSize: Number(e.target.value) })} className="mt-2 w-full accent-amber-400" />
+          <span className="flex justify-between text-xs text-stone-500">
+            <span>0 · straight to DONE</span>
+            {value.poolSize === null || pool === maxPool || readOnly
+              ? <span>all 144 tiles</span>
+              : <button type="button" className="underline" onClick={() => set({ poolSize: null })}>use all 144</button>}
+            <span>{maxPool} · full set</span>
+          </span>
+          <span className="mt-1 block text-xs text-stone-500">
+            The shared pile you DRAW from. Smaller games use fewer tiles with the same mix, never more than the
+            144-tile set (so at most 2 Qs).
+          </span>
+        </label>
+      )}
+
+      <fieldset>
+        <legend className="font-semibold">Shortest word</legend>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {[2, 3].map((n) => (
+            <button key={n} type="button" disabled={readOnly} aria-pressed={value.minWordLength === n}
+              onClick={() => set({ minWordLength: n })} className={chip(value.minWordLength === n)}>
+              {n} letters{n === 2 ? ' (AT, OX…)' : ''}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-xs text-stone-500">
+          Applies to every word on the grid, crossings included{kind !== 'clock' ? ', for CPUs too' : ''}.
+        </p>
+      </fieldset>
+
+      {kind === 'online' && (
+        <fieldset>
+          <legend className="font-semibold">Invalid DONE</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {([['PartyFreeze', 'Freeze 15 s'], ['Strict', 'Out of the round']] as const).map(([v, label]) => (
+              <button key={v} type="button" disabled={readOnly} aria-pressed={value.donePenalty === v}
+                onClick={() => set({ donePenalty: v })} className={chip(value.donePenalty === v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+    </div>
+  )
+}

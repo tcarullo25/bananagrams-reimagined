@@ -6,6 +6,10 @@ export const session = {
   saveToken: (code: string, token: string) => localStorage.setItem(tokenKey(code), token),
   forget: (code: string) => localStorage.removeItem(tokenKey(code)),
 
+  /** Display name for online rooms, remembered between visits. */
+  name: () => localStorage.getItem('tileparty:name'),
+  saveName: (name: string) => localStorage.setItem('tileparty:name', name),
+
   /** The current Solo room, so refreshing /solo resumes the game. */
   soloRoom: () => sessionStorage.getItem('tileparty:solo'),
   saveSoloRoom: (code: string) => sessionStorage.setItem('tileparty:solo', code),

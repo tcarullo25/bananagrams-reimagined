@@ -23,7 +23,7 @@ test('race a Hard CPU from the landing page; an idle human loses', async ({ page
 
 test('pick two Easy CPUs; both show up as opponents', async ({ page }) => {
   await page.goto('/solo?vs=cpu')
-  await page.getByRole('button', { name: '🤖🤖', exact: true }).click()
+  await page.getByRole('button', { name: '2 CPUs', exact: true }).click()
   await page.getByRole('button', { name: /^Easy/ }).click()
   await page.getByRole('button', { name: 'GO!' }).click()
   await expect(page.locator('[data-testid=opponents] > div')).toHaveCount(2)
