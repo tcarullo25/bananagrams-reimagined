@@ -10,6 +10,14 @@ Teams (shared grid per team), Co-op. Stack: .NET 10 engine + ASP.NET Core/Signal
 in-memory), React + TypeScript + Vite client. Our terms: **Go, Draw, Swap, Done, Pool, Rack, Grid**:
 never "Split / Peel / Dump / Bananas".
 
+## Design system
+
+Visual design lives in **`DESIGN-SYSTEM.md`** (palette, type, motion, wireframes) and `client/src/design/`.
+Build new UI from those primitives; move existing screens over by following `MIGRATION.md`. When
+restyling, keep the attributes the e2e tests and drag/drop rely on: `data-testid`, `data-drop`,
+`data-tile`, `data-letter`, and the button names GO!, DRAW!, DONE!, SWAP, "Play again". If DONE! gets a
+sub-line or busy state, give it `aria-label="DONE!"`.
+
 ## Ground rules (from DESIGN.md)
 
 - One milestone at a time (DESIGN.md §12). Don't start the next until acceptance criteria pass.
@@ -17,6 +25,12 @@ never "Split / Peel / Dump / Bananas".
 - Engine methods return result objects and never throw for invalid moves.
 - Server is authoritative; clients send intents.
 - When the spec is ambiguous, pick the simpler option and record it below.
+
+## Branches
+
+- `main`: default branch, always playable and green (all .NET, Vitest and Playwright tests pass).
+- `claude/*`: work branches for individual sessions. Merge into `main` only when the full test suite
+  passes; prefer a pull request so the other concurrent sessions see the change.
 
 ## Commands
 
@@ -42,6 +56,9 @@ src/TileParty.Server/         ASP.NET Core + SignalR (Hubs/, Rooms/, Contracts/,
 tests/TileParty.Engine.Tests/ xUnit (TestKit.cs has rigging helpers)
 tests/TileParty.Server.Tests/ xUnit: Room with fake clock + SignalR end-to-end
 client/                       React + TS + Vite + Tailwind; src/lib is the tested core; e2e/ is Playwright
+client/src/design/            design system: tokens, primitives (Tile, Rack, Table, ActionToken, PlayerPanel…),
+                              motion, sound, haptics, fonts. Spec: DESIGN-SYSTEM.md; adoption guide: MIGRATION.md;
+                              live preview at /styleguide
 data/enable1.txt              word list (public domain ENABLE)
 data/blocklist.txt            family-filter blocklist (placeholder, empty)
 ```

@@ -6,6 +6,8 @@ A real-time word-tile race you play in the browser. Build a crossword from every
 
 **Status:** Single player is playable: **Beat the clock** (Solo) and **Race the CPU** (1–3 computer opponents, Easy / Medium / Hard). Online play with friends, Party (TV), Teams and Co-op are coming (see the milestones in DESIGN.md §12).
 
+The look and feel is specified in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); preview its components at `/styleguide` while the server is running.
+
 | Piece | Tech | Folder |
 |---|---|---|
 | Rules engine | C# class library, no I/O | `src/TileParty.Engine` |
@@ -52,6 +54,9 @@ curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0
 (The script installs into `~/.dotnet`. Add that folder to your `PATH`.)
 
 ## 2. Get the code and install dependencies
+
+`main` is the default branch and always holds the latest playable version. Work in progress lives on
+`claude/*` branches and is merged into `main` when it's ready.
 
 ```bash
 git clone https://github.com/tcarullo25/bananagrams-reimagined.git
@@ -106,6 +111,26 @@ dotnet run --project src/TileParty.Server
 ```
 
 Open **http://localhost:5080**. Rebuild the client after any client change.
+
+### Getting updates
+
+```bash
+git checkout main
+```
+
+```bash
+git pull
+```
+
+```bash
+npm --prefix client install
+```
+
+```bash
+npm --prefix client run build
+```
+
+Then start the server again. Rebuild the client after every pull, or you'll be playing the previous build.
 
 ## 4. Play on your phone
 
