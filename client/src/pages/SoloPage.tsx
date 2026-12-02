@@ -11,8 +11,10 @@ import { Toast } from '../components/Toast'
 import { TopBar } from '../components/TopBar'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { useNow } from '../hooks/useNow'
+import { useKeyboardPlay } from '../hooks/useKeyboardPlay'
 import { useTileInteraction } from '../hooks/useTileInteraction'
 import { alphabeticalOrder, orderRack, shuffledOrder } from '../lib/board'
+import { KEY_HELP } from '../lib/keyboard'
 import type { CpuDifficulty } from '../lib/contracts'
 import { session } from '../lib/session'
 
@@ -43,6 +45,10 @@ export function SoloPage() {
   const [confirmReturnAll, setConfirmReturnAll] = useState(false)
   const [rackOrder, setRackOrder] = useState<number[]>([])
   const grid = useRef<GridSurfaceHandle>(null)
+  const goButton = useRef<HTMLButtonElement>(null)
+  const canGo = !busy && !resuming && room.ready
+  // Autofocus is skipped while a button is disabled, so focus GO! once it's ready: Enter starts a game.
+  useEffect(() => { if (canGo) goButton.current?.focus() }, [canGo])
 
   // Refreshing /solo rejoins the game in progress.
   useEffect(() => {
@@ -106,6 +112,23 @@ export function SoloPage() {
     if (interaction.selection) setSwapTile(interaction.selection.tileId)
     else room.showToast('Drag a tile onto SWAP, or select one first.', 'info')
   }, [interaction.selection, room])
+
+  const primaryReady = board.rack.length === 0 && playing && !frozen
+  const keyboard = useKeyboardPlay({
+    board, rack, act: room.act, grid,
+    enabled: playing && !frozen,
+    paused: swapTile !== null || confirmReturnAll,
+    primaryReady,
+    onPrimary: () => (primary === 'DRAW!' ? room.draw() : room.done()),
+    onSwapRequest: (id) => setSwapTile(id),
+    onError: (text) => room.showToast(text),
+    resetKey: snapshot?.game?.round,
+  })
+
+  const onCellTap = useCallback((cell: { x: number; y: number }) => {
+    if (interaction.selection || !keyboard.active) interaction.tapCell(cell)
+    else keyboard.clickCell(cell)
+  }, [interaction, keyboard])
 
   const returnAll = () => {
     for (const t of board.grid) room.act({ kind: 'return', tileId: t.id })
@@ -173,8 +196,9 @@ export function SoloPage() {
         )}
         <button
           type="button"
+          ref={goButton}
           onClick={start}
-          disabled={busy || resuming || !room.ready}
+          disabled={!canGo}
           className="mt-8 w-full max-w-xs rounded-2xl bg-amber-400 py-4 text-2xl font-black text-stone-950 shadow-lg active:bg-amber-300 disabled:opacity-50"
         >
           {busy || resuming ? '…' : 'GO!'}
@@ -210,13 +234,14 @@ export function SoloPage() {
         draggingId={interaction.drag?.from === 'grid' ? interaction.drag.tileId : null}
         hasSelection={interaction.selection !== null}
         fitKey={game?.round}
-        onCellTap={interaction.tapCell}
+        cursor={keyboard.active && playing ? keyboard.cursor : null}
+        onCellTap={onCellTap}
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
       />
       <ActionBar
         poolCount={state.poolCount}
         primary={primary}
-        ready={board.rack.length === 0 && playing && !frozen}
+        ready={primaryReady}
         checking={state.doneActionId !== null}
         onSwapTap={onSwapTap}
         onPrimary={primary === 'DRAW!' ? room.draw : room.done}
@@ -231,6 +256,7 @@ export function SoloPage() {
         onShuffle={() => setRackOrder(shuffledOrder(rack))}
         onAlphabetize={() => setRackOrder(alphabeticalOrder(rack))}
         onReturnAll={() => setConfirmReturnAll(true)}
+        onShowKeys={keyboard.active ? () => keyboard.setShowHelp(true) : undefined}
       />
 
       {interaction.drag && (
@@ -242,6 +268,7 @@ export function SoloPage() {
       {swapTile !== null && swapLetter && (
         <Dialog
           title={`Swap ${swapLetter}?`}
+          onCancel={() => setSwapTile(null)}
           actions={<>
             <DialogButton onClick={() => setSwapTile(null)}>Cancel</DialogButton>
             <DialogButton primary onClick={() => { room.act({ kind: 'swap', tileId: swapTile }); setSwapTile(null); interaction.clearSelection() }}>Swap for 3</DialogButton>
@@ -254,12 +281,32 @@ export function SoloPage() {
       {confirmReturnAll && (
         <Dialog
           title="Return all tiles?"
+          onCancel={() => setConfirmReturnAll(false)}
           actions={<>
             <DialogButton onClick={() => setConfirmReturnAll(false)}>Cancel</DialogButton>
             <DialogButton primary onClick={returnAll}>Return all</DialogButton>
           </>}
         >
           Every tile on your grid goes back to your rack.
+        </Dialog>
+      )}
+
+      {keyboard.showHelp && (
+        <Dialog
+          title="Keyboard shortcuts"
+          onCancel={() => keyboard.setShowHelp(false)}
+          actions={<DialogButton primary onClick={() => keyboard.setShowHelp(false)}>Got it</DialogButton>}
+        >
+          <table className="w-full text-sm" data-testid="key-help">
+            <tbody>
+              {KEY_HELP.map(([k, what]) => (
+                <tr key={k} className="border-t border-stone-700">
+                  <td className="whitespace-nowrap py-1.5 pr-3 font-mono font-bold text-amber-200">{k}</td>
+                  <td className="py-1.5 text-stone-300">{what}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </Dialog>
       )}
 

@@ -1,0 +1,128 @@
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { applyAction, type Board, type BoardAction } from '../lib/board'
+import type { TileDto } from '../lib/contracts'
+import {
+  backspace, clickCell as clickCellLogic, deleteAt, moveCursor, startCursor, toggleDirection, typeLetter, type Cursor,
+} from '../lib/keyboard'
+import type { GridSurfaceHandle } from '../components/GridSurface'
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
+}
+
+/**
+ * Keyboard play for PC (see lib/keyboard.ts). Active from the start on devices with a mouse,
+ * or after the first key press anywhere. Taps and drags keep working alongside it.
+ */
+export function useKeyboardPlay(opts: {
+  board: Board
+  rack: TileDto[]
+  act: (a: BoardAction) => void
+  enabled: boolean
+  /** A dialog is open: let it handle Enter / Esc. */
+  paused: boolean
+  primaryReady: boolean
+  onPrimary: () => void
+  onSwapRequest: (tileId: number) => void
+  onError: (text: string) => void
+  grid: RefObject<GridSurfaceHandle | null>
+  /** Changing this (e.g. the round number) puts the cursor back at the start. */
+  resetKey: unknown
+}) {
+  const [cursor, setCursorState] = useState<Cursor>(startCursor)
+  const [active, setActive] = useState(() => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches)
+  const [showHelp, setShowHelp] = useState(false)
+
+  const latest = useRef(opts)
+  latest.current = opts
+  const cursorRef = useRef(cursor)
+  const typed = useRef<number[]>([])
+  // Board as of the last key, so fast typing doesn't reuse a tile before React re-renders.
+  const board = useRef(opts.board)
+  const rack = useRef(opts.rack)
+  board.current = opts.board
+  rack.current = opts.rack
+
+  const setCursor = useCallback((c: Cursor, jumped = false) => {
+    cursorRef.current = c
+    setCursorState(c)
+    if (jumped) typed.current = []
+    latest.current.grid.current?.ensureVisible(c)
+  }, [])
+
+  useEffect(() => {
+    typed.current = []
+    cursorRef.current = startCursor
+    setCursorState(startCursor)
+  }, [opts.resetKey])
+
+  const send = useCallback((action: BoardAction | undefined) => {
+    if (!action) return
+    latest.current.act(action)
+    board.current = applyAction(board.current, action)
+    rack.current = action.kind === 'place'
+      ? rack.current.filter((t) => t.id !== action.tileId)
+      : board.current.rack.filter((t) => !rack.current.some((r) => r.id === t.id)).concat(rack.current)
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const o = latest.current
+
+      if (e.key === '?') { setShowHelp((v) => !v); setActive(true); e.preventDefault(); return }
+      if (e.key === 'Escape') { setShowHelp(false); return }
+      if (o.paused || !o.enabled) return
+
+      const c = cursorRef.current
+      let handled = true
+      if (/^[a-z]$/i.test(e.key)) {
+        if (e.shiftKey) {
+          const tile = rack.current.find((t) => t.letter === e.key.toUpperCase())
+          if (tile) o.onSwapRequest(tile.id)
+          else o.onError(`No ${e.key.toUpperCase()} on your rack.`)
+        } else {
+          const r = typeLetter(board.current, rack.current, c, e.key, typed.current)
+          if (r.error) o.onError(r.error)
+          send(r.action)
+          typed.current = r.typed
+          setCursor(r.cursor)
+        }
+      } else if (e.key === 'Backspace') {
+        const r = backspace(board.current, c, typed.current)
+        send(r.action)
+        typed.current = r.typed
+        setCursor(r.cursor)
+      } else if (e.key === 'Delete') {
+        const r = deleteAt(board.current, c, typed.current)
+        send(r.action)
+        typed.current = r.typed
+      } else if (e.key in ARROWS) {
+        const [dx, dy] = ARROWS[e.key]
+        setCursor(moveCursor(c, dx, dy), true)
+      } else if (e.key === ' ') {
+        setCursor(toggleDirection(c), true)
+      } else if (e.key === 'Enter') {
+        if (o.primaryReady) o.onPrimary()
+        else if (board.current.rack.length > 0) o.onError('Place all your tiles first.')
+      } else {
+        handled = false
+      }
+      if (handled) {
+        e.preventDefault()
+        setActive(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [send, setCursor])
+
+  const clickCell = useCallback((cell: { x: number; y: number }) => {
+    setActive(true)
+    setCursor(clickCellLogic(cursorRef.current, cell.x, cell.y), true)
+  }, [setCursor])
+
+  return { cursor, active, showHelp, setShowHelp, clickCell }
+}

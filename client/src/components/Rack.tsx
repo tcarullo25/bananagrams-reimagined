@@ -11,6 +11,8 @@ interface Props {
   onShuffle: () => void
   onAlphabetize: () => void
   onReturnAll: () => void
+  /** Shows the keyboard-shortcuts button (devices with a keyboard). */
+  onShowKeys?: () => void
 }
 
 /**
@@ -31,6 +33,7 @@ export function Rack(p: Props) {
         <span className="text-stone-400 mr-auto" aria-live="polite">
           {p.tiles.length === 0 ? 'Rack empty' : `${p.tiles.length} tile${p.tiles.length === 1 ? '' : 's'} on rack`}
         </span>
+        {p.onShowKeys && <RackButton onClick={p.onShowKeys} label="Keyboard shortcuts">⌨ Keys</RackButton>}
         <RackButton onClick={p.onShuffle} label="Shuffle rack">⤮ Shuffle</RackButton>
         <RackButton onClick={p.onAlphabetize} label="Sort rack A to Z">A→Z</RackButton>
         <RackButton onClick={p.onReturnAll} label="Return all tiles to rack" disabled={!p.canReturnAll}>↩ All</RackButton>

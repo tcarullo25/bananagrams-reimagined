@@ -54,7 +54,7 @@ export function ResultsView({ results, me, solo, onPlayAgain, onChangeSettings, 
           <p className="mt-4 text-stone-300">Longest word: <span className="font-bold text-stone-50">{results.longestWord.word}</span></p>
         )}
         <div className="mt-8 grid gap-2 pb-8">
-          <button type="button" onClick={onPlayAgain} className="rounded-xl bg-amber-400 py-3 text-lg font-black text-stone-950 active:bg-amber-300">Play again</button>
+          <button type="button" autoFocus onClick={onPlayAgain} className="rounded-xl bg-amber-400 py-3 text-lg font-black text-stone-950 active:bg-amber-300">Play again</button>
           <button type="button" onClick={onChangeSettings} className="rounded-xl bg-stone-800 py-3 font-bold active:bg-stone-700">Change settings</button>
           <button type="button" onClick={onHome} className="rounded-xl py-3 font-semibold text-stone-400 active:bg-stone-900">Home</button>
         </div>

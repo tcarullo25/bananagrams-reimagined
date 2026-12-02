@@ -13,6 +13,8 @@ export interface GridSurfaceHandle {
   /** The grid cell under a screen point, or null if the point is outside the surface. */
   cellAt(clientX: number, clientY: number): { x: number; y: number } | null
   recenter(): void
+  /** Pans just enough to keep a cell on screen (keyboard cursor). */
+  ensureVisible(cell: { x: number; y: number }): void
 }
 
 interface Props {
@@ -22,6 +24,8 @@ interface Props {
   hasSelection: boolean
   /** Changing this re-fits the view (e.g. a new round). */
   fitKey: unknown
+  /** Keyboard cursor, drawn as an outlined cell with a direction arrow. */
+  cursor?: { x: number; y: number; dir: 'across' | 'down' } | null
   onCellTap: (cell: { x: number; y: number }) => void
   onTilePointerDown: (e: React.PointerEvent, tile: PlacedTileDto) => void
 }
@@ -51,7 +55,7 @@ type Gesture =
  * double-tap empty space to recenter. Tiles are DOM elements in a transformed layer.
  */
 export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function GridSurface(
-  { tiles, selectedId, draggingId, hasSelection, fitKey, onCellTap, onTilePointerDown }, ref,
+  { tiles, selectedId, draggingId, hasSelection, fitKey, cursor, onCellTap, onTilePointerDown }, ref,
 ) {
   const surface = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 })
@@ -85,6 +89,20 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
       }
     },
     recenter,
+    ensureVisible(cell) {
+      const el = surface.current
+      if (!el) return
+      const v = viewRef.current
+      const size = CELL * v.scale
+      const margin = size
+      const left = v.x + cell.x * size, top = v.y + cell.y * size
+      let dx = 0, dy = 0
+      if (left < margin) dx = margin - left
+      else if (left + size > el.clientWidth - margin) dx = el.clientWidth - margin - (left + size)
+      if (top < margin) dy = margin - top
+      else if (top + size > el.clientHeight - margin) dy = el.clientHeight - margin - (top + size)
+      if (dx || dy) setView({ ...v, x: v.x + dx, y: v.y + dy })
+    },
   }), [recenter])
 
   // Zoom keeping the world point under (clientX, clientY) fixed.
@@ -163,7 +181,7 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
 
     const now = performance.now()
     const prev = lastTap.current
-    if (!hasSelection && prev && now - prev.t < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 30) {
+    if (!hasSelection && e.pointerType !== 'mouse' && prev && now - prev.t < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 30) {
       lastTap.current = null
       recenter()
       return
@@ -199,6 +217,21 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
         className="absolute left-0 top-0 origin-top-left"
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
       >
+        {cursor && (
+          <div
+            data-testid="cursor"
+            data-cell={`${cursor.x},${cursor.y}`}
+            data-dir={cursor.dir}
+            aria-hidden
+            className="pointer-events-none absolute z-10 rounded-lg border-[3px] border-sky-300 shadow-[0_0_12px_rgba(125,211,252,0.7)]"
+            style={{ left: cursor.x * CELL, top: cursor.y * CELL, width: CELL, height: CELL }}
+          >
+            <span className="absolute text-sm font-black leading-none text-sky-300"
+              style={cursor.dir === 'across' ? { right: -12, top: CELL / 2 - 8 } : { bottom: -14, left: CELL / 2 - 6 }}>
+              {cursor.dir === 'across' ? '▶' : '▼'}
+            </span>
+          </div>
+        )}
         {tiles.map((t) => (
           <div
             key={t.id}
