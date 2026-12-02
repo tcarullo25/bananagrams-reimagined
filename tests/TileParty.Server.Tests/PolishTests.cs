@@ -61,5 +61,7 @@ public class WordListEndpointTests(TestServerFactory factory) : IClassFixture<Te
         var words = body.Split('\n');
         Assert.InRange(words.Length, 172_000, 173_000);
         Assert.Contains("QUIZZED", words);
+        Assert.Contains("QI", words); // from data/supplement.txt
+        Assert.Contains("ZA", words);
     }
 }

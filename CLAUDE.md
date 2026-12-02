@@ -300,10 +300,11 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 46. **Settings screen** is per device: name, sound (off by default), vibration (on by default), stored by
     the design kit in localStorage.
 
+47. **Two-letter supplement** (resolves open question A): `data/supplement.txt` adds QI, ZA, KI, OI, FE, DA,
+    GI, PO, EW, OK, the two-letter words later US lists added that ENABLE lacks (CH is Collins-only, so
+    left out). Loaded with ENABLE by `WordListProvider`, so the server, CPUs and Assist all accept them.
+
 ## Open questions (for the user)
 
-- **A. Two-letter words missing from ENABLE** (QI, ZA, and similar). Less pressing now that the default
-  shortest word is 3. Options: ship a small public-domain
-  supplement list, or accept ENABLE as-is. The design's toast example ("QI is valid!") assumes QI works.
 - DESIGN.md §13 items (name, peeking, Party scoring tuning, hosting, sharing the engine with the client)
   are all still open.

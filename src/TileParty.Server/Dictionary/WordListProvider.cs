@@ -11,7 +11,9 @@ public sealed class WordListProvider
         var dir = config["TileParty:DataDirectory"] is { Length: > 0 } d ? d : Path.Combine(AppContext.BaseDirectory, "data");
         var wordsPath = Path.Combine(dir, "enable1.txt");
         var blockPath = Path.Combine(dir, "blocklist.txt");
+        var supplementPath = Path.Combine(dir, "supplement.txt");
         var words = File.ReadLines(wordsPath).ToList();
+        if (File.Exists(supplementPath)) words.AddRange(File.ReadLines(supplementPath)); // QI, ZA, …
         var blocked = File.Exists(blockPath) ? File.ReadLines(blockPath).ToList() : [];
 
         Standard = WordList.FromWords(words);

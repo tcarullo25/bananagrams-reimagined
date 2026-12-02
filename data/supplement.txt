@@ -1,0 +1,13 @@
+# Two-letter words missing from ENABLE that later US word lists added. Loaded alongside enable1.txt.
+# They only matter when a room allows 2-letter words (the default shortest word is 3).
+# Lines that aren't A-Z words (like these comments) are ignored.
+qi
+za
+ki
+oi
+fe
+da
+gi
+po
+ew
+ok

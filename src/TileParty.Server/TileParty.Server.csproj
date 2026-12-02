@@ -13,6 +13,7 @@
   <ItemGroup>
     <None Include="..\..\data\enable1.txt" Link="data\enable1.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\data\blocklist.txt" Link="data\blocklist.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\supplement.txt" Link="data\supplement.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
