@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { applyAction, type Board, type BoardAction } from '../lib/board'
 import type { TileDto } from '../lib/contracts'
 import {
-  backspace, clickCell as clickCellLogic, deleteAt, moveCursor, startCursor, toggleDirection, typeLetter, type Cursor,
+  arrowKey, backspace, clickCell as clickCellLogic, deleteAt, startCursor, toggleDirection, typeLetter, type Cursor,
 } from '../lib/keyboard'
 import type { GridSurfaceHandle } from '../components/GridSurface'
 
@@ -101,7 +101,7 @@ export function useKeyboardPlay(opts: {
         typed.current = r.typed
       } else if (e.key in ARROWS) {
         const [dx, dy] = ARROWS[e.key]
-        setCursor(moveCursor(c, dx, dy), true)
+        setCursor(arrowKey(c, dx, dy), true)
       } else if (e.key === ' ') {
         setCursor(toggleDirection(c), true)
       } else if (e.key === 'Enter') {
@@ -121,7 +121,7 @@ export function useKeyboardPlay(opts: {
 
   const clickCell = useCallback((cell: { x: number; y: number }) => {
     setActive(true)
-    setCursor(clickCellLogic(cursorRef.current, cell.x, cell.y), true)
+    setCursor(clickCellLogic(board.current, cursorRef.current, cell.x, cell.y), true)
   }, [setCursor])
 
   return { cursor, active, showHelp, setShowHelp, clickCell }

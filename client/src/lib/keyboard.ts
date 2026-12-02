@@ -41,16 +41,13 @@ export function typeLetter(board: Board, rack: TileDto[], cursor: Cursor, letter
 }
 
 /**
- * Step back one cell; take that tile back to the rack if it was typed in this run. Letters that were
- * already on the grid (crossings) are stepped over, not removed.
+ * Delete like a text editor: take back the tile under the cursor; if that cell is empty, step back one
+ * cell and take back the tile there. Any tile counts, typed or not.
  */
 export function backspace(board: Board, cursor: Cursor, typed: number[]): KeyResult {
+  if (tileAt(board, cursor.x, cursor.y)) return deleteAt(board, cursor, typed)
   const back = step(cursor, -1)
-  const tile = tileAt(board, back.x, back.y)
-  if (tile && typed.includes(tile.id)) {
-    return { cursor: back, action: { kind: 'return', tileId: tile.id }, typed: typed.filter((id) => id !== tile.id) }
-  }
-  return { cursor: back, typed }
+  return { ...deleteAt(board, back, typed), cursor: back }
 }
 
 /** Take back whatever tile is under the cursor. */
@@ -64,22 +61,55 @@ export function moveCursor(cursor: Cursor, dx: number, dy: number): Cursor {
   return { ...cursor, x: cursor.x + dx, y: cursor.y + dy }
 }
 
+/**
+ * Arrow keys, crossword-app style: an arrow along the current direction moves the cursor; an arrow
+ * across it turns the cursor to that direction first (press again to move).
+ */
+export function arrowKey(cursor: Cursor, dx: number, dy: number): Cursor {
+  if (cursor.dir === 'across' && dy !== 0) return { ...cursor, dir: 'down' }
+  if (cursor.dir === 'down' && dx !== 0) return { ...cursor, dir: 'across' }
+  return moveCursor(cursor, dx, dy)
+}
+
+/**
+ * The direction you most likely mean to type from a cell, judged from its neighbors:
+ * - on a letter that's part of an across word → down (to cross it), and vice versa;
+ * - on an empty cell just below/above a tile (and nothing beside it) → down; just beside one → across.
+ * Returns `fallback` when the neighbors don't say.
+ */
+export function inferDirection(board: Board, x: number, y: number, fallback: Direction): Direction {
+  const has = (cx: number, cy: number) => tileAt(board, cx, cy) !== undefined
+  const horizontal = has(x - 1, y) || has(x + 1, y)
+  const vertical = has(x, y - 1) || has(x, y + 1)
+  if (has(x, y)) {
+    if (horizontal && !vertical) return 'down'
+    if (vertical && !horizontal) return 'across'
+    return fallback
+  }
+  if (vertical && !horizontal) return 'down'
+  if (horizontal && !vertical) return 'across'
+  return fallback
+}
+
 export function toggleDirection(cursor: Cursor): Cursor {
   return { ...cursor, dir: cursor.dir === 'across' ? 'down' : 'across' }
 }
 
-/** Clicking a cell moves the cursor there; clicking the cursor's own cell flips direction. */
-export function clickCell(cursor: Cursor, x: number, y: number): Cursor {
-  return cursor.x === x && cursor.y === y ? toggleDirection(cursor) : { ...cursor, x, y }
+/**
+ * Clicking a cell moves the cursor there, pointing the way the neighbors suggest; clicking the
+ * cursor's own cell flips direction.
+ */
+export function clickCell(board: Board, cursor: Cursor, x: number, y: number): Cursor {
+  if (cursor.x === x && cursor.y === y) return toggleDirection(cursor)
+  return { x, y, dir: inferDirection(board, x, y, cursor.dir) }
 }
 
 export const KEY_HELP: [string, string][] = [
   ['A–Z', 'Place that letter at the cursor and move on'],
-  ['Backspace', 'Take back the last letter you typed'],
-  ['Delete', 'Take back the tile under the cursor'],
-  ['← ↑ → ↓', 'Move the cursor'],
+  ['Backspace', 'Delete: takes back the tile under the cursor, or the one before it'],
+  ['← ↑ → ↓', 'Move the cursor; an arrow across your direction turns the cursor first'],
   ['Space', 'Switch between across and down'],
-  ['Click a cell', 'Move the cursor there (click again to switch direction)'],
+  ['Click a cell', 'Move the cursor there, pointing the way the tiles around it suggest (click again to flip)'],
   ['Enter', 'DRAW! / DONE!'],
   ['Shift + letter', 'Swap that letter for 3 new tiles'],
   ['Esc', 'Cancel / close'],

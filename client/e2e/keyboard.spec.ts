@@ -34,8 +34,13 @@ test('cursor movement, direction, delete, help and swap', async ({ page }) => {
   const cursor = page.getByTestId('cursor')
 
   await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown') // turns the cursor down
+  await expect(cursor).toHaveAttribute('data-dir', 'down')
+  await expect(cursor).toHaveAttribute('data-cell', '1,0')
+  await page.keyboard.press('ArrowDown') // now moves
   await expect(cursor).toHaveAttribute('data-cell', '1,1')
+  await page.keyboard.press(' ')
+  await expect(cursor).toHaveAttribute('data-dir', 'across')
   await page.keyboard.press(' ')
   await expect(cursor).toHaveAttribute('data-dir', 'down')
 
@@ -44,9 +49,9 @@ test('cursor movement, direction, delete, help and swap', async ({ page }) => {
   await page.keyboard.press(letter.toLowerCase())
   await expect(cursor).toHaveAttribute('data-cell', '1,2')
   await expect(rack).toHaveCount(20)
-  await page.keyboard.press('ArrowUp')
-  await page.keyboard.press('Delete')
+  await page.keyboard.press('Backspace') // steps back onto it and takes it back
   await expect(rack).toHaveCount(21)
+  await expect(cursor).toHaveAttribute('data-cell', '1,1')
 
   // Clicking a cell moves the cursor there.
   const grid = (await page.getByTestId('grid').boundingBox())!

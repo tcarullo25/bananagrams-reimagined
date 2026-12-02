@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from './board'
 import { applyAction } from './board'
-import { backspace, clickCell, deleteAt, moveCursor, startCursor, toggleDirection, typeLetter, type Cursor } from './keyboard'
+import {
+  arrowKey, backspace, clickCell, deleteAt, inferDirection, moveCursor, startCursor, toggleDirection, typeLetter, type Cursor,
+} from './keyboard'
 
 const board: Board = {
   rack: [{ id: 1, letter: 'C' }, { id: 2, letter: 'A' }, { id: 3, letter: 'T' }, { id: 4, letter: 'A' }],
@@ -50,16 +52,24 @@ describe('typeLetter', () => {
 })
 
 describe('backspace and delete', () => {
-  it('takes back typed letters in reverse, skipping crossings', () => {
+  it('deletes backwards like a text editor, crossings included', () => {
     let { b, cursor, typed } = type('COT', board, { x: 1, y: 0, dir: 'down' })
-    let r = backspace(b, cursor, typed) // T
+    let r = backspace(b, cursor, typed) // cursor on empty cell after T: steps back, deletes T
     expect(r.action).toEqual({ kind: 'return', tileId: 3 })
+    expect(r.cursor).toEqual({ x: 1, y: 2, dir: 'down' })
     b = applyAction(b, r.action!)
-    r = backspace(b, r.cursor, r.typed) // O: not ours, just step back
-    expect(r.action).toBeUndefined()
+    r = backspace(b, r.cursor, r.typed) // now empty again: steps back, deletes the O that was already there
+    expect(r.action).toEqual({ kind: 'return', tileId: 9 })
+    b = applyAction(b, r.action!)
     r = backspace(b, r.cursor, r.typed) // C
     expect(r.action).toEqual({ kind: 'return', tileId: 1 })
     expect(r.cursor).toEqual({ x: 1, y: 0, dir: 'down' })
+  })
+
+  it('deletes the tile under the cursor first, without moving', () => {
+    const r = backspace(board, { x: 1, y: 1, dir: 'across' }, [])
+    expect(r.action).toEqual({ kind: 'return', tileId: 9 })
+    expect(r.cursor).toEqual({ x: 1, y: 1, dir: 'across' })
   })
 
   it('delete takes back the tile under the cursor', () => {
@@ -72,7 +82,36 @@ describe('cursor', () => {
   it('moves, toggles and follows clicks', () => {
     expect(moveCursor(startCursor, -1, 2)).toEqual({ x: -1, y: 2, dir: 'across' })
     expect(toggleDirection(startCursor).dir).toBe('down')
-    expect(clickCell(startCursor, 3, 3)).toEqual({ x: 3, y: 3, dir: 'across' })
-    expect(clickCell(startCursor, 0, 0).dir).toBe('down')
+    expect(clickCell(board, startCursor, 3, 3)).toEqual({ x: 3, y: 3, dir: 'across' })
+    expect(clickCell(board, startCursor, 0, 0).dir).toBe('down')
   })
+
+  it('arrows across the current direction turn the cursor before moving it', () => {
+    const turned = arrowKey(startCursor, 0, 1)
+    expect(turned).toEqual({ x: 0, y: 0, dir: 'down' })
+    expect(arrowKey(turned, 0, 1)).toEqual({ x: 0, y: 1, dir: 'down' })
+    expect(arrowKey(turned, 1, 0)).toEqual({ x: 0, y: 0, dir: 'across' })
+    expect(arrowKey(startCursor, 1, 0)).toEqual({ x: 1, y: 0, dir: 'across' })
+  })
+})
+
+describe('inferDirection', () => {
+  // CAT across at y=0, with O under the T (TO down).
+  const g: typeof board = {
+    rack: [],
+    grid: [
+      { id: 1, letter: 'C', x: 0, y: 0 }, { id: 2, letter: 'A', x: 1, y: 0 }, { id: 3, letter: 'T', x: 2, y: 0 },
+      { id: 4, letter: 'O', x: 2, y: 1 },
+    ],
+  }
+  it('crosses a letter in an across word by going down', () => expect(inferDirection(g, 1, 0, 'across')).toBe('down'))
+  it('crosses a letter in a down word by going across', () => expect(inferDirection(g, 2, 1, 'down')).toBe('across'))
+  it('continues down from a cell just below a tile', () => expect(inferDirection(g, 0, 1, 'across')).toBe('down'))
+  it('continues across from a cell just beside a tile', () => expect(inferDirection(g, 3, 1, 'down')).toBe('across'))
+  it('keeps the current direction when the neighbors disagree or are absent', () => {
+    expect(inferDirection(g, 2, 0, 'across')).toBe('across') // T has both
+    expect(inferDirection(g, 9, 9, 'down')).toBe('down')
+  })
+  it('clicking a letter of an across word points the cursor down', () =>
+    expect(clickCell(g, startCursor, 1, 0)).toEqual({ x: 1, y: 0, dir: 'down' }))
 })

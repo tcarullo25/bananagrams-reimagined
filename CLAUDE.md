@@ -192,8 +192,9 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     DRAW! while the pool covers every player, otherwise DONE! (§3.4).
 
 29. **Keyboard play** (user request): crossword-style cursor (type to place and advance, stepping
-    through letters already there; Backspace takes back only letters typed since the cursor last
-    jumped; Delete, arrows, Space flips direction, Enter = DRAW!/DONE!, Shift+letter = swap, ? = help).
+    through letters already there; Backspace deletes like a text editor: the tile under the cursor,
+    else the one before it, typed or not (user preference); Delete is an alias; arrows (an arrow across the current direction turns the cursor first,
+    crossword-app style), clicking a cell infers direction from its neighbors (`inferDirection`), Space flips direction, Enter = DRAW!/DONE!, Shift+letter = swap, ? = help).
     On by default when `(pointer: fine)`, otherwise after the first key press. Mouse double-click no
     longer recenters (touch double-tap still does) so clicking a cell twice can flip direction.
 30. **Shortest word** (user request): a game rule, `GameSettings.MinWordLength` 2 or 3, applied to

@@ -202,11 +202,10 @@ Pick **Play Solo** (beat the clock) or **Race the CPU** on the home screen.
 | Key | Does |
 |---|---|
 | A–Z | Place that letter at the cursor and move on (typing over a letter already there steps through it) |
-| Backspace | Take back the last letter you typed |
-| Delete | Take back the tile under the cursor |
-| Arrows | Move the cursor |
+| Backspace | Delete: takes back the tile under the cursor, or the one before it |
+| Arrows | Move the cursor. An arrow across your current direction turns the cursor that way first |
 | Space | Switch between across and down |
-| Click a cell | Move the cursor there (click again to switch direction) |
+| Click a cell | Move the cursor there, pointing the way the tiles around it suggest (click again to flip) |
 | Enter | DRAW! / DONE! (also GO! and Play again) |
 | Shift + letter | Swap that letter for 3 new tiles (Enter confirms, Esc cancels) |
 | ? | Show the list of keys |
