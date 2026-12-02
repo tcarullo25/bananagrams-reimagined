@@ -270,7 +270,7 @@ public sealed class Room : IAsyncDisposable
         }
         var settings = BuildEngineSettings(Settings, _options, players.Count, Mode, clampPool: true);
         bool filter = Settings.FamilyFilter || (Settings.Coop && CoopPreset.For(Settings.CoopDifficulty).FamilyFilter);
-        IWordList words = filter ? _words.FamilyFiltered : _words.Standard;
+        IWordList words = (filter ? _words.FamilyFiltered : _words.Standard).WithHouseWords(Settings.HouseWords);
 
         _game = Game.Start(mode, players, settings, words, _seedSource(), _time.GetUtcNow());
         _round++;
@@ -779,6 +779,9 @@ public sealed class Room : IAsyncDisposable
 
         if (dto.CpuOpponents is < 0 or > 3) throw new RoomException("Choose 0–3 CPU opponents.");
         if (dto.CpuOpponents > 0 && mode == GameModeKind.Solo) throw new RoomException("CPU opponents need a Classic room.");
+        if (dto.HouseWords.Count > WordList.MaxHouseWords) throw new RoomException($"Up to {WordList.MaxHouseWords} house words.");
+        if (dto.HouseWords.Any(w => WordList.NormalizeWord(w) is null || w.Trim().Length > 15))
+            throw new RoomException("House words are 2–15 letters, A–Z only.");
         if (dto.TeamCount is not (0 or 2 or 3 or 4)) throw new RoomException("Teams: off, or 2–4 teams.");
         if (dto.TeamCount > 0 && mode == GameModeKind.Solo) throw new RoomException("Solo has no teams.");
         if (dto.TeamCount > 0 && dto.CpuOpponents > 0) throw new RoomException("CPU players can't join teams yet. Remove them, or turn teams off.");

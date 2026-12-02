@@ -13,6 +13,10 @@ export interface RoomSettingsDto {
   donePenalty?: 'PartyFreeze' | 'Strict'
   freezeSeconds?: number
   familyFilter?: boolean
+  /** Underline invalid words live (a hint; the server decides). */
+  assist?: boolean
+  /** Up to 50 extra words allowed in this room. */
+  houseWords?: string[]
   /** Shortest allowed word: 2 or 3 (server default 3). */
   minWordLength?: number
   /** Only honored when the server runs with TileParty:AllowTestTiles=true. */

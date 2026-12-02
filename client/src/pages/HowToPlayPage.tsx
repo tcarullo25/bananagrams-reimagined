@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { ActionToken, Button, TableSurface, Tile, TileGrid } from '../design'
+
+interface Step { title: string; text: string; show: () => React.ReactNode }
+
+const row = (word: string, y = 0, x0 = 0) => [...word].map((letter, i) => ({ id: `${word}${i}${y}`, letter, x: x0 + i, y }))
+
+const STEPS: Step[] = [
+  {
+    title: 'Everyone gets tiles',
+    text: 'GO! Each player flips a rack of letter tiles. Everyone races at the same time.',
+    show: () => (
+      <div className="flex flex-wrap justify-center gap-1.5">
+        {[...'RETAINS'].map((c, i) => <Tile key={i} letter={c} size={44} settleOnMount style={{ animationDelay: `${i * 60}ms` }} />)}
+      </div>
+    ),
+  },
+  {
+    title: 'Build your own crossword',
+    text: 'Every row and column of 2+ letters must be a word, all connected. Rearrange as much as you like.',
+    // STAIN across, NEAT down from its N.
+    show: () => <TileGrid tiles={[...row('STAIN'), ...row('E', 1, 4), ...row('A', 2, 4), ...row('T', 3, 4)]} width={300} height={220} maxCell={44} />,
+  },
+  {
+    title: 'Rack empty? DRAW!',
+    text: 'When your rack is empty and your grid is valid, press DRAW! Everyone, you included, takes one more tile.',
+    show: () => <ActionToken variant="draw" state="available" className="w-56" tabIndex={-1} />,
+  },
+  {
+    title: 'Stuck? SWAP',
+    text: 'Trade a tricky tile (hello, Q) back to the pool for three new ones.',
+    show: () => (
+      <div className="flex items-center gap-4">
+        <Tile letter="Q" size={52} />
+        <span className="text-3xl">→</span>
+        <div className="flex gap-1">{[...'EAT'].map((c) => <Tile key={c} letter={c} size={44} settleOnMount />)}</div>
+      </div>
+    ),
+  },
+  {
+    title: 'Pool runs dry? DONE!',
+    text: 'When there are fewer tiles left than players, the first person to empty their rack with a valid grid wins.',
+    show: () => <ActionToken variant="done" state="available" className="w-56" tabIndex={-1} />,
+  },
+]
+
+/** A short animated walk-through of the rules (DESIGN.md M6). */
+export function HowToPlayPage() {
+  const [step, setStep] = useState(0)
+  const s = STEPS[step]
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') setStep((n) => Math.min(STEPS.length - 1, n + 1))
+      if (e.key === 'ArrowLeft') setStep((n) => Math.max(0, n - 1))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  return (
+    <TableSurface className="min-h-dvh flex flex-col items-center justify-center-safe p-6 text-center">
+      <p className="text-sm opacity-70">How to play · {step + 1} of {STEPS.length}</p>
+      <h1 className="tp-display mt-2 text-4xl" data-testid="how-title">{s.title}</h1>
+      <div key={step} className="my-8 flex min-h-56 items-center justify-center">{s.show()}</div>
+      <p className="max-w-sm text-lg opacity-90">{s.text}</p>
+      <div className="mt-8 flex gap-3">
+        <Button variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</Button>
+        {step < STEPS.length - 1
+          ? <Button variant="primary" onClick={() => setStep(step + 1)}>Next</Button>
+          : <Link to="/" className="tp-button" data-variant="primary">Let's play</Link>}
+      </div>
+      <p className="mt-6 max-w-sm text-sm opacity-70">
+        Also: Teams share one grid per team, Co-op builds one grid together against the clock, and Party mode puts everyone's grid on a TV.
+      </p>
+    </TableSurface>
+  )
+}

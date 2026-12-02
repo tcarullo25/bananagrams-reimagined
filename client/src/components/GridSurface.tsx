@@ -19,7 +19,8 @@ export interface GridSurfaceHandle {
 
 interface Props {
   tiles: PlacedTileDto[]
-  selectedId: number | null
+  /** Selected grid tiles (one, or a whole word after a long press). */
+  selectedIds: number[]
   draggingId: number | null
   hasSelection: boolean
   /** Changing this re-fits the view (e.g. a new round). */
@@ -30,6 +31,8 @@ interface Props {
   shake?: { tileId: number; n: number } | null
   /** Teams: a teammate's "look here" cell, pulsing for a few seconds. */
   marker?: { x: number; y: number; from: string; n: number } | null
+  /** Assist: "x,y" keys of tiles in invalid words (dashed brick underline). */
+  invalidCells?: Set<string> | null
   onCellTap: (cell: { x: number; y: number }) => void
   onTilePointerDown: (e: React.PointerEvent, tile: PlacedTileDto) => void
 }
@@ -59,7 +62,7 @@ type Gesture =
  * double-tap empty space to recenter. Tiles are DOM elements in a transformed layer.
  */
 export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function GridSurface(
-  { tiles, selectedId, draggingId, hasSelection, fitKey, cursor, shake, marker, onCellTap, onTilePointerDown }, ref,
+  { tiles, selectedIds, draggingId, hasSelection, fitKey, cursor, shake, marker, invalidCells, onCellTap, onTilePointerDown }, ref,
 ) {
   // Tiles already on the grid at first render (a reconnect) shouldn't all bounce in.
   const settled = useRef(false)
@@ -254,11 +257,12 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
             <Tile
               letter={t.letter}
               size={CELL - 4}
-              state={t.id === selectedId ? 'selected' : 'resting'}
+              state={selectedIds.includes(t.id) ? 'selected' : 'resting'}
               imprint={t.id === draggingId}
               settleKey={`${t.x},${t.y}`}
               settleOnMount={settled.current}
               shakeKey={shake?.tileId === t.id ? shake.n : undefined}
+              word={invalidCells?.has(`${t.x},${t.y}`) ? 'invalid' : null}
             />
           </div>
         ))}

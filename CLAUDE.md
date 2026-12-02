@@ -86,6 +86,8 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `components/GameScreen.tsx` | the in-game screen shared by single player and online (results actions passed in) |
 | `components/SettingsForm.tsx` | settings UI + `toRoomSettings`/`fromRoomSettings`, shared by setup and lobby |
 | `pages/SoloPage.tsx`, `JoinPage.tsx`, `PlayPage.tsx` | single player; join/create; online lobby + game |
+| `lib/assist.ts` | Assist: loads `/api/words` once, finds cells in invalid words |
+| `pages/SettingsPage.tsx`, `HowToPlayPage.tsx`, `NotFoundPage.tsx` | device settings, rules walk-through, 404 |
 | `pages/HostPage.tsx`, `components/TvView.tsx` | the TV: lobby (code, QR), live panels, results + `Scoreboard`; also the phone spectator view |
 
 ### Engine map
@@ -135,12 +137,17 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
   redundant but harmless).
 - **M5 Co-op: done.** A room setting (`Coop`), with or without a TV. `e2e/coop.spec.ts`: three players
   finish a Chill game together (3 stars); edge case 11 (timeout scoring) is an engine and server test.
-- Next: **M6** Polish.
+- **M6 Polish: done** (no formal acceptance criteria). Assist, house words, long-press word moves,
+  settings screen (sound / vibration / name), how-to-play walk-through, installable (manifest + icons),
+  not-found page, landing copy.
+- **Still needs the user:** real-device checks (M1: an iPhone and an Android phone; M3: a real party with
+  4+ phones and a TV), and a decision on hosting (DESIGN.md §13) to play beyond the home network.
 
 ### Deferred (not forgotten)
 
-- Long-press to select and drag a whole word (§7.2): the server already supports `MoveTiles`; UI in M6.
-- Haptics are minimal (`navigator.vibrate`, no iOS support); PWA install: M6.
+- Haptics use `navigator.vibrate`: nothing on iOS (no web API for it).
+- No service worker: the app is installable (manifest + icons) but needs the server to play anyway, and a
+  service worker risks serving stale builds. Add one if offline Solo becomes a goal (§13 item 5).
 - TV panels render `TileGrid` (DOM tiles); DESIGN.md §6.1 wants a canvas per panel. Fine at 8 players
   in testing; switch if a real TV struggles.
 - Party "audience voting": stretch.
@@ -280,6 +287,18 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     timeout only the largest connected group of tiles outside invalid words counts (edge case 11).
     Stars: ★ half+ of the tiles counted, ★ everything placed in a valid grid, ★ a minute or more left.
     New `IGameMode.AfterPlace` hook (rack refill).
+
+43. **Assist** (room setting, off by default; also in single player): the client fetches `/api/words`
+    (the standard list, gzipped by response compression, cached a day) and marks tiles in invalid words
+    with the kit's dashed underline (`Tile word="invalid"`), respecting the shortest-word rule and house
+    words. It doesn't apply the family filter, so a filtered word may look fine until the server says no.
+44. **House words:** `RoomSettingsDto.HouseWords`, up to 50, A–Z 2–15 letters, entered by the VIP in the
+    lobby; the server adds them with `WordList.WithHouseWords`. CPUs don't use them.
+45. **Long-press** (450 ms, no movement) on a placed tile selects its word (across if it has one, else
+    down); tap or drag to a cell moves the word so the pressed tile lands there (`MoveTiles`), tap or
+    drag to the rack returns it. A word can't be dropped on SWAP.
+46. **Settings screen** is per device: name, sound (off by default), vibration (on by default), stored by
+    the design kit in localStorage.
 
 ## Open questions (for the user)
 

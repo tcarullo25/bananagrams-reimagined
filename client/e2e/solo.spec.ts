@@ -101,3 +101,55 @@ test('return all sends grid tiles back to the rack', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Return all' }).click()
   await expect(rack).toHaveCount(7)
 })
+
+test('Assist underlines invalid words as you build', async ({ page }) => {
+  await page.goto('/solo?testTiles=QUIZZED')
+  await page.getByRole('button', { name: 'Assist on' }).click()
+  await page.getByRole('button', { name: /^2 letters/ }).click()
+  await page.getByRole('button', { name: 'GO!' }).click()
+  const marked = page.locator('[data-testid=grid] .tp-tile[data-word=invalid]')
+  for (const [i, letter] of [...'QU'].entries()) {
+    await page.locator(`[data-testid=rack] [data-letter="${letter}"]`).first().click()
+    const c = await cellCenter(page, i)
+    await page.mouse.click(c.x, c.y)
+  }
+  await expect(marked).toHaveCount(2) // QU isn't a word
+  for (const [i, letter] of [...'IZ'].entries()) {
+    await page.locator(`[data-testid=rack] [data-letter="${letter}"]`).first().click()
+    const c = await cellCenter(page, i + 2)
+    await page.mouse.click(c.x, c.y)
+  }
+  await expect(marked).toHaveCount(0) // QUIZ is
+})
+
+test('long-press a tile to move or return its whole word', async ({ page }) => {
+  await page.goto('/solo?testTiles=QUIZZED')
+  await page.getByRole('button', { name: 'GO!' }).click()
+  for (const [i, letter] of [...'QUIZ'].entries()) {
+    await page.locator(`[data-testid=rack] [data-letter="${letter}"]`).first().click()
+    const c = await cellCenter(page, i)
+    await page.mouse.click(c.x, c.y)
+  }
+  const grid = page.locator('[data-testid=grid]')
+  const longPress = async (cell: string) => {
+    const b = (await grid.locator(`[data-cell="${cell}"]`).boundingBox())!
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(650)
+    await page.mouse.up()
+  }
+  await longPress('1,0') // the U
+  await expect(grid.locator('.tp-tile[data-state=selected]')).toHaveCount(4)
+
+  // Tap a cell two rows down: the word moves so the U lands there.
+  const target = await cellCenter(page, 1)
+  await page.mouse.click(target.x, target.y + 2 * 48)
+  await expect(grid.locator('[data-cell="0,2"]')).toHaveAttribute('data-letter', 'Q')
+  await expect(grid.locator('[data-cell="3,2"]')).toHaveAttribute('data-letter', 'Z')
+  await expect(grid.locator('[data-tile]')).toHaveCount(4)
+
+  // Long-press again and tap the rack: the whole word comes back.
+  await longPress('2,2')
+  await page.getByTestId('rack').click({ position: { x: 10, y: 10 } })
+  await expect(page.locator('[data-testid=rack] [data-tile]')).toHaveCount(7)
+})

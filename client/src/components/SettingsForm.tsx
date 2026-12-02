@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { COOP_PRESETS, type CoopDifficulty, type CpuDifficulty, type RoomSettingsDto } from '../lib/contracts'
 
 /** Settings shared by the single-player setup and the online lobby. */
@@ -19,6 +20,8 @@ export interface SetupSettings {
   coopDifficulty: CoopDifficulty
   /** null = the difficulty's default. */
   coopMinutes: number | null
+  assist: boolean
+  houseWords: string[]
 }
 
 export type SetupKind = 'clock' | 'cpu' | 'online'
@@ -36,6 +39,8 @@ export const defaultSetup = (kind: SetupKind): SetupSettings => ({
   coop: false,
   coopDifficulty: 'Normal',
   coopMinutes: null,
+  assist: false,
+  houseWords: [],
 })
 
 export const defaultHandSize = (players: number) => (players <= 4 ? 21 : players <= 6 ? 15 : 11)
@@ -57,6 +62,8 @@ export function toRoomSettings(s: SetupSettings, kind: SetupKind, players: numbe
     coop: kind === 'online' && s.coop,
     coopDifficulty: s.coopDifficulty,
     coopMinutes: s.coopMinutes,
+    assist: s.assist,
+    houseWords: kind === 'online' ? s.houseWords : [],
     ...(kind === 'online' && s.coop ? { cpuOpponents: 0, poolSize: null, handSize: null } : {}),
   }
 }
@@ -75,6 +82,8 @@ export function fromRoomSettings(dto: RoomSettingsDto): SetupSettings {
     coop: dto.coop ?? false,
     coopDifficulty: dto.coopDifficulty ?? 'Normal',
     coopMinutes: dto.coopMinutes ?? null,
+    assist: dto.assist ?? false,
+    houseWords: dto.houseWords ?? [],
   }
 }
 
@@ -256,6 +265,21 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
         </label>
       )}
 
+      <fieldset>
+        <legend className="font-semibold">Assist</legend>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {([[false, 'Off'], [true, 'On']] as const).map(([v, label]) => (
+            <button key={label} type="button" disabled={readOnly} aria-pressed={value.assist === v}
+              aria-label={`Assist ${label.toLowerCase()}`} onClick={() => set({ assist: v })} className={chip(value.assist === v)}>{label}</button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-xs opacity-70">Underlines words that aren't in the dictionary as you build.</p>
+      </fieldset>
+
+      {kind === 'online' && (
+        <HouseWords words={value.houseWords} readOnly={readOnly} onChange={(houseWords) => set({ houseWords })} />
+      )}
+
       {kind === 'online' && !value.coop && (
         <fieldset>
           <legend className="font-semibold">Invalid DONE</legend>
@@ -270,5 +294,26 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
         </fieldset>
       )}
     </div>
+  )
+}
+
+/** Up to 50 extra words for this room: names, slang, in-jokes. Saved when the field loses focus. */
+function HouseWords({ words, readOnly, onChange }: { words: string[]; readOnly?: boolean; onChange: (w: string[]) => void }) {
+  const [text, setText] = useState(words.join(', '))
+  useEffect(() => setText(words.join(', ')), [words])
+  const parse = (t: string) => [...new Set(t.split(/[\s,]+/).map((w) => w.trim().toUpperCase()).filter((w) => /^[A-Z]{2,15}$/.test(w)))].slice(0, 50)
+  return (
+    <label className="grid gap-1.5">
+      <span className="font-semibold">House words <span className="font-normal opacity-70">({words.length}/50)</span></span>
+      {readOnly ? (
+        <span className="text-sm opacity-80" data-testid="house-words">{words.length ? words.join(', ') : 'None'}</span>
+      ) : (
+        <input value={text} onChange={(e) => setText(e.target.value)} onBlur={() => onChange(parse(text))}
+          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+          placeholder="Names or slang, separated by commas" aria-label="House words"
+          className="w-full min-w-0 rounded-lg bg-tile px-3 py-2 text-ink outline-none ring-action focus:ring-4" />
+      )}
+      <span className="text-xs opacity-70">Extra words allowed in this room only.</span>
+    </label>
   )
 }

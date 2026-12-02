@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import type { Board, BoardAction } from '../lib/board'
+import { shiftMoves, wordAt, type Board, type BoardAction } from '../lib/board'
 import type { GridSurfaceHandle } from '../components/GridSurface'
 
 export type TileSource = 'rack' | 'grid'
-export interface Selection { tileId: number; from: TileSource }
+/** `word`: tile ids of a whole word picked up with a long press (`tileId` is the pressed one). */
+export interface Selection { tileId: number; from: TileSource; word?: number[] }
 /** Set when a drag starts (x, y = where it started); later positions go to `onDragMove`, not state. */
 export interface DragState { tileId: number; letter: string; from: TileSource; x: number; y: number }
 
 const DRAG_THRESHOLD = 8
+const LONG_PRESS_MS = 450
 
 /**
  * Tap-to-place and drag-and-drop for tiles (DESIGN.md §7.2).
  * Tap: select a tile, then tap a cell (place / move) or the rack (return).
  * Drag: rack → cell, cell → cell, cell → rack, or any tile → Swap.
+ * Long-press a placed tile: select its whole word; then tap (or drag to) a cell to move the word so the
+ * pressed tile lands there, or tap (or drag to) the rack to take the whole word back.
  */
 export function useTileInteraction(opts: {
   grid: RefObject<GridSurfaceHandle | null>
@@ -42,23 +46,33 @@ export function useTileInteraction(opts: {
     if (!stillThere) setSelection(null)
   }, [opts.board, selection])
 
-  const moveTo = useCallback((tileId: number, from: TileSource, cell: { x: number; y: number }) => {
-    const { act } = latest.current
+  const moveTo = useCallback((tileId: number, from: TileSource, cell: { x: number; y: number }, word?: number[]) => {
+    const { act, board } = latest.current
+    if (word && word.length > 1) {
+      const tiles = board.grid.filter((t) => word.includes(t.id))
+      const anchor = tiles.find((t) => t.id === tileId)
+      if (anchor) act({ kind: 'moveMany', moves: shiftMoves(tiles, anchor, cell) })
+      return
+    }
     act(from === 'rack' ? { kind: 'place', tileId, ...cell } : { kind: 'move', tileId, ...cell })
   }, [])
 
-  const dropAt = useCallback((clientX: number, clientY: number, tileId: number, from: TileSource) => {
+  const returnTiles = useCallback((ids: number[]) => {
+    for (const tileId of ids) latest.current.act({ kind: 'return', tileId })
+  }, [])
+
+  const dropAt = useCallback((clientX: number, clientY: number, tileId: number, from: TileSource, word?: number[]) => {
     const target = (document.elementFromPoint(clientX, clientY)?.closest('[data-drop]') as HTMLElement | null)?.dataset.drop
-    const { grid, act, requestSwap } = latest.current
+    const { grid, requestSwap } = latest.current
     if (target === 'grid') {
       const cell = grid.current?.cellAt(clientX, clientY)
-      if (cell) moveTo(tileId, from, cell)
+      if (cell) moveTo(tileId, from, cell, word)
     } else if (target === 'rack' && from === 'grid') {
-      act({ kind: 'return', tileId })
-    } else if (target === 'swap') {
+      returnTiles(word && word.length > 1 ? word : [tileId])
+    } else if (target === 'swap' && !(word && word.length > 1)) {
       requestSwap(tileId)
     }
-  }, [moveTo])
+  }, [moveTo, returnTiles])
 
   const tapTile = useCallback((tileId: number, from: TileSource) => {
     setSelection((cur) => (cur?.tileId === tileId ? null : { tileId, from }))
@@ -72,12 +86,21 @@ export function useTileInteraction(opts: {
     const pointerId = e.pointerId
     const startX = e.clientX, startY = e.clientY
     let dragging = false
+    // Long press on a placed tile picks up its whole word.
+    let word: number[] | undefined
+    const timer = from === 'grid' ? setTimeout(() => {
+      if (dragging) return
+      word = wordAt(latest.current.board.grid, tile.id).map((t) => t.id)
+      setSelection({ tileId: tile.id, from, word })
+      navigator.vibrate?.(10)
+    }, LONG_PRESS_MS) : undefined
 
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return
       if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > DRAG_THRESHOLD) {
         dragging = true
-        setSelection(null)
+        clearTimeout(timer)
+        if (!word) setSelection(null)
         setDrag({ tileId: tile.id, letter: tile.letter, from, x: ev.clientX, y: ev.clientY })
       }
       if (dragging) {
@@ -91,11 +114,13 @@ export function useTileInteraction(opts: {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', finish)
       window.removeEventListener('pointercancel', finish)
+      clearTimeout(timer)
       if (dragging) {
         setDrag(null)
         setOverSwap(false)
-        if (ev.type === 'pointerup') dropAt(ev.clientX, ev.clientY, tile.id, from)
-      } else if (ev.type === 'pointerup') {
+        if (word) setSelection(null)
+        if (ev.type === 'pointerup') dropAt(ev.clientX, ev.clientY, tile.id, from, word)
+      } else if (ev.type === 'pointerup' && !word) {
         tapTile(tile.id, from)
       }
     }
@@ -107,15 +132,15 @@ export function useTileInteraction(opts: {
   const tapCell = useCallback((cell: { x: number; y: number }) => {
     const sel = selectionRef.current
     if (!sel || !latest.current.enabled) return
-    moveTo(sel.tileId, sel.from, cell)
+    moveTo(sel.tileId, sel.from, cell, sel.word)
     setSelection(null)
   }, [moveTo])
 
   const tapRack = useCallback(() => {
     const sel = selectionRef.current
-    if (sel?.from === 'grid' && latest.current.enabled) latest.current.act({ kind: 'return', tileId: sel.tileId })
+    if (sel?.from === 'grid' && latest.current.enabled) returnTiles(sel.word && sel.word.length > 1 ? sel.word : [sel.tileId])
     setSelection(null)
-  }, [])
+  }, [returnTiles])
 
   return {
     selection, drag, overSwap, onTilePointerDown, tapCell, tapRack,

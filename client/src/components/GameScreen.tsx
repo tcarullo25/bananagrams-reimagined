@@ -15,6 +15,7 @@ import { useNow } from '../hooks/useNow'
 import { useTileInteraction } from '../hooks/useTileInteraction'
 import { displayRack, shuffledOrder } from '../lib/board'
 import { KEY_HELP } from '../lib/keyboard'
+import { invalidCells, loadWords } from '../lib/assist'
 
 export type GameRoom = ReturnType<typeof useGameRoom>
 
@@ -58,6 +59,17 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     .filter((p) => (isCoop || p.team === myTeam) && p.id !== me && p.status === 'Active').reduce((n, p) => n + p.rackCount, 0)
   const [lookMode, setLookMode] = useState(false)
   const lookHere = useFlash(state.lookHere, 5000)
+
+  // Assist: underline invalid words live once the word list has loaded.
+  const assist = snapshot.settings.assist === true
+  const [dictionary, setDictionary] = useState<Set<string> | null>(null)
+  useEffect(() => {
+    if (!assist || dictionary) return
+    loadWords().then(setDictionary, () => room.showToast("Couldn't load the word list for Assist.", 'info'))
+  }, [assist, dictionary, room])
+  const badCells = useMemo(
+    () => (assist && dictionary ? invalidCells(board.grid, dictionary, snapshot.settings.minWordLength ?? 2, snapshot.settings.houseWords ?? []) : null),
+    [assist, dictionary, board.grid, snapshot.settings.minWordLength, snapshot.settings.houseWords])
 
   const interaction = useTileInteraction({
     grid, board, act: room.act, enabled: playing && !frozen,
@@ -137,13 +149,14 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       <GridSurface
         ref={grid}
         tiles={board.grid}
-        selectedId={interaction.selection?.from === 'grid' ? interaction.selection.tileId : null}
+        selectedIds={interaction.selection?.from === 'grid' ? (interaction.selection.word ?? [interaction.selection.tileId]) : []}
         draggingId={interaction.drag?.from === 'grid' ? interaction.drag.tileId : null}
         hasSelection={interaction.selection !== null}
         fitKey={game?.round}
         cursor={keyboard.active && playing ? keyboard.cursor : null}
         shake={state.shake}
         marker={lookHere}
+        invalidCells={badCells}
         onCellTap={onCellTap}
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
       />

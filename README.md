@@ -4,7 +4,7 @@ A real-time word-tile race you play in the browser. Build a crossword from every
 
 > "Tile Party" is a working title. See [DESIGN.md](DESIGN.md) for the full plan and [CLAUDE.md](CLAUDE.md) for decisions made along the way.
 
-**Status:** Playable now: **Beat the clock** (Solo), **Race the CPU** (1–3 computer opponents, Easy / Medium / Hard), **Play with friends** online (2–8 players, each on their own device, CPUs optional), **Party mode** (a TV shows everyone's grid, phones are the racks, points across rounds), **Teams** and **Co-op**. Remaining: polish (see DESIGN.md §12, M6).
+**Status:** Playable now: **Beat the clock** (Solo), **Race the CPU** (1–3 computer opponents, Easy / Medium / Hard), **Play with friends** online (2–8 players, each on their own device, CPUs optional), **Party mode** (a TV shows everyone's grid, phones are the racks, points across rounds), **Teams** and **Co-op**. All seven milestones are built; what's left is real-device testing and hosting it somewhere.
 
 The look and feel is specified in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); preview its components at `/styleguide` while the server is running.
 
@@ -218,6 +218,14 @@ Pick **Play Solo** (beat the clock), **Race the CPU**, or **Play with friends** 
 | Enter | DRAW! / DONE! (also GO! and Play again) |
 | Shift + letter | Swap that letter for 3 new tiles (Enter confirms, Esc cancels) |
 | ? | Show the list of keys |
+
+**Handy extras:**
+
+- **Long-press** a tile on your grid to pick up its whole word, then tap a spot to move it or tap your rack to take it back.
+- **Assist** (start screen or lobby) underlines words that aren't in the dictionary as you build.
+- **House words** (online lobby): the VIP can allow up to 50 extra words, like names or in-jokes.
+- **Settings** (home screen): sound, vibration and your name, for this device.
+- **Install it:** on a phone, use the browser's *Add to Home Screen* (iPhone: Share → Add to Home Screen) to get a full-screen app icon.
 
 Words come from the public-domain ENABLE word list (`data/enable1.txt`). It reads left-to-right and top-to-bottom only.
 

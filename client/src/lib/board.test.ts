@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  alphabeticalOrder, applyAction, displayRack, displayedBoard, extractWords, formatClock, orderRack, shuffledOrder, type Board,
+  alphabeticalOrder, applyAction, displayRack, displayedBoard, extractWords, formatClock, orderRack, shiftMoves, shuffledOrder, wordAt, type Board,
 } from './board'
 
 const board: Board = {
@@ -83,6 +83,27 @@ describe('displayRack', () => {
     expect(displayRack(rack, null).map((t) => t.letter).join('')).toBe('AACT'))
   it('keeps a custom (shuffled) order, appending new tiles', () =>
     expect(displayRack(rack, [3, 1]).map((t) => t.id)).toEqual([3, 1, 2, 4]))
+})
+
+describe('wordAt and shiftMoves', () => {
+  // CAT across, with O and E under the T (TOE down).
+  const grid = [
+    { id: 1, letter: 'C', x: 0, y: 0 }, { id: 2, letter: 'A', x: 1, y: 0 }, { id: 3, letter: 'T', x: 2, y: 0 },
+    { id: 4, letter: 'O', x: 2, y: 1 }, { id: 5, letter: 'E', x: 2, y: 2 },
+  ]
+  it('prefers the across word, else the down word, else the lone tile', () => {
+    expect(wordAt(grid, 1).map((t) => t.letter).join('')).toBe('CAT')
+    expect(wordAt(grid, 3).map((t) => t.letter).join('')).toBe('CAT')
+    expect(wordAt(grid, 5).map((t) => t.letter).join('')).toBe('TOE')
+    expect(wordAt([{ id: 9, letter: 'Q', x: 5, y: 5 }], 9)).toHaveLength(1)
+    expect(wordAt(grid, 42)).toEqual([])
+  })
+  it('shifts a word so the pressed tile lands on the target', () => {
+    const cat = wordAt(grid, 2)
+    expect(shiftMoves(cat, cat[1], { x: 5, y: 3 })).toEqual([
+      { tileId: 1, x: 4, y: 3 }, { tileId: 2, x: 5, y: 3 }, { tileId: 3, x: 6, y: 3 },
+    ])
+  })
 })
 
 describe('extractWords', () => {

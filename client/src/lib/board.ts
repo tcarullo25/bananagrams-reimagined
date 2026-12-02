@@ -128,6 +128,30 @@ export function extractWords(grid: PlacedTileDto[]): { text: string; cells: { x:
   return words
 }
 
+/** The tiles of the word through a placed tile: the across word if it has one, else the down word. */
+export function wordAt(grid: PlacedTileDto[], tileId: number): PlacedTileDto[] {
+  const t = grid.find((g) => g.id === tileId)
+  if (!t) return []
+  const at = new Map(grid.map((g) => [`${g.x},${g.y}`, g]))
+  const run = (dx: number, dy: number) => {
+    let x = t.x, y = t.y
+    while (at.has(`${x - dx},${y - dy}`)) { x -= dx; y -= dy }
+    const cells: PlacedTileDto[] = []
+    for (; at.has(`${x},${y}`); x += dx, y += dy) cells.push(at.get(`${x},${y}`)!)
+    return cells
+  }
+  const across = run(1, 0)
+  if (across.length >= 2) return across
+  const down = run(0, 1)
+  return down.length >= 2 ? down : [t]
+}
+
+/** Moves for shifting a group of grid tiles so that `anchor` lands on `to`. */
+export function shiftMoves(tiles: PlacedTileDto[], anchor: PlacedTileDto, to: { x: number; y: number }) {
+  const dx = to.x - anchor.x, dy = to.y - anchor.y
+  return tiles.map((t) => ({ tileId: t.id, x: t.x + dx, y: t.y + dy }))
+}
+
 export function formatClock(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds))
   const m = Math.floor(s / 60)

@@ -18,6 +18,10 @@ public sealed record RoomSettingsDto
     public string DonePenalty { get; init; } = "PartyFreeze";       // PartyFreeze | Strict
     public int FreezeSeconds { get; init; } = 15;
     public bool FamilyFilter { get; init; }
+    /// <summary>Assist: phones underline invalid words live (a hint; the server still decides).</summary>
+    public bool Assist { get; init; }
+    /// <summary>Up to 50 extra words allowed in this room, e.g. names or slang (§5).</summary>
+    public IReadOnlyList<string> HouseWords { get; init; } = [];
     /// <summary>Shortest allowed word: 2 or 3. Defaults to 3 (2-letter words felt cheap in playtesting).</summary>
     public int MinWordLength { get; init; } = 3;
     /// <summary>Classic only: computer opponents added to the room (0–3).</summary>

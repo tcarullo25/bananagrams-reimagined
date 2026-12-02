@@ -13,6 +13,11 @@ builder.Services.AddSingleton<IRoomPublisher, SignalRRoomPublisher>();
 builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddSingleton<TileParty.Server.Hubs.HubRateLimiter>();
 builder.Services.AddHostedService<RoomSweeper>();
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true;
+    o.MimeTypes = ["text/plain", "application/javascript", "text/css", "image/svg+xml", "application/manifest+json"];
+});
 builder.Services.AddSignalR()
     .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -21,11 +26,22 @@ var app = builder.Build();
 // Load the dictionary at startup, not on the first request.
 app.Services.GetRequiredService<WordListProvider>();
 
+app.UseResponseCompression();
+
 // The built React client (client/ → wwwroot/) is served from here in production.
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapHub<GameHub>("/hub");
 app.MapGet("/healthz", () => Results.Text("ok"));
+
+// The full word list for Assist (live underlines on phones). ~1.7 MB, ~0.5 MB gzipped, cached a day.
+string? wordsText = null;
+app.MapGet("/api/words", (WordListProvider words, HttpContext http) =>
+{
+    wordsText ??= string.Join('\n', words.Standard.AllWords.Order(StringComparer.Ordinal));
+    http.Response.Headers.CacheControl = "public, max-age=86400";
+    return Results.Text(wordsText, "text/plain");
+});
 app.MapFallbackToFile("index.html");
 
 app.Run();
