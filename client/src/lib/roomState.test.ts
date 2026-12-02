@@ -41,6 +41,15 @@ describe('roomReducer', () => {
     expect(s.shake).toEqual({ tileId: 7, n: 2 })
   })
 
+  it('keeps the newest TV grid per player and tracks the last drawer', () => {
+    let s = roomReducer(initialRoomState, { type: 'tvGrid', grid: { playerId: 2, version: 3, tiles: [{ id: 1, letter: 'A', x: 0, y: 0 }] } })
+    s = roomReducer(s, { type: 'tvGrid', grid: { playerId: 2, version: 2, tiles: [] } })
+    expect(s.tvGrids[2].tiles).toHaveLength(1)
+    s = roomReducer(s, { type: 'drew', playerId: 2 })
+    s = roomReducer(s, { type: 'drew', playerId: 2 })
+    expect(s.lastDraw).toEqual({ playerId: 2, n: 2 })
+  })
+
   it('ignores out-of-date grid updates', () => {
     let s = roomReducer(initialRoomState, { type: 'grid', grid: { ownerId: 1, version: 5, tiles: [{ id: 1, letter: 'A', x: 0, y: 0 }] } })
     s = roomReducer(s, { type: 'grid', grid: { ownerId: 1, version: 4, tiles: [] } })

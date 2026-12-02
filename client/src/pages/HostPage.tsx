@@ -1,0 +1,46 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { TvView } from '../components/TvView'
+import { TableSurface } from '../design'
+import { useGameRoom } from '../hooks/useGameRoom'
+import { session } from '../lib/session'
+
+/**
+ * /host: open on a laptop, smart TV browser or cast tab. Creates a Party room and shows the shared
+ * screen. Refreshing keeps the same room. The TV has no controls (DESIGN.md §4.3).
+ */
+export function HostPage() {
+  const room = useGameRoom()
+  const [params] = useSearchParams()
+  const [error, setError] = useState<string | null>(null)
+  const started = useRef(false)
+
+  useEffect(() => {
+    if (!room.ready || started.current) return
+    started.current = true
+    void (async () => {
+      try {
+        const existing = session.hostRoom()
+        if (existing) {
+          try { await room.join(existing, 'TV', 'Host'); return } catch { session.clearHostRoom() }
+        }
+        const { code } = await room.createRoom('Party', { familyFilter: true, minWordLength: 3, testTiles: params.get('testTiles') })
+        session.saveHostRoom(code)
+        await room.join(code, 'TV', 'Host')
+      } catch (e) {
+        setError((e as Error).message)
+      }
+    })()
+  }, [room.ready])
+
+  if (error || !room.state.snapshot) {
+    return (
+      <TableSurface tone="tv" className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center text-2xl">
+        <h1 className="tp-display text-5xl">{error ? "Couldn't set up the TV" : 'Setting up the TV…'}</h1>
+        {error && <p className="opacity-80">{error}</p>}
+        <Link to="/" className="tp-button">Home</Link>
+      </TableSurface>
+    )
+  }
+  return <TvView room={room} />
+}

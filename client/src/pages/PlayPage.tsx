@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ConnectionBanner } from '../components/ConnectionBanner'
 import { GameScreen, type GameRoom } from '../components/GameScreen'
+import { TvView } from '../components/TvView'
 import { ResultsButton } from '../components/ResultsView'
 import { SettingsForm, fromRoomSettings, toRoomSettings } from '../components/SettingsForm'
 import { Toast } from '../components/Toast'
@@ -26,7 +27,7 @@ export function PlayPage() {
   useEffect(() => {
     if (!room.ready || !name || joining.current) return
     joining.current = true
-    room.join(code, name, 'Player').catch((e: Error) => setError(e.message))
+    room.join(code, name, session.watching(code) ? 'Spectator' : 'Player').catch((e: Error) => setError(e.message))
   }, [room.ready, name, code])
 
   // A new round closes the between-rounds settings view.
@@ -42,6 +43,9 @@ export function PlayPage() {
   if (room.kicked) return <Message title="You were removed" text={room.kicked} />
   if (error) return <Message title="Couldn't join" text={error} />
   if (!snapshot) return <Message title="Joining…" text={`Room ${code}`} />
+
+  // Spectators (chose "Just watch", or the room already had 8 players) see the TV view.
+  if (snapshot.you.role !== 'Player') return <TvView room={room} onLeave={leave} />
 
   const vip = snapshot.players.find((p) => p.isVip)
   if (snapshot.phase === 'Lobby' || (snapshot.phase === 'Ended' && showLobby)) {
@@ -84,6 +88,7 @@ function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }) {
 
   return (
     <TableSurface className="min-h-dvh flex flex-col items-center p-6 pt-10">
+      {snapshot.mode === 'Party' && <p className="mb-4 rounded-lg bg-black/25 px-3 py-2 text-center font-semibold">📺 Look at the TV! Everyone's grid shows there.</p>}
       <p className="text-sm opacity-70">Room code</p>
       <div className="mt-2 flex gap-2" role="img" aria-label={`Room code ${snapshot.code.split('').join(' ')}`} data-testid="room-code" data-code={snapshot.code}>
         {snapshot.code.split('').map((c, i) => (
@@ -122,6 +127,7 @@ function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }) {
           kind="online"
           humans={humans}
           readOnly={!me.isVip}
+          party={snapshot.mode === 'Party'}
           value={fromRoomSettings(snapshot.settings)}
           onChange={(v) => void room.updateSettings(toRoomSettings(v, 'online', humans + v.cpuCount))}
         />

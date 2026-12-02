@@ -44,12 +44,24 @@ export function useGameRoom() {
       conn.on('RoundStarted', (s) => dispatch({ type: 'snapshot', snapshot: s, newRound: true, receivedAt: Date.now() })),
       conn.on('RackChanged', (rack) => dispatch({ type: 'rack', rack })),
       conn.on('GridChanged', (grid) => dispatch({ type: 'grid', grid })),
-      conn.on('SwapHappened', (e) => dispatch({ type: 'pool', poolCount: e.poolCount })),
+      conn.on('SwapHappened', (e) => {
+        dispatch({ type: 'pool', poolCount: e.poolCount })
+        const snap = stateRef.current.snapshot
+        if (snap && snap.you.role !== 'Player') {
+          const who = snap.players.find((p) => p.id === e.byPlayerId)?.name ?? 'Someone'
+          showToast(`${who} SWAP`, 'info')
+        }
+      }),
+      conn.on('TvGrid', (grid) => dispatch({ type: 'tvGrid', grid })),
+      conn.on('Scoreboard', (scoreboard) => dispatch({ type: 'scoreboard', scoreboard })),
       conn.on('DrawHappened', (e) => {
         dispatch({ type: 'pool', poolCount: e.poolCount })
-        const me = stateRef.current.snapshot?.you.playerId
-        const who = stateRef.current.snapshot?.players.find((p) => p.id === e.byPlayerId)?.name ?? 'Someone'
-        showToast(e.byPlayerId === me ? 'DRAW! Everyone +1' : `${who} drew! Everyone +1`, 'info')
+        dispatch({ type: 'drew', playerId: e.byPlayerId })
+        const snap = stateRef.current.snapshot
+        const me = snap?.you.playerId
+        const who = snap?.players.find((p) => p.id === e.byPlayerId)?.name ?? 'Someone'
+        const tvCue = snap?.mode === 'Party' && snap.you.role === 'Player' ? ' Look at the TV!' : ''
+        showToast(e.byPlayerId === me ? 'DRAW! Everyone +1' : `${who} DRAW! Everyone +1.${tvCue}`, 'info')
         sound.play('shff')
         haptics.play('draw')
       }),
@@ -68,6 +80,7 @@ export function useGameRoom() {
           showToast(`Not quite${bad}. Frozen!`)
         } else {
           showToast(`${who} froze: invalid DONE`, 'info')
+          if (stateRef.current.snapshot?.you.role !== 'Player') sound.play('error')
         }
       }),
       conn.on('PlayerUnfrozen', (playerId) => dispatch({ type: 'frozen', playerId, untilUtc: null })),

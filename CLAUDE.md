@@ -86,6 +86,7 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `components/GameScreen.tsx` | the in-game screen shared by single player and online (results actions passed in) |
 | `components/SettingsForm.tsx` | settings UI + `toRoomSettings`/`fromRoomSettings`, shared by setup and lobby |
 | `pages/SoloPage.tsx`, `JoinPage.tsx`, `PlayPage.tsx` | single player; join/create; online lobby + game |
+| `pages/HostPage.tsx`, `components/TvView.tsx` | the TV: lobby (code, QR), live panels, results + `Scoreboard`; also the phone spectator view |
 
 ### Engine map
 
@@ -122,13 +123,19 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
   winner with a mid-round page reload, plus kick and late-joiner tests.
 - **Design kit migration: done.** Every screen uses `client/src/design` (MIGRATION.md followed;
   TileFace deleted). New UI must use the kit too.
-- Next: **M3** Party (TV) mode.
+- **M3 Party (TV) mode: built, needs a real party test.** `/host` creates a Party room for the TV;
+  phones join by code/QR; panels show every grid live; scoreboard across rounds. `e2e/party.spec.ts`
+  plays three rounds with a TV, two phones and a spectator, checking the scoreboard carries over. The
+  acceptance criterion also asks for a real party (4+ phones and a TV): needs the user.
+- Next: **M4** Teams.
 
 ### Deferred (not forgotten)
 
 - Long-press to select and drag a whole word (§7.2): the server already supports `MoveTiles`; UI in M6.
 - Haptics are minimal (`navigator.vibrate`, no iOS support); PWA install: M6.
-- `GridPatched` diffs + 10/s throttling for the TV: M3.
+- TV panels render `TileGrid` (DOM tiles); DESIGN.md §6.1 wants a canvas per panel. Fine at 8 players
+  in testing; switch if a real TV struggles.
+- Party "audience voting": stretch.
 
 ## Decisions log
 
@@ -237,6 +244,16 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 38. **CPU endgame:** when stuck and the pool is under 3 (no swap), repair gets 4× effort and may lift two
     loose words at once. Before this a Hard CPU could wait forever on a lone Z under the 3-letter rule
     (seed 11, now a regression test). 40/40 probe games finish; worst decision ~1.8 s, off the room queue.
+
+39. **Party (M3):** `GameModeKind.Party` = Classic rules + TV + points. The TV joins as `RoomRole.Host`
+    (not a player; first phone is VIP; the TV has no controls). TV and spectators get every grid in their
+    snapshot plus `TvGrid` updates (whole grid per player, ≤ 1 per 100 ms per player, caught up by the
+    250 ms tick), instead of §8.5's `GridPatched` diffs: simpler and well within the 300 ms target.
+    Scoring §3.6: winner +3, +1 for each other active player with ≤ 5 tiles left; first to
+    `PointsToWin` (5–30, default 10) wins the match; the next round starts a new match. Family filter on
+    by default for rooms created by `/host`. "Just watch" on /join (or joining a full room) = spectator
+    with the TV view. Phones get "Look at the TV!" in the lobby and on others' Draws.
+40. **TV sound** is off until someone presses the speaker button (browsers block autoplay anyway).
 
 ## Open questions (for the user)
 

@@ -17,6 +17,7 @@ export function JoinPage() {
   const [name, setName] = useState(() => session.name() ?? '')
   const [code, setCode] = useState(() => (linkCode ?? '').toUpperCase())
   const [busy, setBusy] = useState(false)
+  const [watch, setWatch] = useState(false)
 
   const trimmed = name.trim()
   const nameOk = trimmed.length >= 1 && trimmed.length <= 16
@@ -26,6 +27,7 @@ export function JoinPage() {
     e?.preventDefault()
     if (!nameOk || !codeOk) return
     session.saveName(trimmed)
+    session.setWatching(code, watch)
     navigate(`/play/${code}`)
   }
 
@@ -66,6 +68,10 @@ export function JoinPage() {
             className="w-full min-w-0 rounded-xl bg-tile px-4 py-3 text-center font-tile text-3xl font-black tracking-[0.4em] text-ink uppercase outline-none ring-action placeholder:text-ink/25 focus:ring-4"
           />
           {code.length === 4 && !codeOk && <span className="text-sm font-semibold text-action">Codes use only consonants (no vowels or Y).</span>}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} className="h-5 w-5 accent-action" />
+          Just watch (see every grid, like the TV)
         </label>
         <Button type="submit" variant="primary" size="lg" disabled={!nameOk || !codeOk}>Join</Button>
       </form>

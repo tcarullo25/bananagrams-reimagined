@@ -211,7 +211,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       )}
 
       {phase === 'Ended' && state.results && (
-        <ResultsView results={state.results} me={me} solo={isSolo} actions={resultsActions} />
+        <ResultsView results={state.results} me={me} solo={isSolo} actions={resultsActions} scoreboard={state.scoreboard} />
       )}
 
       <ConnectionBanner status={room.status} />

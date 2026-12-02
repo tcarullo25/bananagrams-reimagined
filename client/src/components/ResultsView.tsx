@@ -1,5 +1,6 @@
 import { Button, TableSurface, TileGrid } from '../design'
-import type { RoundResultsDto } from '../lib/contracts'
+import type { RoundResultsDto, ScoreboardDto } from '../lib/contracts'
+import { Scoreboard } from './TvView'
 import { formatClock } from '../lib/board'
 
 interface Props {
@@ -9,9 +10,11 @@ interface Props {
   solo: boolean
   /** Buttons (or a waiting message) under the results; differs for solo, the VIP and everyone else. */
   actions: React.ReactNode
+  /** Party rooms: points across rounds. */
+  scoreboard?: ScoreboardDto | null
 }
 
-export function ResultsView({ results, me, solo, actions }: Props) {
+export function ResultsView({ results, me, solo, actions, scoreboard }: Props) {
   const won = results.winnerPlayerId != null
   const iWon = won && results.winnerPlayerId === me
   const title = solo ? (won ? 'Solved!' : 'Round over')
@@ -51,6 +54,16 @@ export function ResultsView({ results, me, solo, actions }: Props) {
               </li>
             ))}
           </ul>
+        )}
+        {scoreboard && (
+          <div className="mt-5">
+            {scoreboard.matchWinnerName && (
+              <p className="tp-display mb-3 text-center text-2xl" data-testid="match-winner">
+                {scoreboard.matchWinnerId === me ? 'You win the match!' : `${scoreboard.matchWinnerName} wins the match!`}
+              </p>
+            )}
+            <Scoreboard board={scoreboard} me={me} />
+          </div>
         )}
         {results.fastestDraw && (
           <p className="mt-4 opacity-80">Fastest draw: <span className="font-bold opacity-100">

@@ -1,0 +1,249 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import QRCode from 'qrcode'
+import {
+  Icon, LobbyCode, PlayerPanel, TableSurface, TileGrid, Toast as Slip, sound, type PanelStatus,
+} from '../design'
+import type { useGameRoom } from '../hooks/useGameRoom'
+import { useNow } from '../hooks/useNow'
+import { formatClock } from '../lib/board'
+import type { PlayerDto, ScoreboardDto } from '../lib/contracts'
+import { ConnectionBanner } from './ConnectionBanner'
+import { Clock } from './TopBar'
+
+type GameRoom = ReturnType<typeof useGameRoom>
+
+/**
+ * The shared big screen (DESIGN.md §4.3, §7.3): lobby with the code, QR and players; live panels of
+ * every player's grid during a round (never their racks); results and the scoreboard between rounds.
+ * Read-only: the VIP runs the game from their phone. Also used for phone spectators.
+ */
+export function TvView({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
+  const { state } = room
+  const snapshot = state.snapshot!
+  const joinPath = `${location.host}/join`
+
+  return (
+    <TableSurface tone="tv" className="flex min-h-dvh flex-col text-[clamp(16px,1.6vw,32px)]" data-testid="tv">
+      <TvHeader room={room} onLeave={onLeave} />
+      {snapshot.phase === 'Lobby' && <TvLobby room={room} joinPath={joinPath} />}
+      {snapshot.phase === 'Playing' && <TvPanels room={room} />}
+      {snapshot.phase === 'Ended' && <TvResults room={room} />}
+      <TvTicker room={room} />
+      <ConnectionBanner status={room.status} />
+    </TableSurface>
+  )
+}
+
+function TvHeader({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
+  const { state } = room
+  const snapshot = state.snapshot!
+  const [soundOn, setSoundOn] = useState(sound.enabled())
+  const game = snapshot.game
+  return (
+    <header className="flex items-center gap-[1.2em] px-[1.2em] py-[0.6em]">
+      {onLeave && (
+        <button type="button" onClick={onLeave} aria-label="Leave room" className="flex h-11 w-11 items-center justify-center rounded-full active:bg-black/20">
+          <Icon name="close" />
+        </button>
+      )}
+      <span className="tp-display text-[1.6em]">Tile Party</span>
+      {snapshot.phase !== 'Lobby' && game && (
+        <>
+          <span className="flex items-center gap-2 font-bold"><Icon name="pool" title="Pool" />
+            <span className="tabular-nums" data-testid="tv-pool">{state.poolCount}</span></span>
+          <span className="flex items-center gap-2 font-bold"><Icon name="clock" title="Time" />
+            <span className="tabular-nums">{state.results ? formatClock(state.results.elapsedSeconds) : <Clock startedAtUtc={game.startedAtUtc} offset={state.clockOffsetMs} />}</span></span>
+          <span className="font-bold opacity-80" data-testid="tv-round">Round {game.round}</span>
+        </>
+      )}
+      <span className="ml-auto opacity-80">
+        Join at <b>{location.host}/join</b> · code <b className="tracking-widest" data-testid="tv-code">{snapshot.code}</b>
+      </span>
+      <button
+        type="button"
+        aria-label={soundOn ? 'Mute sound' : 'Turn sound on'}
+        aria-pressed={soundOn}
+        onClick={() => { sound.setEnabled(!soundOn); setSoundOn(!soundOn); if (!soundOn) sound.play('clack') }}
+        className="flex h-11 w-11 items-center justify-center rounded-full bg-black/25 active:bg-black/40"
+      >
+        <Icon name={soundOn ? 'soundOn' : 'soundOff'} />
+      </button>
+    </header>
+  )
+}
+
+function TvLobby({ room, joinPath }: { room: GameRoom; joinPath: string }) {
+  const snapshot = room.state.snapshot!
+  const vip = snapshot.players.find((p) => p.isVip)
+  const url = `${location.origin}/join/${snapshot.code}`
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center-safe gap-[1.5em] p-[1em]">
+      <LobbyCode code={snapshot.code} joinUrl={joinPath} qr={<Qr text={url} />} tileSize={Math.min(200, Math.round(window.innerWidth / 10))} />
+      <div className="flex flex-wrap justify-center gap-[0.6em]" data-testid="tv-lobby-players">
+        {snapshot.players.length === 0 && <p className="opacity-80">Waiting for players to join…</p>}
+        {snapshot.players.map((p, seat) => (
+          <PlayerPanel key={p.id} seat={seat} name={p.name} vip={p.isVip} className="min-w-[8em]" style={{ minHeight: 0 }} />
+        ))}
+      </div>
+      <p className="text-center text-[1.1em] opacity-90">
+        {vip ? <><b>{vip.name}</b> is the VIP and starts the game from their phone.</> : 'The first player to join is the VIP and starts the game.'}
+      </p>
+    </main>
+  )
+}
+
+/** Up to 8 panels, auto-arranged for the count (2 → side by side, 3–4 → 2×2, 5–6 → 3×2, 7–8 → 4×2). */
+function TvPanels({ room }: { room: GameRoom }) {
+  const { state } = room
+  const snapshot = state.snapshot!
+  const players = snapshot.players.filter((p) => p.status !== 'Waiting')
+  const n = players.length
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 700
+  const cols = narrow ? (n > 1 ? 2 : 1) : n <= 2 ? n : n <= 4 ? 2 : n <= 6 ? 3 : 4
+  const spotlight = useSpotlight(state.lastDraw)
+  return (
+    <main className="grid flex-1 gap-[0.8em] p-[0.8em] pt-0" style={{ gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }} data-testid="tv-panels">
+      {players.map((p) => (
+        <Panel key={p.id} player={p} seat={snapshot.players.indexOf(p)} room={room} spotlight={spotlight === p.id} />
+      ))}
+    </main>
+  )
+}
+
+function Panel({ player, seat, room, spotlight }: { player: PlayerDto; seat: number; room: GameRoom; spotlight: boolean }) {
+  const { state } = room
+  const body = useRef<HTMLDivElement>(null)
+  const size = useElementSize(body)
+  const frozenUntil = player.frozenUntilUtc ? Date.parse(player.frozenUntilUtc) : null
+  const now = useNow(frozenUntil !== null)
+  const frozenFor = frozenUntil ? Math.ceil((frozenUntil - (now + state.clockOffsetMs)) / 1000) : 0
+  const status: PanelStatus = player.status === 'Removed' || player.status === 'Eliminated' ? 'left'
+    : frozenFor > 0 ? 'frozen' : 'playing'
+  const tiles = state.tvGrids[player.id]?.tiles ?? []
+  return (
+    <PlayerPanel
+      seat={seat}
+      name={player.name}
+      tilesLeft={player.rackCount}
+      vip={player.isVip}
+      status={status}
+      statusText={status === 'frozen' ? `Frozen ${formatClock(frozenFor)}` : player.status === 'Eliminated' ? 'Out this round' : undefined}
+      spotlight={spotlight}
+      className={spotlight ? 'z-10 scale-[1.03] transition-transform' : 'transition-transform'}
+      data-testid={`tv-panel-${player.name}`}
+      data-tiles={tiles.length}
+    >
+      <div ref={body} className="absolute inset-0 flex items-center justify-center">
+        {size.width > 0 && <TileGrid tiles={tiles} width={size.width - 16} height={size.height - 16} maxCell={44} dots label={`${player.name}'s grid`} />}
+      </div>
+    </PlayerPanel>
+  )
+}
+
+function TvResults({ room }: { room: GameRoom }) {
+  const { state } = room
+  const snapshot = state.snapshot!
+  const results = state.results
+  const vip = snapshot.players.find((p) => p.isVip)
+  if (!results) return null
+  const board = state.scoreboard
+  return (
+    <main className="grid flex-1 items-start gap-[1.2em] p-[1.2em] md:grid-cols-[3fr_2fr]" data-testid="tv-results">
+      <section className="flex flex-col items-center gap-[0.6em]">
+        <h1 className="tp-display text-[2.6em]" data-testid="tv-result-title">
+          {board?.matchWinnerName ? `${board.matchWinnerName} wins the match!` : results.winnerName ? `${results.winnerName} wins!` : 'Round over'}
+        </h1>
+        {results.winningGrid.length > 0 && (
+          <TileGrid tiles={results.winningGrid} width={Math.min(900, window.innerWidth * 0.55)} height={Math.min(520, window.innerHeight * 0.5)} maxCell={64}
+            label={`${results.winnerName}'s winning grid`} />
+        )}
+        <div className="flex flex-wrap justify-center gap-[1em] opacity-90">
+          {results.longestWord && <span>Longest word: <b>{results.longestWord.word}</b>{results.longestWord.name ? ` (${results.longestWord.name})` : ''}</span>}
+          {results.fastestDraw && <span>Fastest draw: <b>{results.fastestDraw.name}</b> ({results.fastestDraw.seconds.toFixed(1)} s)</span>}
+        </div>
+      </section>
+      <section>
+        {board ? <Scoreboard board={board} /> : (
+          <ul className="grid gap-[0.3em]">
+            {[...results.tilesRemaining].sort((a, b) => a.tiles - b.tiles).map((t) => (
+              <li key={t.playerId} className="flex justify-between rounded-lg bg-black/25 px-[0.6em] py-[0.3em]">
+                <span>{t.name}</span><span className="tabular-nums">{t.tiles === 0 ? 'finished' : `${t.tiles} left`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-[1em] opacity-80">{vip ? <><b>{vip.name}</b> starts the next round from their phone.</> : 'Waiting for the VIP…'}</p>
+      </section>
+    </main>
+  )
+}
+
+/** Party points: shared by the TV and the phones' results screen. */
+export function Scoreboard({ board, me }: { board: ScoreboardDto; me?: number | null }) {
+  return (
+    <div data-testid="scoreboard">
+      <h2 className="font-bold">Scoreboard <span className="font-normal opacity-70">· first to {board.pointsToWin}</span></h2>
+      <ol className="mt-[0.4em] grid gap-[0.3em]">
+        {board.scores.map((s, i) => (
+          <li key={s.playerId} className={`flex items-center gap-[0.5em] rounded-lg px-[0.6em] py-[0.3em] ${s.playerId === board.matchWinnerId ? 'bg-action text-ink' : 'bg-black/25'}`}
+            data-testid={`score-${s.name}`}>
+            <span className="w-[1.5em] opacity-70">{i + 1}.</span>
+            <span className="font-semibold">{s.playerId === me ? 'You' : s.name}</span>
+            {s.lastRound > 0 && <span className="text-[0.8em] opacity-80">+{s.lastRound}</span>}
+            <span className="ml-auto font-black tabular-nums" data-testid="score-points">{s.points}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+/** The event ticker: the room's toasts as large slips across the top. */
+function TvTicker({ room }: { room: GameRoom }) {
+  const { toast, clearToast } = room
+  useEffect(() => {
+    if (!toast) return
+    const id = setTimeout(clearToast, 3200)
+    return () => clearTimeout(id)
+  }, [toast, clearToast])
+  return (
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[4.5em] z-50 flex justify-center px-4">
+      {toast && <Slip key={toast.id} id={toast.id} size="tv" tone={toast.tone === 'error' ? 'error' : 'info'}>{toast.text}</Slip>}
+    </div>
+  )
+}
+
+function Qr({ text }: { text: string }) {
+  const [svg, setSvg] = useState('')
+  useEffect(() => {
+    QRCode.toString(text, { type: 'svg', margin: 0, color: { dark: '#24170E', light: '#F4E7C8' } }).then(setSvg, () => setSvg(''))
+  }, [text])
+  // The SVG is generated locally from our own join URL.
+  return <div className="h-[min(22vw,240px)] w-[min(22vw,240px)] [&>svg]:h-full [&>svg]:w-full" aria-label={`QR code for ${text}`} role="img" data-testid="tv-qr"
+    dangerouslySetInnerHTML={{ __html: svg }} />
+}
+
+/** Whoever just drew is spotlighted for 2.5 s. */
+function useSpotlight(lastDraw: { playerId: number; n: number } | null) {
+  const [id, setId] = useState<number | null>(null)
+  useEffect(() => {
+    if (!lastDraw) return
+    setId(lastDraw.playerId)
+    const t = setTimeout(() => setId(null), 2500)
+    return () => clearTimeout(t)
+  }, [lastDraw])
+  return id
+}
+
+function useElementSize(ref: React.RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setSize({ width: e.contentRect.width, height: e.contentRect.height }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ref])
+  return size
+}
+

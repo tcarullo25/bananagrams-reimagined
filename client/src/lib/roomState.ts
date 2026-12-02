@@ -1,6 +1,6 @@
 import { emptyBoard, type Board, type PendingAction } from './board'
 import type {
-  ActionRejectedDto, GridChangedDto, PlayerDto, RoomSnapshotDto, RoundResultsDto, TileDto,
+  ActionRejectedDto, GridChangedDto, OwnerGridDto, PlayerDto, RoomSnapshotDto, RoundResultsDto, ScoreboardDto, TileDto,
 } from './contracts'
 
 export interface RoomState {
@@ -18,6 +18,12 @@ export interface RoomState {
   frozenUntilUtc: string | null
   /** The tile whose move was just refused; `n` changes on every refusal so it can replay a shake. */
   shake: { tileId: number; n: number } | null
+  /** TV / spectators: every player's grid, by player id. */
+  tvGrids: Record<number, OwnerGridDto>
+  /** Party: points across rounds. */
+  scoreboard: ScoreboardDto | null
+  /** Who drew last (`n` changes every Draw), for the TV spotlight. */
+  lastDraw: { playerId: number; n: number } | null
 }
 
 export const initialRoomState: RoomState = {
@@ -31,6 +37,9 @@ export const initialRoomState: RoomState = {
   doneActionId: null,
   frozenUntilUtc: null,
   shake: null,
+  tvGrids: {},
+  scoreboard: null,
+  lastDraw: null,
 }
 
 export type RoomEvent =
@@ -46,6 +55,9 @@ export type RoomEvent =
   | { type: 'ended'; results: RoundResultsDto }
   | { type: 'players'; players: PlayerDto[] }
   | { type: 'frozen'; playerId: number; untilUtc: string | null }
+  | { type: 'tvGrid'; grid: OwnerGridDto }
+  | { type: 'scoreboard'; scoreboard: ScoreboardDto }
+  | { type: 'drew'; playerId: number }
   | { type: 'reset' }
 
 export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
@@ -63,6 +75,9 @@ export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
         pending: e.newRound ? [] : state.pending,
         doneActionId: e.newRound ? null : state.doneActionId,
         frozenUntilUtc: g?.frozenUntilUtc ?? null,
+        tvGrids: e.snapshot.grids ? Object.fromEntries(e.snapshot.grids.map((x) => [x.playerId, x])) : state.tvGrids,
+        scoreboard: e.snapshot.scoreboard ?? state.scoreboard,
+        lastDraw: e.newRound ? null : state.lastDraw,
       }
     }
     case 'rack':
@@ -105,6 +120,15 @@ export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
     case 'frozen':
       if (state.snapshot?.you.playerId !== e.playerId) return state
       return { ...state, frozenUntilUtc: e.untilUtc }
+    case 'tvGrid': {
+      const cur = state.tvGrids[e.grid.playerId]
+      if (cur && cur.version > e.grid.version) return state
+      return { ...state, tvGrids: { ...state.tvGrids, [e.grid.playerId]: e.grid } }
+    }
+    case 'scoreboard':
+      return { ...state, scoreboard: e.scoreboard }
+    case 'drew':
+      return { ...state, lastDraw: { playerId: e.playerId, n: (state.lastDraw?.n ?? 0) + 1 } }
     case 'reset':
       return initialRoomState
   }

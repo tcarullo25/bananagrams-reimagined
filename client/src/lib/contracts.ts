@@ -1,6 +1,7 @@
 // Hand-maintained mirror of src/TileParty.Server/Contracts/Contracts.cs. Keep both in sync.
 
-export type GameModeKind = 'Solo' | 'Classic'
+/** Party = Classic rules + a TV host and points across rounds. */
+export type GameModeKind = 'Solo' | 'Classic' | 'Party'
 export type RoomRole = 'Player' | 'Host' | 'Spectator'
 export type RoomPhase = 'Lobby' | 'Playing' | 'Ended'
 
@@ -19,6 +20,8 @@ export interface RoomSettingsDto {
   /** Classic only: computer opponents (0–3). */
   cpuOpponents?: number
   cpuDifficulty?: CpuDifficulty
+  /** Party only: first to this many points wins the match (5–30, default 10). */
+  pointsToWin?: number
 }
 
 export type CpuDifficulty = 'Easy' | 'Medium' | 'Hard'
@@ -40,7 +43,13 @@ export interface PlayerDto {
   status: 'Waiting' | 'Active' | 'Eliminated' | 'Removed'
   rackCount: number
   gridCount: number
+  frozenUntilUtc?: string | null
 }
+
+/** A player's grid: only the TV host and spectators receive these. */
+export interface OwnerGridDto { playerId: number; version: number; tiles: PlacedTileDto[] }
+export interface ScoreDto { playerId: number; name: string; points: number; lastRound: number }
+export interface ScoreboardDto { scores: ScoreDto[]; pointsToWin: number; matchWinnerId: number | null; matchWinnerName: string | null }
 
 export interface YouDto { playerId: number | null; role: RoomRole; isVip: boolean }
 
@@ -81,6 +90,8 @@ export interface RoomSnapshotDto {
   game: GameDto | null
   results: RoundResultsDto | null
   serverNowUtc: string
+  grids?: OwnerGridDto[] | null
+  scoreboard?: ScoreboardDto | null
 }
 
 export interface GridChangedDto { ownerId: number; version: number; tiles: PlacedTileDto[] }
@@ -107,4 +118,6 @@ export interface ServerEvents {
   RoundEnded: RoundResultsDto
   PlayersChanged: PlayerDto[]
   Kicked: string
+  TvGrid: OwnerGridDto
+  Scoreboard: ScoreboardDto
 }

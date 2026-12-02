@@ -4,7 +4,7 @@ A real-time word-tile race you play in the browser. Build a crossword from every
 
 > "Tile Party" is a working title. See [DESIGN.md](DESIGN.md) for the full plan and [CLAUDE.md](CLAUDE.md) for decisions made along the way.
 
-**Status:** Playable now: **Beat the clock** (Solo), **Race the CPU** (1–3 computer opponents, Easy / Medium / Hard) and **Play with friends** online (2–8 players, each on their own device, CPUs optional). Party (TV), Teams and Co-op are coming (see the milestones in DESIGN.md §12).
+**Status:** Playable now: **Beat the clock** (Solo), **Race the CPU** (1–3 computer opponents, Easy / Medium / Hard), **Play with friends** online (2–8 players, each on their own device, CPUs optional) and **Party mode** (a TV shows everyone's grid, phones are the racks, points across rounds). Teams and Co-op are coming (see the milestones in DESIGN.md §12).
 
 The look and feel is specified in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); preview its components at `/styleguide` while the server is running.
 
@@ -180,6 +180,8 @@ npm --prefix client run e2e
 ## 6. How to play
 
 Pick **Play Solo** (beat the clock), **Race the CPU**, or **Play with friends** on the home screen.
+
+**Party mode (TV):** on a laptop plugged into the TV (or a smart-TV browser), open the game and pick **Host on a TV**. The TV shows a room code and a QR code; everyone joins on their phone. The first phone in is the VIP and runs the game; the TV just shows everyone's grid live, who drew, who's frozen, and the scoreboard (winner +3, anyone with 5 or fewer tiles left +1, first to 10 wins). Tap the speaker icon on the TV for sound. Phones must reach the server over your network (section 4).
 
 **Playing with friends:** one person taps **Create a room** and gets a 4-letter code and an invite link. Everyone else opens the link, or taps **Play with friends** and types the code. The first person in is the **VIP**: they pick the settings (CPU players, starting tiles, pool, shortest word, what an invalid DONE costs), can remove players, and press **GO!**. Anyone who joins mid-round is dealt in next round. To play with people in the same house, everyone opens the address from section 4 on their phone.
 

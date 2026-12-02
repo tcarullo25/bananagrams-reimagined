@@ -68,7 +68,7 @@ test('four players: create, join by code and link, play a full round to a winner
   await expect(rack(maya)).toHaveCount(0)
   await maya.getByRole('button', { name: 'DRAW!' }).click()
   for (const p of [maya, ...others]) await expect(rack(p)).toHaveCount(p === maya ? 1 : 8)
-  await expect(leo.getByRole('status').filter({ hasText: 'Maya drew! Everyone +1' })).toBeVisible()
+  await expect(leo.getByRole('status').filter({ hasText: 'Maya DRAW! Everyone +1' })).toBeVisible()
   await expect(leo.getByTestId('opponent-Maya').getByTestId('opponent-rack')).toHaveText('1')
 
   // Leo's page reloads mid-round: same seat, same rack, and he can keep playing.

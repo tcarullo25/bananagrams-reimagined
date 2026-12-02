@@ -10,6 +10,9 @@ export interface SetupSettings {
   cpuCount: number
   difficulty: CpuDifficulty
   donePenalty: 'PartyFreeze' | 'Strict'
+  /** Party rooms only. */
+  pointsToWin: number
+  familyFilter: boolean
 }
 
 export type SetupKind = 'clock' | 'cpu' | 'online'
@@ -21,6 +24,8 @@ export const defaultSetup = (kind: SetupKind): SetupSettings => ({
   cpuCount: kind === 'cpu' ? 1 : 0,
   difficulty: 'Medium',
   donePenalty: 'PartyFreeze',
+  pointsToWin: 10,
+  familyFilter: false,
 })
 
 export const defaultHandSize = (players: number) => (players <= 4 ? 21 : players <= 6 ? 15 : 11)
@@ -36,6 +41,8 @@ export function toRoomSettings(s: SetupSettings, kind: SetupKind, players: numbe
     cpuOpponents: kind === 'clock' ? 0 : s.cpuCount,
     cpuDifficulty: s.difficulty,
     donePenalty: s.donePenalty,
+    pointsToWin: s.pointsToWin,
+    familyFilter: s.familyFilter,
   }
 }
 
@@ -47,6 +54,8 @@ export function fromRoomSettings(dto: RoomSettingsDto): SetupSettings {
     cpuCount: dto.cpuOpponents ?? 0,
     difficulty: dto.cpuDifficulty ?? 'Medium',
     donePenalty: dto.donePenalty ?? 'PartyFreeze',
+    pointsToWin: dto.pointsToWin ?? 10,
+    familyFilter: dto.familyFilter ?? false,
   }
 }
 
@@ -64,12 +73,14 @@ const chip = (on: boolean) =>
  * @param humans people in the room (1 for single player); used for the default hand and the pool limit.
  * @param readOnly shows the values without letting them change (non-VIP in the lobby).
  */
-export function SettingsForm({ value, onChange, kind, humans, readOnly }: {
+export function SettingsForm({ value, onChange, kind, humans, readOnly, party }: {
   value: SetupSettings
   onChange: (v: SetupSettings) => void
   kind: SetupKind
   humans: number
   readOnly?: boolean
+  /** A Party (TV) room: adds points to win. */
+  party?: boolean
 }) {
   const set = (patch: Partial<SetupSettings>) => onChange({ ...value, ...patch })
   const players = humans + (kind === 'clock' ? 0 : value.cpuCount)
@@ -156,6 +167,17 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly }: {
           Applies to every word on the grid, crossings included{kind !== 'clock' ? ', for CPUs too' : ''}.
         </p>
       </fieldset>
+
+      {party && (
+        <label>
+          <span className="flex justify-between font-semibold">
+            Points to win the match <span className="tabular-nums text-action" data-testid="points-to-win">{value.pointsToWin}</span>
+          </span>
+          <input type="range" min={5} max={30} value={value.pointsToWin} aria-label="Points to win" disabled={readOnly}
+            onChange={(e) => set({ pointsToWin: Number(e.target.value) })} className="mt-2 w-full accent-action" />
+          <span className="block text-xs opacity-70">Round winner +3, everyone else with 5 or fewer tiles left +1.</span>
+        </label>
+      )}
 
       {kind === 'online' && (
         <fieldset>

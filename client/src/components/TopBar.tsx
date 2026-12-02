@@ -35,7 +35,7 @@ function Stat({ icon, title, testId, value }: { icon: 'pool' | 'clock'; title: s
   )
 }
 
-function Clock({ startedAtUtc, offset }: { startedAtUtc: string | null; offset: number }) {
+export function Clock({ startedAtUtc, offset }: { startedAtUtc: string | null; offset: number }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 250)

@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Button, TableSurface, Tile } from '../design'
+import { TableSurface, Tile } from '../design'
 
 export function Landing() {
   return (
@@ -16,7 +16,7 @@ export function Landing() {
         <Link to="/solo" className="tp-button" data-variant="primary" data-size="lg">Play solo</Link>
         <Link to="/solo?vs=cpu" className="tp-button" data-size="lg">Race the CPU</Link>
         <Link to="/join" className="tp-button" data-size="lg">Play with friends</Link>
-        <Button disabled>Host on TV · coming soon</Button>
+        <Link to="/host" className="tp-button" data-size="lg">Host on a TV</Link>
       </nav>
     </TableSurface>
   )
