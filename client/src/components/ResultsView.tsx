@@ -20,14 +20,26 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
   const won = results.winnerPlayerId != null
   const teamWin = results.winnerTeam != null
   const iWon = won && (teamWin ? results.winnerTeam === myTeam : results.winnerPlayerId === me)
-  const title = solo ? (won ? 'Solved!' : 'Round over')
+  const coop = results.coop
+  const title = coop ? (coop.completed ? 'Done together!' : "Time's up!")
+    : solo ? (won ? 'Solved!' : 'Round over')
     : iWon ? (teamWin ? 'Your team wins!' : 'You win!') : won ? `${results.winnerName} wins` : 'Round over'
   const words = results.winningWords.length
   return (
     <TableSurface className="fixed inset-0 z-40 overflow-y-auto p-4" role="dialog" aria-modal aria-label="Results">
       <div className="mx-auto max-w-md pt-[env(safe-area-inset-top)]">
         <h1 className="tp-display mt-6 text-center" style={{ fontSize: 44 }} data-testid="result-title">{title}</h1>
-        {won && (
+        {coop && (
+          <div className="mt-3 text-center">
+            <p className="text-5xl tracking-widest text-action" aria-label={`${coop.stars} of 3 stars`} data-testid="result-stars">
+              {'★'.repeat(coop.stars)}<span className="opacity-30">{'★'.repeat(3 - coop.stars)}</span>
+            </p>
+            <p className="mt-2 text-lg" data-testid="result-coop">
+              <b>{coop.tilesScored}</b> of {coop.tilesTotal} tiles{coop.completed ? ` · ${formatClock(coop.secondsLeft)} to spare` : ' in the valid part of the grid'}
+            </p>
+          </div>
+        )}
+        {won && !coop && (
           <p className="mt-2 text-center text-lg opacity-80">
             Time: <span className="font-bold tabular-nums opacity-100" data-testid="result-time">{formatClock(results.elapsedSeconds)}</span>
           </p>
@@ -48,7 +60,7 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
             </ul>
           </>
         )}
-        {!solo && (
+        {!solo && !coop && (
           <ul className="mt-5 grid gap-1" data-testid="result-standings">
             {[...results.tilesRemaining].sort((a, b) => a.tiles - b.tiles).map((t) => (
               <li key={t.playerId} className="flex justify-between rounded-md bg-black/25 px-3 py-1.5">

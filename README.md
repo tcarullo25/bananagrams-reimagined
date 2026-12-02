@@ -4,7 +4,7 @@ A real-time word-tile race you play in the browser. Build a crossword from every
 
 > "Tile Party" is a working title. See [DESIGN.md](DESIGN.md) for the full plan and [CLAUDE.md](CLAUDE.md) for decisions made along the way.
 
-**Status:** Playable now: **Beat the clock** (Solo), **Race the CPU** (1–3 computer opponents, Easy / Medium / Hard), **Play with friends** online (2–8 players, each on their own device, CPUs optional) and **Party mode** (a TV shows everyone's grid, phones are the racks, points across rounds). Teams and Co-op are coming (see the milestones in DESIGN.md §12).
+**Status:** Playable now: **Beat the clock** (Solo), **Race the CPU** (1–3 computer opponents, Easy / Medium / Hard), **Play with friends** online (2–8 players, each on their own device, CPUs optional), **Party mode** (a TV shows everyone's grid, phones are the racks, points across rounds), **Teams** and **Co-op**. Remaining: polish (see DESIGN.md §12, M6).
 
 The look and feel is specified in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); preview its components at `/styleguide` while the server is running.
 
@@ -182,6 +182,8 @@ npm --prefix client run e2e
 Pick **Play Solo** (beat the clock), **Race the CPU**, or **Play with friends** on the home screen.
 
 **Party mode (TV):** on a laptop plugged into the TV (or a smart-TV browser), open the game and pick **Host on a TV**. The TV shows a room code and a QR code; everyone joins on their phone. The first phone in is the VIP and runs the game; the TV just shows everyone's grid live, who drew, who's frozen, and the scoreboard (winner +3, anyone with 5 or fewer tiles left +1, first to 10 wins). Tap the speaker icon on the TV for sound. Phones must reach the server over your network (section 4).
+
+**Co-op:** in the lobby the VIP switches **Game** to **Co-op** and picks Chill, Normal or Spicy. Everyone builds one grid together from a shared pool before the clock runs out; racks hold 7 and refill as you play, and SWAP trades 1 for 1. When the pool and every rack are empty, press DONE! together. Up to 3 stars: half the tiles used, everything placed in a valid grid, and a minute or more to spare.
 
 **Teams:** in the lobby the VIP sets **Teams** to 2, 3 or 4. Each team builds one shared grid while everyone keeps their own rack; anyone can move any tile on the team's grid. DRAW! and DONE! need every rack on the team empty. Quick buttons ping your teammates (Vowel? / Consonant? / Stuck), and **Look here** then a tap on the grid points them at a spot.
 

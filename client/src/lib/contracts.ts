@@ -20,6 +20,11 @@ export interface RoomSettingsDto {
   /** Classic only: computer opponents (0–3). */
   cpuOpponents?: number
   cpuDifficulty?: CpuDifficulty
+  /** Co-op "Build Together": one shared grid and pool against the clock. */
+  coop?: boolean
+  coopDifficulty?: CoopDifficulty
+  /** Co-op timer override in minutes (2–10); omit for the difficulty's default. */
+  coopMinutes?: number | null
   /** 0 = everyone for themselves; 2–4 = teams sharing a grid per team. */
   teamCount?: number
   /** Party only: first to this many points wins the match (5–30, default 10). */
@@ -27,6 +32,13 @@ export interface RoomSettingsDto {
 }
 
 export type CpuDifficulty = 'Easy' | 'Medium' | 'Hard'
+export type CoopDifficulty = 'Chill' | 'Normal' | 'Spicy'
+/** Mirrors the server's CoopPreset. */
+export const COOP_PRESETS: Record<CoopDifficulty, { base: number; perPlayer: number; minutes: number }> = {
+  Chill: { base: 30, perPlayer: 8, minutes: 7 },
+  Normal: { base: 40, perPlayer: 10, minutes: 5 },
+  Spicy: { base: 50, perPlayer: 12, minutes: 4 },
+}
 
 export interface CreateRoomResult { code: string }
 export interface JoinRoomResult { playerToken: string; playerId: number | null }
@@ -68,6 +80,8 @@ export interface GameDto {
   yourGrid: PlacedTileDto[] | null
   yourGridVersion: number
   frozenUntilUtc: string | null
+  /** Co-op: when the timer runs out. */
+  endsAtUtc?: string | null
 }
 
 export interface WordDto { text: string; direction: 'Across' | 'Down'; cells: CellDto[] }
@@ -87,7 +101,10 @@ export interface RoundResultsDto {
   elapsedSeconds: number
   /** Teams: the winning team number. */
   winnerTeam?: number | null
+  coop?: CoopResultDto | null
 }
+
+export interface CoopResultDto { tilesTotal: number; tilesScored: number; completed: boolean; secondsLeft: number; stars: number }
 
 export interface RoomSnapshotDto {
   code: string

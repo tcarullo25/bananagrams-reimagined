@@ -52,7 +52,8 @@ function TvHeader({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
           <span className="flex items-center gap-2 font-bold"><Icon name="pool" title="Pool" />
             <span className="tabular-nums" data-testid="tv-pool">{state.poolCount}</span></span>
           <span className="flex items-center gap-2 font-bold"><Icon name="clock" title="Time" />
-            <span className="tabular-nums">{state.results ? formatClock(state.results.elapsedSeconds) : <Clock startedAtUtc={game.startedAtUtc} offset={state.clockOffsetMs} />}</span></span>
+            <span className="tabular-nums">{state.results ? formatClock(state.results.coop ? state.results.coop.secondsLeft : state.results.elapsedSeconds)
+              : <Clock startedAtUtc={game.startedAtUtc} offset={state.clockOffsetMs} endsAtUtc={game.endsAtUtc} />}</span></span>
           <span className="font-bold opacity-80" data-testid="tv-round">Round {game.round}</span>
         </>
       )}
@@ -99,7 +100,10 @@ function TvPanels({ room }: { room: GameRoom }) {
   const all = snapshot.players.filter((p) => p.status !== 'Waiting')
   // Teams: one panel per team (they share a grid), named for the team.
   const teams = [...new Set(all.map((p) => p.team).filter((t): t is number => t != null))].sort()
-  const players: (PlayerDto & { seatOverride?: number })[] = teams.length >= 2
+  const together = snapshot.settings.coop === true
+  const players: (PlayerDto & { seatOverride?: number })[] = together && all.length > 0
+    ? [{ ...all[0], name: 'Everyone', isVip: false, rackCount: all.reduce((n, m) => n + m.rackCount, 0), status: 'Active', seatOverride: 1 } as PlayerDto & { seatOverride: number }]
+    : teams.length >= 2
     ? teams.map((t) => {
       const members = all.filter((p) => p.team === t)
       return {
@@ -168,11 +172,15 @@ function TvResults({ room }: { room: GameRoom }) {
     <main className="grid flex-1 items-start gap-[1.2em] p-[1.2em] md:grid-cols-[3fr_2fr]" data-testid="tv-results">
       <section className="flex flex-col items-center gap-[0.6em]">
         <h1 className="tp-display text-[2.6em]" data-testid="tv-result-title">
-          {board?.matchWinnerName ? `${board.matchWinnerName} wins the match!` : results.winnerName ? `${results.winnerName} wins!` : 'Round over'}
+          {results.coop ? (results.coop.completed ? 'Done together!' : "Time's up!") : board?.matchWinnerName ? `${board.matchWinnerName} wins the match!` : results.winnerName ? `${results.winnerName} wins!` : 'Round over'}
         </h1>
         {results.winningGrid.length > 0 && (
           <TileGrid tiles={results.winningGrid} width={Math.min(900, window.innerWidth * 0.55)} height={Math.min(520, window.innerHeight * 0.5)} maxCell={64}
             label={`${results.winnerName}'s winning grid`} />
+        )}
+        {results.coop && (
+          <p className="text-[1.4em]"><span className="text-action tracking-widest">{'★'.repeat(results.coop.stars)}<span className="opacity-30">{'★'.repeat(3 - results.coop.stars)}</span></span>
+            {' '}{results.coop.tilesScored} of {results.coop.tilesTotal} tiles</p>
         )}
         <div className="flex flex-wrap justify-center gap-[1em] opacity-90">
           {results.longestWord && <span>Longest word: <b>{results.longestWord.word}</b>{results.longestWord.name ? ` (${results.longestWord.name})` : ''}</span>}

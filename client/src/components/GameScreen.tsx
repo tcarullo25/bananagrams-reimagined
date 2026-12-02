@@ -49,11 +49,13 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const frozenFor = frozenUntil !== null ? Math.ceil((frozenUntil - (now + state.clockOffsetMs)) / 1000) : 0
   const frozen = frozenFor > 0
   const participants = snapshot.players.filter((p) => p.status === 'Active').length || 1
-  const primary: 'DRAW!' | 'DONE!' = !isSolo && state.poolCount >= participants ? 'DRAW!' : 'DONE!'
+  const isCoop = snapshot.settings.coop === true
+  const primary: 'DRAW!' | 'DONE!' = !isSolo && !isCoop && state.poolCount >= participants ? 'DRAW!' : 'DONE!'
   // Teams: DRAW!/DONE! also wait for every teammate's rack to be empty.
   const myTeam = snapshot.players.find((p) => p.id === me)?.team ?? null
-  const teammatesLeft = myTeam === null ? 0 : snapshot.players
-    .filter((p) => p.team === myTeam && p.id !== me && p.status === 'Active').reduce((n, p) => n + p.rackCount, 0)
+  // Teams wait for teammates; co-op waits for everyone.
+  const teammatesLeft = (myTeam === null && !isCoop) ? 0 : snapshot.players
+    .filter((p) => (isCoop || p.team === myTeam) && p.id !== me && p.status === 'Active').reduce((n, p) => n + p.rackCount, 0)
   const [lookMode, setLookMode] = useState(false)
   const lookHere = useFlash(state.lookHere, 5000)
 
@@ -101,7 +103,8 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       poolCount={state.poolCount}
       startedAtUtc={game?.startedAtUtc ?? null}
       clockOffsetMs={state.clockOffsetMs}
-      frozenSeconds={state.results ? state.results.elapsedSeconds : null}
+      frozenSeconds={state.results ? (state.results.coop ? state.results.coop.secondsLeft : state.results.elapsedSeconds) : null}
+      endsAtUtc={game?.endsAtUtc ?? null}
       onQuit={onQuit}
     />
   )
@@ -125,7 +128,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   return (
     <main className="h-dvh bg-table flex flex-col overflow-hidden overscroll-none select-none">
       {topBar}
-      {!isSolo && <OpponentStrip players={snapshot.players} me={me} myTeam={myTeam} />}
+      {!isSolo && <OpponentStrip players={snapshot.players} me={me} myTeam={myTeam} together={isCoop} />}
       {frozen && (
         <div className="flex items-center justify-center gap-2 bg-player-2 py-1.5 font-bold" role="status" data-testid="frozen">
           <Icon name="snowflake" title="Frozen" /> Frozen for {frozenFor}s: fix your grid, then try DONE again
@@ -163,6 +166,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         checking={state.doneActionId !== null}
         dragging={interaction.drag !== null}
         overSwap={interaction.overSwap}
+        swapOneForOne={isCoop}
         onSwapTap={onSwapTap}
         onPrimary={primary === 'DRAW!' ? room.draw : room.done}
       />
@@ -178,7 +182,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         onAlphabetize={() => setRackOrder(null)}
         onReturnAll={() => setConfirmReturnAll(true)}
         onShowKeys={keyboard.active ? () => keyboard.setShowHelp(true) : undefined}
-        emptyHint={!playing ? undefined : teammatesLeft > 0 ? `waiting for your team (${teammatesLeft} left)` : `press ${primary}`}
+        emptyHint={!playing ? undefined : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
       />
 
       {interaction.drag && (

@@ -7,11 +7,13 @@ interface Props {
   startedAtUtc: string | null
   clockOffsetMs: number
   frozenSeconds: number | null
+  /** Co-op: count down to this instead of counting up. */
+  endsAtUtc?: string | null
   onQuit: () => void
 }
 
 /** Sits directly on the table: quit, pool and clock, with icons instead of uppercase labels. */
-export function TopBar({ poolCount, startedAtUtc, clockOffsetMs, frozenSeconds, onQuit }: Props) {
+export function TopBar({ poolCount, startedAtUtc, clockOffsetMs, frozenSeconds, endsAtUtc, onQuit }: Props) {
   return (
     <div className="flex items-center gap-3 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1">
       <button type="button" onClick={onQuit} aria-label="Quit to home"
@@ -21,7 +23,7 @@ export function TopBar({ poolCount, startedAtUtc, clockOffsetMs, frozenSeconds, 
       <Stat icon="pool" title="Pool" testId="stat-pool" value={String(poolCount)} />
       <div className="ml-auto" />
       <Stat icon="clock" title="Time" testId="stat-time"
-        value={frozenSeconds != null ? formatClock(frozenSeconds) : <Clock startedAtUtc={startedAtUtc} offset={clockOffsetMs} />} />
+        value={frozenSeconds != null ? formatClock(frozenSeconds) : <Clock startedAtUtc={startedAtUtc} offset={clockOffsetMs} endsAtUtc={endsAtUtc} />} />
     </div>
   )
 }
@@ -35,12 +37,16 @@ function Stat({ icon, title, testId, value }: { icon: 'pool' | 'clock'; title: s
   )
 }
 
-export function Clock({ startedAtUtc, offset }: { startedAtUtc: string | null; offset: number }) {
+export function Clock({ startedAtUtc, offset, endsAtUtc }: { startedAtUtc: string | null; offset: number; endsAtUtc?: string | null }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 250)
     return () => clearInterval(id)
   }, [])
+  if (endsAtUtc) {
+    const left = (Date.parse(endsAtUtc) - (now + offset)) / 1000
+    return <span className={left <= 30 ? 'text-action' : ''}>{formatClock(left)}</span>
+  }
   if (!startedAtUtc) return <>0:00</>
   return <>{formatClock((now + offset - Date.parse(startedAtUtc)) / 1000)}</>
 }

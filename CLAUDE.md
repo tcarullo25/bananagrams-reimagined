@@ -100,6 +100,7 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `GridValidator.cs` | connectivity + maximal across/down runs |
 | `GameSettings.cs` | hand size, tile set, Done penalty, freeze length |
 | `GameState.cs` | all round state + `Fingerprint()` for determinism tests |
+| `CoopMode.cs` | Co-op: one grid, shared pool, racks of 7 that refill (`AfterPlace`), timer, stars |
 | `TeamsMode.cs` | Teams: owner = team number; Draw/Done need the whole team's racks empty |
 | `IGameMode.cs`, `ClassicMode.cs` | mode rules: owners, participants, Draw / Swap / Done / Tick |
 | `Game.cs` | façade: `Start`, place/move/return/`MoveTiles`, Draw, Swap, Done, `RemovePlayer`, `Tick`, `DrainEvents` |
@@ -132,7 +133,9 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
   `e2e/teams.spec.ts` plays 2v2 on four phones to a team win and covers edge cases 9 and 10, pings and
   "Look here"; engine tests cover 9 and 10 with the real `TeamsMode` (`SharedGridMode` in TestKit is now
   redundant but harmless).
-- Next: **M5** Co-op ("Build Together").
+- **M5 Co-op: done.** A room setting (`Coop`), with or without a TV. `e2e/coop.spec.ts`: three players
+  finish a Chill game together (3 stars); edge case 11 (timeout scoring) is an engine and server test.
+- Next: **M6** Polish.
 
 ### Deferred (not forgotten)
 
@@ -268,6 +271,15 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     member (+3 for the winning team; +1 if the team has ≤ 5 tiles left between them). CPUs and teams
     don't mix yet (the server refuses both at once). Pings: NeedVowel / NeedConsonant / Stuck /
     LookHere(cell), to teammates only, rate-limited with game actions. The TV shows one panel per team.
+
+42. **Co-op (M5)** is a setting (`RoomSettingsDto.Coop`) in Classic or Party rooms; no teams, CPUs or
+    Party points with it. Presets (`CoopPreset`): Chill 30 + 8/player tiles, 7 min, family filter;
+    Normal 40 + 10/player, 5 min, family filter (the design's default); Spicy 50 + 12/player, 4 min, any
+    words; pools capped at 144; `CoopMinutes` overrides the timer (2–10). Swap is **1 for 1** (keeps the
+    total fixed). DONE needs the pool and every rack empty; an invalid DONE is just rejected. On
+    timeout only the largest connected group of tiles outside invalid words counts (edge case 11).
+    Stars: ★ half+ of the tiles counted, ★ everything placed in a valid grid, ★ a minute or more left.
+    New `IGameMode.AfterPlace` hook (rack refill).
 
 ## Open questions (for the user)
 

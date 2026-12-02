@@ -5,7 +5,11 @@ import type { PlayerDto } from '../lib/contracts'
  * Opponents as compact cards: their shape marker, name, tiles left on rack and grid size
  * (DESIGN.md §4.2). Never their letters. Seats follow the room's player order.
  */
-export function OpponentStrip({ players, me, myTeam = null }: { players: PlayerDto[]; me: number | null; myTeam?: number | null }) {
+export function OpponentStrip({ players, me, myTeam = null, together = false }: {
+  players: PlayerDto[]; me: number | null; myTeam?: number | null
+  /** Co-op: everyone is on your side. */
+  together?: boolean
+}) {
   // Teams: teammates first, then the other teams in order; markers show the team, not the player.
   const others = players.map((p, seat) => ({ p, seat: p.team ? p.team - 1 : seat }))
     .filter(({ p }) => p.id !== me)
@@ -18,7 +22,7 @@ export function OpponentStrip({ players, me, myTeam = null }: { players: PlayerD
           key={p.id}
           className={[
             'flex shrink-0 items-center gap-2 rounded-lg bg-black/25 px-2.5 py-1.5 text-sm',
-            myTeam !== null && p.team === myTeam ? 'ring-2 ring-action' : '',
+            together || (myTeam !== null && p.team === myTeam) ? 'ring-2 ring-action' : '',
             p.status === 'Active' || p.status === 'Waiting' ? '' : 'opacity-50 line-through',
           ].join(' ')}
           data-testid={`opponent-${p.name}`}
