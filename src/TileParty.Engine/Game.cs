@@ -53,6 +53,7 @@ public sealed class Game
             player.Rack.Add(t);
             return ActionResult.Reject(reason);
         }
+        Mode.AfterPlace(State, player);
         return ActionResult.Ok;
     }
 
@@ -81,6 +82,7 @@ public sealed class Game
         var reason = grid.PlaceMany(moves, fromRack);
         if (reason != RejectReason.None) return ActionResult.Reject(reason);
         foreach (var id in fromRack.Keys) player.Rack.TryRemove(id, out _);
+        if (fromRack.Count > 0) Mode.AfterPlace(State, player);
         return ActionResult.Ok;
     }
 

@@ -25,4 +25,7 @@ public interface IGameMode
     ActionResult ApplyDone(GameState state, PlayerState player, DateTimeOffset now);
 
     void Tick(GameState state, DateTimeOffset now);
+
+    /// <summary>After a player puts rack tiles onto the grid (Co-op refills their rack here).</summary>
+    void AfterPlace(GameState state, PlayerState player);
 }

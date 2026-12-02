@@ -10,7 +10,8 @@ public sealed record RoundResults(
     IReadOnlyDictionary<PlayerId, int> TilesRemaining,
     LongestWord? LongestWord,
     FastestDraw? FastestDraw,
-    TimeSpan Elapsed)
+    TimeSpan Elapsed,
+    CoopOutcome? Coop = null)
 {
     internal static RoundResults Build(GameState s, OwnerId? winner, PlayerId? winningPlayer, DateTimeOffset now)
     {
@@ -33,6 +34,6 @@ public sealed record RoundResults(
         return new RoundResults(
             winner, winningPlayer, winningWords,
             s.Players.ToDictionary(p => p.Id, p => p.Rack.Count),
-            longest, fastest, now - s.StartedAt);
+            longest, fastest, now - s.StartedAt, s.CoopOutcome);
     }
 }

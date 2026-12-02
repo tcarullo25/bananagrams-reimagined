@@ -101,6 +101,9 @@ public class ClassicMode : IGameMode
         return ActionResult.Ok with { Validation = validation, Penalty = DonePenaltyApplied.Frozen };
     }
 
+    /// <summary>Nothing happens after a placement in Classic; Co-op refills the rack.</summary>
+    public virtual void AfterPlace(GameState state, PlayerState player) { }
+
     // ---- Time ---------------------------------------------------------------------------------
 
     public virtual void Tick(GameState state, DateTimeOffset now)

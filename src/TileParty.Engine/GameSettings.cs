@@ -23,6 +23,9 @@ public sealed record GameSettings
 
     /// <summary>Shortest allowed word (2 or 3). 4 was tried: even a Hard CPU couldn't finish games. Every across/down run of 2+ letters must be at least this long.</summary>
     public int MinWordLength { get; init; } = 2;
+
+    /// <summary>Co-op: the round ends when this much time has passed. Null = no limit.</summary>
+    public TimeSpan? TimeLimit { get; init; }
     public const int MinMinWordLength = 2, MaxMinWordLength = 3;
 
     public static int DefaultHandSize(int participants) => participants switch

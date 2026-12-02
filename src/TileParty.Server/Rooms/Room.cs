@@ -260,7 +260,7 @@ public sealed class Room : IAsyncDisposable
             .Select(m => m.PlayerId!.Value).ToList();
         if (players.Count < MinPlayers) throw new RoomException($"Need at least {MinPlayers} players.");
 
-        IGameMode mode = Mode == GameModeKind.Solo ? new SoloMode() : new ClassicMode();
+        IGameMode mode = Mode == GameModeKind.Solo ? new SoloMode() : Settings.Coop ? new CoopMode() : new ClassicMode();
         if (TeamsOn)
         {
             var inRound = _members.Where(m => m.PlayerId is { } id && players.Contains(id)).ToList();
@@ -269,7 +269,8 @@ public sealed class Room : IAsyncDisposable
             mode = new TeamsMode(inRound.ToDictionary(m => m.PlayerId!.Value, m => m.Team!.Value));
         }
         var settings = BuildEngineSettings(Settings, _options, players.Count, Mode, clampPool: true);
-        IWordList words = Settings.FamilyFilter ? _words.FamilyFiltered : _words.Standard;
+        bool filter = Settings.FamilyFilter || (Settings.Coop && CoopPreset.For(Settings.CoopDifficulty).FamilyFilter);
+        IWordList words = filter ? _words.FamilyFiltered : _words.Standard;
 
         _game = Game.Start(mode, players, settings, words, _seedSource(), _time.GetUtcNow());
         _round++;
@@ -468,7 +469,7 @@ public sealed class Room : IAsyncDisposable
                     _results = BuildResults(r.Results);
                     SyncTvGrids(force: true); // the TV shows final grids before the results
                     ToRoom(ClientEvents.RoundEnded, _results);
-                    if (Mode == GameModeKind.Party)
+                    if (Mode == GameModeKind.Party && !Settings.Coop)
                     {
                         ScoreRound(r.Results);
                         ToRoom(ClientEvents.Scoreboard, BuildScoreboard());
@@ -669,7 +670,8 @@ public sealed class Room : IAsyncDisposable
                 player is null ? null : RackDto(player),
                 grid is null ? null : GridDto(grid),
                 grid?.Version ?? 0,
-                player?.FrozenUntil);
+                player?.FrozenUntil,
+                _game.State.Settings.TimeLimit is { } limit ? _game.State.StartedAt + limit : null);
         }
         var players = BuildPlayers();
         // The TV and spectators see every grid; players never see each other's mid-round (§8.6).
@@ -701,14 +703,15 @@ public sealed class Room : IAsyncDisposable
         return new RoundResultsDto(
             _round,
             r.WinningPlayer?.Value,
-            r.WinningPlayer is { } wp ? (TeamsOn && r.Winner is { } wt ? TeamLabel(wt.Value) : NameOf(wp)) : null,
+            r.WinningPlayer is { } wp ? (Settings.Coop ? "Everyone" : TeamsOn && r.Winner is { } wt ? TeamLabel(wt.Value) : NameOf(wp)) : null,
             winnerGrid,
             r.WinningWords.Select(x => new WordDto(x.Text, x.Direction.ToString(), x.Cells.Select(c => new CellDto(c.X, c.Y)).ToList())).ToList(),
             r.TilesRemaining.Select(kv => new TilesRemainingDto(kv.Key.Value, NameOf(kv.Key), kv.Value)).ToList(),
             r.LongestWord is { } l ? new LongestWordDto(l.Word, longestPlayer?.Id.Value, longestPlayer is null ? null : NameOf(longestPlayer.Id)) : null,
             r.FastestDraw is { } f ? new FastestDrawDto(f.Player.Value, NameOf(f.Player), f.Duration.TotalSeconds) : null,
             r.Elapsed.TotalSeconds,
-            TeamsOn && r.Winner is { } team ? team.Value : null);
+            TeamsOn && r.Winner is { } team ? team.Value : null,
+            r.Coop is { } c ? new CoopResultDto(c.TilesTotal, c.TilesScored, c.Completed, c.TimeLeft.TotalSeconds, c.Stars) : null);
     }
 
     private static IReadOnlyList<TileDto> RackDto(PlayerState p) =>
@@ -727,6 +730,28 @@ public sealed class Room : IAsyncDisposable
     {
         TileSetDefinition tileSet;
         int? hand = dto.HandSize;
+        if (dto.Coop)
+        {
+            if (mode == GameModeKind.Solo) throw new RoomException("Co-op needs a room with friends.");
+            if (dto.TeamCount > 0 || dto.CpuOpponents > 0) throw new RoomException("Co-op is everyone together: no teams or CPU players.");
+            if (dto.CoopMinutes is < 2 or > 10) throw new RoomException("The co-op timer is 2–10 minutes.");
+            var preset = CoopPreset.For(dto.CoopDifficulty);
+            var tiles = dto.TestTiles is { Length: > 0 } t && options.AllowTestTiles
+                ? new TileSetDefinition("Test", t.ToUpperInvariant().Where(char.IsAsciiLetterUpper).GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count()))
+                : TileSetDefinition.Standard.Scaled(Math.Min(TileSetDefinition.Standard.Total, preset.Tiles(players)));
+            if (dto.TestTiles is { Length: > 0 } && !options.AllowTestTiles) throw new RoomException("Test tile sets are disabled.");
+            var coop = new GameSettings
+            {
+                TileSet = tiles,
+                StartingHandSize = CoopMode.RackSize,
+                MinWordLength = dto.MinWordLength,
+                TimeLimit = TimeSpan.FromMinutes(dto.CoopMinutes ?? preset.Minutes),
+            };
+            try { coop.Validate(players); }
+            catch (ArgumentException ex) { throw new RoomException(ex.Message); }
+            return coop;
+        }
+
         if (dto.TestTiles is { Length: > 0 } test)
         {
             if (!options.AllowTestTiles) throw new RoomException("Test tile sets are disabled.");

@@ -23,6 +23,11 @@ public sealed record RoomSettingsDto
     /// <summary>Classic only: computer opponents added to the room (0–3).</summary>
     public int CpuOpponents { get; init; }
     public string CpuDifficulty { get; init; } = "Medium";         // Easy | Medium | Hard
+    /// <summary>Co-op "Build Together": everyone builds one grid from a shared pool against the clock (§4.5).</summary>
+    public bool Coop { get; init; }
+    public string CoopDifficulty { get; init; } = "Normal";        // Chill | Normal | Spicy
+    /// <summary>Co-op timer override in minutes (2–10). Null = the difficulty's default.</summary>
+    public int? CoopMinutes { get; init; }
     /// <summary>0 = everyone for themselves; 2–4 = teams sharing a grid per team (DESIGN.md §4.4).</summary>
     public int TeamCount { get; init; }
     /// <summary>Party only: first to this many points wins the match (5–30).</summary>
@@ -62,7 +67,9 @@ public sealed record GameDto(
     IReadOnlyList<TileDto>? YourRack,
     IReadOnlyList<PlacedTileDto>? YourGrid,
     int YourGridVersion,
-    DateTimeOffset? FrozenUntilUtc);
+    DateTimeOffset? FrozenUntilUtc,
+    /// <summary>Co-op: when the timer runs out.</summary>
+    DateTimeOffset? EndsAtUtc = null);
 
 public sealed record WordDto(string Text, string Direction, IReadOnlyList<CellDto> Cells);
 public sealed record TilesRemainingDto(int PlayerId, string Name, int Tiles);
@@ -80,7 +87,11 @@ public sealed record RoundResultsDto(
     FastestDrawDto? FastestDraw,
     double ElapsedSeconds,
     /// <summary>Teams: the winning team number.</summary>
-    int? WinnerTeam = null);
+    int? WinnerTeam = null,
+    CoopResultDto? Coop = null);
+
+/// <summary>Co-op: tiles that count, whether everything was placed in a valid grid, time left, 0–3 stars.</summary>
+public sealed record CoopResultDto(int TilesTotal, int TilesScored, bool Completed, double SecondsLeft, int Stars);
 
 public sealed record RoomSnapshotDto(
     string Code,

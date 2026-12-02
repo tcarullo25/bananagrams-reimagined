@@ -59,6 +59,8 @@ public sealed class GameState
     public DateTimeOffset StartedAt { get; }
     public DateTimeOffset? EndedAt { get; internal set; }
     public RoundResults? Results { get; internal set; }
+    /// <summary>Co-op: how the group did, set just before the round ends.</summary>
+    public CoopOutcome? CoopOutcome { get; internal set; }
     public IReadOnlyList<DrawRecord> Draws => _draws;
 
     public IEnumerable<PlayerState> ActivePlayers => _players.Where(p => p.IsActive);
