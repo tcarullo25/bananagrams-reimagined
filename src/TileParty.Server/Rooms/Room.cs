@@ -73,7 +73,7 @@ public sealed class Room : IAsyncDisposable
 
     private void AddBots()
     {
-        if (Mode != GameModeKind.Classic || Settings.CpuOpponents <= 0) return;
+        if (Mode == GameModeKind.Solo || Settings.CpuOpponents <= 0) return;
         var difficulty = ParseDifficulty(Settings.CpuDifficulty);
         var names = BotNames.OrderBy(_ => _seedSource()).Take(Settings.CpuOpponents).ToList();
         foreach (var name in names)
@@ -218,7 +218,7 @@ public sealed class Room : IAsyncDisposable
 
         EmptySince = null;
         _outbox.Add(() => _publisher.AddToGroupAsync(connectionId, Group));
-        if (existing.Role == RoomRole.Host) _outbox.Add(() => _publisher.AddToGroupAsync(connectionId, TvGroup));
+        if (IsWatcher(existing)) _outbox.Add(() => _publisher.AddToGroupAsync(connectionId, TvGroup));
         BroadcastSnapshots();
         return new JoinRoomResult(existing.Token, existing.PlayerId?.Value);
     }
@@ -262,6 +262,13 @@ public sealed class Room : IAsyncDisposable
         _game = Game.Start(mode, players, settings, words, _seedSource(), _time.GetUtcNow());
         _round++;
         _results = null;
+        _tvSent.Clear();
+        if (_matchWinner is not null) // the last round won the match: this one starts a new match
+        {
+            _scores.Clear();
+            _lastPoints.Clear();
+            _matchWinner = null;
+        }
         StartBots(_round);
         foreach (var m in _members)
         {
@@ -280,7 +287,7 @@ public sealed class Room : IAsyncDisposable
         // Snapshots never show TestTiles, so a client can't send them back; keep the room's.
         settings = settings with { TestTiles = settings.TestTiles ?? Settings.TestTiles };
         int humans = _members.Count(m => m.Role == RoomRole.Player && !m.IsBot);
-        if (Mode == GameModeKind.Classic && humans + settings.CpuOpponents > MaxPlayers)
+        if (Mode != GameModeKind.Solo && humans + settings.CpuOpponents > MaxPlayers)
             throw new RoomException($"Rooms hold {MaxPlayers} players, CPUs included.");
         BuildEngineSettings(settings, _options, Math.Max(MinPlayers, humans + settings.CpuOpponents), Mode); // validates
 
@@ -390,14 +397,22 @@ public sealed class Room : IAsyncDisposable
                 case RoundEnded r:
                     _botCts?.Cancel();
                     _results = BuildResults(r.Results);
+                    SyncTvGrids(force: true); // the TV shows final grids before the results
                     ToRoom(ClientEvents.RoundEnded, _results);
+                    if (Mode == GameModeKind.Party)
+                    {
+                        ScoreRound(r.Results);
+                        ToRoom(ClientEvents.Scoreboard, BuildScoreboard());
+                    }
                     BroadcastSnapshots();
                     break;
             }
         }
 
+        SyncTvGrids(force: false);
+
         var players = BuildPlayers();
-        var signature = string.Join(';', players.Select(p => $"{p.Id}:{p.Status}:{p.RackCount}:{p.GridCount}:{p.Connected}"));
+        var signature = string.Join(';', players.Select(p => $"{p.Id}:{p.Status}:{p.RackCount}:{p.GridCount}:{p.Connected}:{p.FrozenUntilUtc}"));
         if (signature != _sentPlayers)
         {
             _sentPlayers = signature;
@@ -516,6 +531,59 @@ public sealed class Room : IAsyncDisposable
         return scaled <= TimeSpan.Zero ? Task.Delay(TimeSpan.FromMilliseconds(1), ct) : Task.Delay(scaled, _time, ct);
     }
 
+    // ---- TV and Party scoring ---------------------------------------------------------------------
+
+    private static bool IsWatcher(Member m) => m.Role is RoomRole.Host or RoomRole.Spectator;
+
+    /// <summary>Grid version and time last sent to the TV group, per player.</summary>
+    private readonly Dictionary<PlayerId, (int Version, DateTimeOffset At)> _tvSent = new();
+    private static readonly TimeSpan TvGridInterval = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>
+    /// Sends changed grids to the TV group, at most every 100 ms per player (DESIGN.md §8.5). A change
+    /// held back here goes out on a later command or the 250 ms tick, so the TV lags by ≤ ~250 ms.
+    /// </summary>
+    private void SyncTvGrids(bool force)
+    {
+        if (_game is null || !_members.Any(m => IsWatcher(m) && m.ConnectionId is not null)) return;
+        var now = _time.GetUtcNow();
+        foreach (var p in _game.State.Players)
+        {
+            var grid = _game.State.GridOf(p);
+            if (_tvSent.TryGetValue(p.Id, out var sent) && sent.Version == grid.Version) continue;
+            if (!force && _tvSent.ContainsKey(p.Id) && now - sent.At < TvGridInterval) continue;
+            _tvSent[p.Id] = (grid.Version, now);
+            _outbox.Add(() => _publisher.SendToGroupAsync(TvGroup, ClientEvents.TvGrid, new OwnerGridDto(p.Id.Value, grid.Version, GridDto(grid))));
+        }
+    }
+
+    private readonly Dictionary<PlayerId, int> _scores = new();
+    private readonly Dictionary<PlayerId, int> _lastPoints = new();
+    private PlayerId? _matchWinner;
+
+    /// <summary>Winner +3; +1 for each other player still in the round with 5 or fewer tiles left (§3.6).</summary>
+    private void ScoreRound(RoundResults r)
+    {
+        _lastPoints.Clear();
+        foreach (var p in _game!.State.Players)
+        {
+            int pts = p.Id == r.WinningPlayer ? 3 : p.IsActive && p.Rack.Count <= 5 ? 1 : 0;
+            _lastPoints[p.Id] = pts;
+            _scores[p.Id] = _scores.GetValueOrDefault(p.Id) + pts;
+        }
+        var leader = _scores.OrderByDescending(kv => kv.Value).ThenByDescending(kv => _lastPoints.GetValueOrDefault(kv.Key)).FirstOrDefault();
+        if (leader.Value >= Settings.PointsToWin) _matchWinner = leader.Key;
+    }
+
+    private ScoreboardDto BuildScoreboard()
+    {
+        string NameOf(PlayerId id) => _members.Find(m => m.PlayerId == id)?.Name ?? "Player";
+        var scores = _members.Where(m => m.PlayerId is { } id && (_scores.ContainsKey(id) || m.Role == RoomRole.Player))
+            .Select(m => new ScoreDto(m.PlayerId!.Value.Value, m.Name, _scores.GetValueOrDefault(m.PlayerId!.Value), _lastPoints.GetValueOrDefault(m.PlayerId!.Value)))
+            .OrderByDescending(s => s.Points).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
+        return new ScoreboardDto(scores, Settings.PointsToWin, _matchWinner?.Value, _matchWinner is { } w ? NameOf(w) : null);
+    }
+
     // ---- DTO builders -----------------------------------------------------------------------------
 
     public RoomSnapshotDto BuildSnapshot(Member m)
@@ -532,8 +600,16 @@ public sealed class Room : IAsyncDisposable
                 player?.FrozenUntil);
         }
         var players = BuildPlayers();
+        // The TV and spectators see every grid; players never see each other's mid-round (§8.6).
+        var grids = IsWatcher(m) && _game is not null
+            ? _game.State.Players.Select(p => { var g = _game.State.GridOf(p); return new OwnerGridDto(p.Id.Value, g.Version, GridDto(g)); }).ToList()
+            : null;
+        if (grids is not null)
+            // The snapshot carries these versions; the throttle only spaces out later updates.
+            foreach (var p in _game!.State.Players) _tvSent[p.Id] = (_game.State.GridOf(p).Version, DateTimeOffset.MinValue);
         return new RoomSnapshotDto(Code, Mode, Phase, Settings with { TestTiles = null },
-            new YouDto(m.PlayerId?.Value, m.Role, m == Vip), players, game, _results, _time.GetUtcNow());
+            new YouDto(m.PlayerId?.Value, m.Role, m == Vip), players, game, _results, _time.GetUtcNow(),
+            grids, Mode == GameModeKind.Party ? BuildScoreboard() : null);
     }
 
     private List<PlayerDto> BuildPlayers() =>
@@ -541,7 +617,8 @@ public sealed class Room : IAsyncDisposable
         {
             var p = _game?.State.FindPlayer(x.PlayerId!.Value);
             return new PlayerDto(x.PlayerId!.Value.Value, x.Name, x == Vip, x.IsBot, x.IsBot || x.ConnectionId is not null,
-                p?.Status.ToString() ?? "Waiting", p?.Rack.Count ?? 0, p is null ? 0 : _game!.State.GridOf(p).Count);
+                p?.Status.ToString() ?? "Waiting", p?.Rack.Count ?? 0, p is null ? 0 : _game!.State.GridOf(p).Count,
+                p?.FrozenUntil);
         }).ToList();
 
     private RoundResultsDto BuildResults(RoundResults r)
@@ -603,7 +680,8 @@ public sealed class Room : IAsyncDisposable
         }
 
         if (dto.CpuOpponents is < 0 or > 3) throw new RoomException("Choose 0–3 CPU opponents.");
-        if (dto.CpuOpponents > 0 && mode != GameModeKind.Classic) throw new RoomException("CPU opponents need a Classic room.");
+        if (dto.CpuOpponents > 0 && mode == GameModeKind.Solo) throw new RoomException("CPU opponents need a Classic room.");
+        if (mode == GameModeKind.Party && dto.PointsToWin is < 5 or > 30) throw new RoomException("Points to win must be 5–30.");
 
         var settings = new GameSettings
         {
@@ -629,7 +707,7 @@ public sealed class Room : IAsyncDisposable
     private void RemoveFromGroups(string connectionId, Member m)
     {
         _outbox.Add(() => _publisher.RemoveFromGroupAsync(connectionId, Group));
-        if (m.Role == RoomRole.Host) _outbox.Add(() => _publisher.RemoveFromGroupAsync(connectionId, TvGroup));
+        if (IsWatcher(m)) _outbox.Add(() => _publisher.RemoveFromGroupAsync(connectionId, TvGroup));
     }
 
     public async ValueTask DisposeAsync()

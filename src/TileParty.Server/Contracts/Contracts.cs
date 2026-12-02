@@ -3,7 +3,8 @@ namespace TileParty.Server.Contracts;
 // Mirrored by hand in client/src/lib/contracts.ts. Keep both in sync.
 // JSON is camelCase; enums are serialized as strings.
 
-public enum GameModeKind { Solo, Classic }
+/// <summary>Party = Classic rules + a TV host screen and points across rounds (DESIGN.md §4.3).</summary>
+public enum GameModeKind { Solo, Classic, Party }
 public enum RoomRole { Player, Host, Spectator }
 public enum RoomPhase { Lobby, Playing, Ended }
 
@@ -22,6 +23,8 @@ public sealed record RoomSettingsDto
     /// <summary>Classic only: computer opponents added to the room (0–3).</summary>
     public int CpuOpponents { get; init; }
     public string CpuDifficulty { get; init; } = "Medium";         // Easy | Medium | Hard
+    /// <summary>Party only: first to this many points wins the match (5–30).</summary>
+    public int PointsToWin { get; init; } = 10;
     /// <summary>Testing only (TileParty:AllowTestTiles): the exact tiles in the set, e.g. "QUIZZED".</summary>
     public string? TestTiles { get; init; }
 }
@@ -34,7 +37,15 @@ public sealed record PlacedTileDto(int Id, string Letter, int X, int Y);
 public sealed record CellDto(int X, int Y);
 public sealed record TileMoveDto(int TileId, int X, int Y);
 
-public sealed record PlayerDto(int Id, string Name, bool IsVip, bool IsBot, bool Connected, string Status, int RackCount, int GridCount);
+public sealed record PlayerDto(int Id, string Name, bool IsVip, bool IsBot, bool Connected, string Status, int RackCount, int GridCount,
+    DateTimeOffset? FrozenUntilUtc = null);
+
+/// <summary>A player's grid, for the TV and spectators (never sent to other players mid-round).</summary>
+public sealed record OwnerGridDto(int PlayerId, int Version, IReadOnlyList<PlacedTileDto> Tiles);
+
+public sealed record ScoreDto(int PlayerId, string Name, int Points, int LastRound);
+/// <summary>Party scoring: winner +3, +1 for each other player with 5 or fewer tiles left (§3.6).</summary>
+public sealed record ScoreboardDto(IReadOnlyList<ScoreDto> Scores, int PointsToWin, int? MatchWinnerId, string? MatchWinnerName);
 public sealed record YouDto(int? PlayerId, RoomRole Role, bool IsVip);
 
 public sealed record GameDto(
@@ -71,7 +82,10 @@ public sealed record RoomSnapshotDto(
     IReadOnlyList<PlayerDto> Players,
     GameDto? Game,
     RoundResultsDto? Results,
-    DateTimeOffset ServerNowUtc);
+    DateTimeOffset ServerNowUtc,
+    /// <summary>Every player's grid: only for the TV host and spectators.</summary>
+    IReadOnlyList<OwnerGridDto>? Grids = null,
+    ScoreboardDto? Scoreboard = null);
 
 public sealed record GridChangedDto(int OwnerId, int Version, IReadOnlyList<PlacedTileDto> Tiles);
 public sealed record ActionRejectedDto(string ClientActionId, string ReasonCode, IReadOnlyList<string> InvalidWords, bool? IsConnected);
@@ -94,4 +108,7 @@ public static class ClientEvents
     public const string RoundEnded = nameof(RoundEnded);
     public const string PlayersChanged = nameof(PlayersChanged);
     public const string Kicked = nameof(Kicked);
+    /// <summary>To the TV group only, at most every 100 ms per player.</summary>
+    public const string TvGrid = nameof(TvGrid);
+    public const string Scoreboard = nameof(Scoreboard);
 }
