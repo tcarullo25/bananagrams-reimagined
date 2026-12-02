@@ -32,6 +32,15 @@ describe('roomReducer', () => {
     expect(s.pending).toEqual([])
   })
 
+  it('remembers which tile was refused so it can shake', () => {
+    let s = roomReducer(initialRoomState, { type: 'pending', action: { id: 'a', action: { kind: 'place', tileId: 7, x: 0, y: 0 } } })
+    s = roomReducer(s, { type: 'rejected', rejection: { clientActionId: 'a', reasonCode: 'CellOccupied', invalidWords: [], isConnected: null } })
+    expect(s.shake).toEqual({ tileId: 7, n: 1 })
+    s = roomReducer(s, { type: 'pending', action: { id: 'b', action: { kind: 'place', tileId: 7, x: 0, y: 0 } } })
+    s = roomReducer(s, { type: 'rejected', rejection: { clientActionId: 'b', reasonCode: 'CellOccupied', invalidWords: [], isConnected: null } })
+    expect(s.shake).toEqual({ tileId: 7, n: 2 })
+  })
+
   it('ignores out-of-date grid updates', () => {
     let s = roomReducer(initialRoomState, { type: 'grid', grid: { ownerId: 1, version: 5, tiles: [{ id: 1, letter: 'A', x: 0, y: 0 }] } })
     s = roomReducer(s, { type: 'grid', grid: { ownerId: 1, version: 4, tiles: [] } })

@@ -6,9 +6,9 @@ import { GridSurface, type GridSurfaceHandle } from './GridSurface'
 import { OpponentStrip } from './OpponentStrip'
 import { Rack } from './Rack'
 import { ResultsView } from './ResultsView'
-import { TileFace } from './TileFace'
 import { Toast } from './Toast'
 import { TopBar } from './TopBar'
+import { Icon, TableSurface, TileGhost, type TileGhostHandle } from '../design'
 import type { useGameRoom } from '../hooks/useGameRoom'
 import { useKeyboardPlay } from '../hooks/useKeyboardPlay'
 import { useNow } from '../hooks/useNow'
@@ -38,6 +38,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   // null = A→Z (the default); a list = the custom order from the last Shuffle.
   const [rackOrder, setRackOrder] = useState<number[] | null>(null)
   const grid = useRef<GridSurfaceHandle>(null)
+  const ghost = useRef<TileGhostHandle>(null)
   useEffect(() => setRackOrder(null), [game?.round])
 
   const playing = phase === 'Playing'
@@ -53,6 +54,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const interaction = useTileInteraction({
     grid, board, act: room.act, enabled: playing && !frozen,
     requestSwap: (id) => setSwapTile(id),
+    onDragMove: (x, y) => ghost.current?.moveTo(x, y),
   })
 
   const rack = useMemo(() => displayRack(board.rack, rackOrder), [board.rack, rackOrder])
@@ -100,26 +102,26 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   // Joined (or reconnected too late) while a round is running: watch until the next one.
   if (playing && game && game.yourRack === null) {
     return (
-      <main className="flex h-dvh flex-col bg-stone-900 text-stone-100">
+      <TableSurface className="flex h-dvh flex-col">
         {topBar}
         <OpponentStrip players={snapshot.players} me={me} />
         <div className="flex flex-1 flex-col items-center justify-center p-6 text-center" data-testid="waiting-next-round">
-          <p className="text-2xl font-black text-amber-300">Round in progress</p>
-          <p className="mt-2 max-w-xs text-stone-400">You're in! You'll be dealt in when the next round starts.</p>
+          <p className="tp-display text-3xl">Round in progress</p>
+          <p className="mt-3 max-w-xs opacity-80">You're in! You'll be dealt in when the next round starts.</p>
         </div>
         <ConnectionBanner status={room.status} />
         <Toast toast={room.toast} onClear={room.clearToast} />
-      </main>
+      </TableSurface>
     )
   }
 
   return (
-    <main className="h-dvh bg-stone-900 text-stone-100 flex flex-col overflow-hidden overscroll-none select-none">
+    <main className="h-dvh bg-table flex flex-col overflow-hidden overscroll-none select-none">
       {topBar}
       {!isSolo && <OpponentStrip players={snapshot.players} me={me} />}
       {frozen && (
-        <div className="bg-sky-700 py-1.5 text-center font-bold text-white" role="status" data-testid="frozen">
-          🧊 Frozen for {frozenFor}s: fix your grid, then try DONE again
+        <div className="flex items-center justify-center gap-2 bg-player-2 py-1.5 font-bold" role="status" data-testid="frozen">
+          <Icon name="snowflake" title="Frozen" /> Frozen for {frozenFor}s: fix your grid, then try DONE again
         </div>
       )}
       <GridSurface
@@ -130,6 +132,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         hasSelection={interaction.selection !== null}
         fitKey={game?.round}
         cursor={keyboard.active && playing ? keyboard.cursor : null}
+        shake={state.shake}
         onCellTap={onCellTap}
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
       />
@@ -138,6 +141,8 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         primary={primary}
         ready={primaryReady}
         checking={state.doneActionId !== null}
+        dragging={interaction.drag !== null}
+        overSwap={interaction.overSwap}
         onSwapTap={onSwapTap}
         onPrimary={primary === 'DRAW!' ? room.draw : room.done}
       />
@@ -146,6 +151,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         selectedId={interaction.selection?.from === 'rack' ? interaction.selection.tileId : null}
         draggingId={interaction.drag?.from === 'rack' ? interaction.drag.tileId : null}
         canReturnAll={board.grid.length > 0 && playing}
+        shake={state.shake}
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'rack')}
         onRackTap={interaction.tapRack}
         onShuffle={() => setRackOrder(shuffledOrder(rack))}
@@ -156,9 +162,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       />
 
       {interaction.drag && (
-        <div className="pointer-events-none fixed z-50" style={{ left: interaction.drag.x - 26, top: interaction.drag.y - 40 }}>
-          <TileFace letter={interaction.drag.letter} size={52} ghost />
-        </div>
+        <TileGhost ref={ghost} letter={interaction.drag.letter} size={52} x={interaction.drag.x} y={interaction.drag.y} />
       )}
 
       {swapTile !== null && swapLetter && (
@@ -196,9 +200,9 @@ export function GameScreen({ room, onQuit, resultsActions }: {
           <table className="w-full text-sm" data-testid="key-help">
             <tbody>
               {KEY_HELP.map(([k, what]) => (
-                <tr key={k} className="border-t border-stone-700">
-                  <td className="whitespace-nowrap py-1.5 pr-3 font-mono font-bold text-amber-200">{k}</td>
-                  <td className="py-1.5 text-stone-300">{what}</td>
+                <tr key={k} className="border-t border-current/15">
+                  <td className="whitespace-nowrap py-1.5 pr-3 font-bold">{k}</td>
+                  <td className="py-1.5 opacity-80">{what}</td>
                 </tr>
               ))}
             </tbody>

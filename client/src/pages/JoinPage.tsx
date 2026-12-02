@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ConnectionBanner } from '../components/ConnectionBanner'
 import { Toast } from '../components/Toast'
+import { Button, TableSurface } from '../design'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { session } from '../lib/session'
 
@@ -42,9 +43,9 @@ export function JoinPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-stone-950 text-stone-100 flex flex-col items-center justify-center p-6">
-      <h1 className="text-4xl font-black text-amber-300">Play with friends</h1>
-      <p className="mt-2 max-w-xs text-center text-stone-400">Everyone on their own phone or computer. Up to 8 players.</p>
+    <TableSurface className="min-h-dvh flex flex-col items-center justify-center-safe p-6">
+      <h1 className="tp-display text-4xl">Play with friends</h1>
+      <p className="mt-3 max-w-xs text-center opacity-80">Everyone on their own phone or computer. Up to 8 players.</p>
 
       <form onSubmit={join} className="mt-8 grid w-full max-w-xs gap-4">
         <label className="grid gap-1.5">
@@ -52,7 +53,7 @@ export function JoinPage() {
           <input
             value={name} onChange={(e) => setName(e.target.value)} maxLength={16} autoComplete="nickname"
             autoFocus={!session.name()}
-            className="w-full min-w-0 rounded-xl bg-stone-800 px-4 py-3 text-lg font-semibold outline-none ring-amber-400 focus:ring-2"
+            className="w-full min-w-0 rounded-xl bg-tile px-4 py-3 text-lg font-semibold text-ink outline-none ring-action focus:ring-4"
           />
         </label>
         <label className="grid gap-1.5">
@@ -62,26 +63,22 @@ export function JoinPage() {
             autoFocus={!!session.name() && !linkCode}
             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
             placeholder="ABCD"
-            className="w-full min-w-0 rounded-xl bg-stone-800 px-4 py-3 text-center font-mono text-3xl font-black tracking-[0.4em] uppercase outline-none ring-amber-400 placeholder:text-stone-600 focus:ring-2"
+            className="w-full min-w-0 rounded-xl bg-tile px-4 py-3 text-center font-tile text-3xl font-black tracking-[0.4em] text-ink uppercase outline-none ring-action placeholder:text-ink/25 focus:ring-4"
           />
-          {code.length === 4 && !codeOk && <span className="text-sm text-rose-300">Codes use only consonants (no vowels or Y).</span>}
+          {code.length === 4 && !codeOk && <span className="text-sm font-semibold text-action">Codes use only consonants (no vowels or Y).</span>}
         </label>
-        <button type="submit" disabled={!nameOk || !codeOk}
-          className="rounded-2xl bg-amber-400 py-4 text-xl font-black text-stone-950 active:bg-amber-300 disabled:opacity-40">
-          Join
-        </button>
+        <Button type="submit" variant="primary" size="lg" disabled={!nameOk || !codeOk}>Join</Button>
       </form>
 
-      <div className="my-6 flex w-full max-w-xs items-center gap-3 text-sm text-stone-500">
-        <span className="h-px flex-1 bg-stone-700" />or<span className="h-px flex-1 bg-stone-700" />
+      <div className="my-6 flex w-full max-w-xs items-center gap-3 text-sm opacity-70">
+        <span className="h-px flex-1 bg-current opacity-40" />or<span className="h-px flex-1 bg-current opacity-40" />
       </div>
-      <button type="button" onClick={create} disabled={!nameOk || busy || !room.ready}
-        className="w-full max-w-xs rounded-2xl bg-sky-400 py-4 text-xl font-black text-stone-950 active:bg-sky-300 disabled:opacity-40">
+      <Button size="lg" onClick={create} disabled={!nameOk || busy || !room.ready} className="w-full max-w-xs">
         {busy ? '…' : 'Create a room'}
-      </button>
-      <button type="button" onClick={() => navigate('/')} className="mt-4 text-stone-400">Back</button>
+      </Button>
+      <Button variant="ghost" onClick={() => navigate('/')} className="mt-3">Back</Button>
       <ConnectionBanner status={room.status} />
       <Toast toast={room.toast} onClear={room.clearToast} />
-    </main>
+    </TableSurface>
   )
 }

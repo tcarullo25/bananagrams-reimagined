@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 test('race a Hard CPU from the landing page; an idle human loses', async ({ page }) => {
+  // Under the default 3-letter minimum a CPU needs ~30 s at test speed to empty the pool.
+  test.setTimeout(120_000)
   await page.goto('/')
   await page.getByRole('link', { name: /Race the CPU/ }).click()
   await expect(page.getByRole('radio', { name: /Race the CPU/ })).toHaveAttribute('aria-checked', 'true')
@@ -10,13 +12,13 @@ test('race a Hard CPU from the landing page; an idle human loses', async ({ page
   const rack = page.locator('[data-testid=rack] [data-tile]')
   await expect(rack).toHaveCount(21)
   const opponents = page.getByTestId('opponents')
-  await expect(opponents).toContainText('🤖')
+  await expect(opponents).toContainText('CPU')
 
   // The CPU builds and draws; each of its Draws hands us a tile too.
   await expect.poll(() => rack.count(), { timeout: 30_000 }).toBeGreaterThan(21)
   await expect(page.getByRole('button', { name: 'DRAW!' })).toBeDisabled() // our rack isn't empty
 
-  await expect(page.getByTestId('result-title')).toHaveText(/wins$/, { timeout: 60_000 })
+  await expect(page.getByTestId('result-title')).toHaveText(/wins$/, { timeout: 100_000 })
   await expect(page.getByTestId('result-standings')).toContainText('finished')
   await expect(page.getByTestId('result-standings')).toContainText(/You\s*\d+ left/)
 })

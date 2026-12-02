@@ -16,6 +16,8 @@ export interface RoomState {
   doneActionId: string | null
   /** When my invalid-Done freeze ends (ISO), if frozen. */
   frozenUntilUtc: string | null
+  /** The tile whose move was just refused; `n` changes on every refusal so it can replay a shake. */
+  shake: { tileId: number; n: number } | null
 }
 
 export const initialRoomState: RoomState = {
@@ -28,6 +30,7 @@ export const initialRoomState: RoomState = {
   clockOffsetMs: 0,
   doneActionId: null,
   frozenUntilUtc: null,
+  shake: null,
 }
 
 export type RoomEvent =
@@ -82,8 +85,11 @@ export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
       }
     case 'rejected': {
       const id = e.rejection.clientActionId
+      const refused = state.pending.find((p) => p.id === id)?.action
+      const tileId = refused && (refused.kind === 'moveMany' ? refused.moves[0]?.tileId : refused.tileId)
       return {
         ...state,
+        shake: tileId === undefined ? state.shake : { tileId, n: (state.shake?.n ?? 0) + 1 },
         pending: state.pending.filter((p) => p.id !== id),
         doneActionId: state.doneActionId === id ? null : state.doneActionId,
       }

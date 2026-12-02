@@ -5,6 +5,7 @@ import { GameScreen } from '../components/GameScreen'
 import { ResultsButton } from '../components/ResultsView'
 import { SettingsForm, defaultSetup, toRoomSettings, type SetupKind, type SetupSettings } from '../components/SettingsForm'
 import { Toast } from '../components/Toast'
+import { ActionToken, Button, TableSurface } from '../design'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { session } from '../lib/session'
 
@@ -82,19 +83,19 @@ export function SoloPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-stone-950 text-stone-100 flex flex-col items-center justify-center p-6">
-      <h1 className="text-4xl font-black text-amber-300">Single player</h1>
-      <div className="mt-6 grid w-full max-w-xs grid-cols-2 gap-1 rounded-xl bg-stone-800 p-1" role="radiogroup" aria-label="Opponent">
+    <TableSurface className="min-h-dvh flex flex-col items-center justify-center-safe p-6">
+      <h1 className="tp-display text-4xl">Single player</h1>
+      <div className="mt-6 grid w-full max-w-xs grid-cols-2 gap-1 rounded-xl bg-black/25 p-1" role="radiogroup" aria-label="Opponent">
         {([['clock', '⏱ Beat the clock'], ['cpu', '🤖 Race the CPU']] as const).map(([value, label]) => (
           <button key={value} type="button" role="radio" aria-checked={kind === value}
             onClick={() => setKind(value)}
-            className={`rounded-lg py-2 text-sm font-bold ${kind === value ? 'bg-amber-400 text-stone-950' : 'text-stone-300'}`}>
+            className={`rounded-lg py-2 text-sm font-bold ${kind === value ? 'bg-tile text-ink' : ''}`}>
             {label}
           </button>
         ))}
       </div>
 
-      <p className="mt-4 mb-6 max-w-xs text-center text-stone-400">
+      <p className="mt-4 mb-6 max-w-xs text-center opacity-80">
         {kind === 'clock'
           ? 'Use every tile in one connected crossword, as fast as you can. Swap a tricky tile for three new ones.'
           : <>Same pool, same rules. Empty your rack to <b>DRAW</b>: everyone gets a tile. When the pool runs dry, first valid <b>DONE</b> wins.</>}
@@ -102,18 +103,18 @@ export function SoloPage() {
 
       <SettingsForm value={setup} kind={kind} humans={1} onChange={(v) => setSetups((s) => ({ ...s, [kind]: v }))} />
 
-      <button
-        type="button"
+      <ActionToken
         ref={goButton}
+        variant="go"
+        aria-label="GO!"
         onClick={start}
+        state={busy || resuming ? 'busy' : room.ready ? 'available' : 'disabled'}
         disabled={!canGo}
-        className="mt-8 w-full max-w-xs rounded-2xl bg-amber-400 py-4 text-2xl font-black text-stone-950 shadow-lg active:bg-amber-300 disabled:opacity-50"
-      >
-        {busy || resuming ? '…' : 'GO!'}
-      </button>
-      <button type="button" onClick={() => navigate('/')} className="mt-4 text-stone-400">Back</button>
+        className="mt-8 w-full max-w-xs"
+      />
+      <Button variant="ghost" onClick={() => navigate('/')} className="mt-3">Back</Button>
       <ConnectionBanner status={room.status} />
       <Toast toast={room.toast} onClear={room.clearToast} />
-    </main>
+    </TableSurface>
   )
 }

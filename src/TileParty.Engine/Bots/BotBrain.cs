@@ -43,8 +43,10 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
         if (FindPlacement(grid, v.Rack, profile.TopChoices) is { } p)
             return new BotPlace(OrderForPlacement(p), p.Word);
 
-        if (Repair(grid, v.Rack) is { } moves) return new BotRearrange(moves);
-        if (v.PoolCount >= ClassicMode.SwapDrawCount) return new BotSwap(WorstTile(v.Rack).Id);
+        // Stuck. If swapping isn't possible (pool under 3), rearranging is the only way out: try harder.
+        bool canSwap = v.PoolCount >= ClassicMode.SwapDrawCount;
+        if (Repair(grid, v.Rack, endgame: !canSwap) is { } moves) return new BotRearrange(moves);
+        if (canSwap) return new BotSwap(WorstTile(v.Rack).Id);
         return new BotWait();
     }
 
@@ -206,13 +208,16 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
         BotDifficulty.Easy => 8, BotDifficulty.Medium => 16, _ => 24,
     };
 
-    private IReadOnlyList<(TileId, Cell)>? Repair(Dictionary<Cell, Tile> grid, IReadOnlyList<Tile> rack)
+    private IReadOnlyList<(TileId, Cell)>? Repair(Dictionary<Cell, Tile> grid, IReadOnlyList<Tile> rack, bool endgame = false)
     {
-        int attempts = profile.RepairAttempts;
-        _repairSearches = RepairSearchAllowance;
+        // In the endgame (no swapping) there's nothing else to fall back on, so spend more effort.
+        int effort = endgame ? 4 : 1;
+        int attempts = profile.RepairAttempts * effort;
+        _repairSearches = RepairSearchAllowance * effort;
 
         // 1. Lift a loose word (its tiles that aren't part of a crossing word) and rebuild around the leftovers.
         var shared = SharedCells(grid);
+        var loose = new List<List<Cell>>();
         foreach (var word in Shuffle(GridValidator.ExtractWords(grid).ToList()))
         {
             if (attempts <= 0) break;
@@ -220,9 +225,25 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
             if (free.Count == 0) continue;
             var rest = grid.Where(kv => !free.Contains(kv.Key)).ToDictionary();
             if (rest.Count > 0 && !GridValidator.Validate(rest, words).IsValid) continue;
+            loose.Add(free);
             attempts--;
             var pool = rack.Concat(free.Select(c => grid[c])).ToList();
             if (Fill(rest, pool) is { } moves) return moves;
+        }
+
+        // 1b. Endgame: lift two loose words at once (more letters to rebuild with, e.g. to fit a Z).
+        if (endgame)
+        {
+            for (int i = 0; i < loose.Count && attempts > 0; i++)
+            for (int j = i + 1; j < loose.Count && attempts > 0; j++)
+            {
+                var free = loose[i].Union(loose[j]).ToHashSet();
+                var rest = grid.Where(kv => !free.Contains(kv.Key)).ToDictionary();
+                if (rest.Count > 0 && !GridValidator.Validate(rest, words).IsValid) continue;
+                attempts--;
+                var pool = rack.Concat(free.Select(c => grid[c])).ToList();
+                if (Fill(rest, pool) is { } moves) return moves;
+            }
         }
 
         // 2. Start over with every tile (only for modest tile counts: it's the expensive option).

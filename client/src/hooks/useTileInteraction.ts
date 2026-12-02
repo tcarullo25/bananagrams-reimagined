@@ -4,6 +4,7 @@ import type { GridSurfaceHandle } from '../components/GridSurface'
 
 export type TileSource = 'rack' | 'grid'
 export interface Selection { tileId: number; from: TileSource }
+/** Set when a drag starts (x, y = where it started); later positions go to `onDragMove`, not state. */
 export interface DragState { tileId: number; letter: string; from: TileSource; x: number; y: number }
 
 const DRAG_THRESHOLD = 8
@@ -19,9 +20,13 @@ export function useTileInteraction(opts: {
   act: (a: BoardAction) => void
   requestSwap: (tileId: number) => void
   enabled: boolean
+  /** Called on every pointer move during a drag (move the ghost here; no re-render). */
+  onDragMove?: (x: number, y: number) => void
 }) {
   const [selection, setSelection] = useState<Selection | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
+  /** The dragged tile is over the SWAP token (drop feedback). */
+  const [overSwap, setOverSwap] = useState(false)
   const latest = useRef(opts)
   latest.current = opts
   const selectionRef = useRef(selection)
@@ -73,8 +78,13 @@ export function useTileInteraction(opts: {
       if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > DRAG_THRESHOLD) {
         dragging = true
         setSelection(null)
+        setDrag({ tileId: tile.id, letter: tile.letter, from, x: ev.clientX, y: ev.clientY })
       }
-      if (dragging) setDrag({ tileId: tile.id, letter: tile.letter, from, x: ev.clientX, y: ev.clientY })
+      if (dragging) {
+        latest.current.onDragMove?.(ev.clientX, ev.clientY)
+        const over = !!document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-drop="swap"]')
+        setOverSwap((prev) => (prev === over ? prev : over))
+      }
     }
     const finish = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return
@@ -83,6 +93,7 @@ export function useTileInteraction(opts: {
       window.removeEventListener('pointercancel', finish)
       if (dragging) {
         setDrag(null)
+        setOverSwap(false)
         if (ev.type === 'pointerup') dropAt(ev.clientX, ev.clientY, tile.id, from)
       } else if (ev.type === 'pointerup') {
         tapTile(tile.id, from)
@@ -107,7 +118,7 @@ export function useTileInteraction(opts: {
   }, [])
 
   return {
-    selection, drag, onTilePointerDown, tapCell, tapRack,
+    selection, drag, overSwap, onTilePointerDown, tapCell, tapRack,
     clearSelection: useCallback(() => setSelection(null), []),
   }
 }

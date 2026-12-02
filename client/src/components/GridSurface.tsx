@@ -1,6 +1,6 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { DotGrid, TableSurface, Tile } from '../design'
 import type { PlacedTileDto } from '../lib/contracts'
-import { TileFace } from './TileFace'
 
 export const CELL = 48
 const MIN_SCALE = 0.4
@@ -26,6 +26,8 @@ interface Props {
   fitKey: unknown
   /** Keyboard cursor, drawn as an outlined cell with a direction arrow. */
   cursor?: { x: number; y: number; dir: 'across' | 'down' } | null
+  /** The tile whose move was just refused; a new `n` replays its shake. */
+  shake?: { tileId: number; n: number } | null
   onCellTap: (cell: { x: number; y: number }) => void
   onTilePointerDown: (e: React.PointerEvent, tile: PlacedTileDto) => void
 }
@@ -55,8 +57,11 @@ type Gesture =
  * double-tap empty space to recenter. Tiles are DOM elements in a transformed layer.
  */
 export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function GridSurface(
-  { tiles, selectedId, draggingId, hasSelection, fitKey, cursor, onCellTap, onTilePointerDown }, ref,
+  { tiles, selectedId, draggingId, hasSelection, fitKey, cursor, shake, onCellTap, onTilePointerDown }, ref,
 ) {
+  // Tiles already on the grid at first render (a reconnect) shouldn't all bounce in.
+  const settled = useRef(false)
+  useEffect(() => { settled.current = true }, [])
   const surface = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 })
   const viewRef = useRef(view)
@@ -195,19 +200,13 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
     })
   }
 
-  const step = CELL * view.scale
   return (
-    <div
+    <TableSurface
       ref={surface}
       data-drop="grid"
       data-testid="grid"
-      className="relative flex-1 min-h-0 overflow-hidden touch-none bg-stone-800"
-      style={{
-        backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.22) 1.5px, transparent 1.8px)',
-        backgroundSize: `${step}px ${step}px`,
-        backgroundPosition: `${view.x}px ${view.y}px`,
-        cursor: hasSelection ? 'crosshair' : 'grab',
-      }}
+      className="relative flex-1 min-h-0 overflow-hidden touch-none"
+      style={{ cursor: hasSelection ? 'crosshair' : 'grab' }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -217,16 +216,17 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
         className="absolute left-0 top-0 origin-top-left"
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
       >
+        <DotGrid near={tiles} />
         {cursor && (
           <div
             data-testid="cursor"
             data-cell={`${cursor.x},${cursor.y}`}
             data-dir={cursor.dir}
             aria-hidden
-            className="pointer-events-none absolute z-10 rounded-lg border-[3px] border-sky-300 shadow-[0_0_12px_rgba(125,211,252,0.7)]"
+            className="pointer-events-none absolute z-10 rounded-lg border-[3px] border-action shadow-[0_0_14px_rgba(255,182,39,0.65)]"
             style={{ left: cursor.x * CELL, top: cursor.y * CELL, width: CELL, height: CELL }}
           >
-            <span className="absolute text-sm font-black leading-none text-sky-300"
+            <span className="absolute text-sm font-black leading-none text-action"
               style={cursor.dir === 'across' ? { right: -12, top: CELL / 2 - 8 } : { bottom: -14, left: CELL / 2 - 6 }}>
               {cursor.dir === 'across' ? '▶' : '▼'}
             </span>
@@ -244,10 +244,18 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
             role="button"
             aria-label={`${t.letter} at ${t.x}, ${t.y}`}
           >
-            <TileFace letter={t.letter} size={CELL - 4} selected={t.id === selectedId} dimmed={t.id === draggingId} />
+            <Tile
+              letter={t.letter}
+              size={CELL - 4}
+              state={t.id === selectedId ? 'selected' : 'resting'}
+              imprint={t.id === draggingId}
+              settleKey={`${t.x},${t.y}`}
+              settleOnMount={settled.current}
+              shakeKey={shake?.tileId === t.id ? shake.n : undefined}
+            />
           </div>
         ))}
       </div>
-    </div>
+    </TableSurface>
   )
 }))

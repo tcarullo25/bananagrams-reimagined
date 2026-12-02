@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Toast as Slip } from '../design'
 import type { Toast as ToastData } from '../hooks/useGameRoom'
 
 export function Toast({ toast, onClear }: { toast: ToastData | null; onClear: () => void }) {
@@ -11,16 +12,7 @@ export function Toast({ toast, onClear }: { toast: ToastData | null; onClear: ()
   return (
     <div aria-live="assertive" className="pointer-events-none fixed inset-x-0 top-16 z-[60] flex justify-center px-4">
       {toast && (
-        <div
-          key={toast.id}
-          role="status"
-          className={[
-            'rounded-xl px-4 py-2.5 font-semibold shadow-xl',
-            toast.tone === 'error' ? 'bg-rose-600 text-white' : 'bg-stone-100 text-stone-900',
-          ].join(' ')}
-        >
-          {toast.tone === 'error' ? '⚠ ' : ''}{toast.text}
-        </div>
+        <Slip key={toast.id} id={toast.id} tone={toast.tone === 'error' ? 'error' : 'info'}>{toast.text}</Slip>
       )}
     </div>
   )

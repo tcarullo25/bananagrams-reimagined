@@ -4,13 +4,14 @@
 
 html, body, #root {
   height: 100%;
-  background: #0c0a09;
+  background: #0E4D3B; /* the `table` token */
   color-scheme: dark;
 }
 
 body {
   margin: 0;
-  font-family: ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-ui);
+  color: #F4E7C8; /* chalk: the `tile` token */
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;

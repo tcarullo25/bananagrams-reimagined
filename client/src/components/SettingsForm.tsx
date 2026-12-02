@@ -56,10 +56,9 @@ const DIFFICULTIES: { value: CpuDifficulty; label: string; blurb: string }[] = [
   { value: 'Hard', label: 'Hard', blurb: 'fast, long words' },
 ]
 
-const chip = (on: boolean, tone: 'amber' | 'sky' = 'amber') =>
-  `rounded-lg py-2 font-bold disabled:cursor-default ${on
-    ? (tone === 'sky' ? 'bg-sky-400 text-stone-950' : 'bg-amber-400 text-stone-950')
-    : 'bg-stone-800 text-stone-300'}`
+/** Choice chips: ivory when picked (like a tile), a dark patch of felt otherwise. */
+const chip = (on: boolean) =>
+  `rounded-lg py-2 font-bold disabled:cursor-default ${on ? 'bg-tile text-ink shadow-[0_3px_0_var(--color-tile-edge)]' : 'bg-black/25'}`
 
 /**
  * @param humans people in the room (1 for single player); used for the default hand and the pool limit.
@@ -89,7 +88,7 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly }: {
             {cpuChoices.map((n) => (
               <button key={n} type="button" disabled={readOnly} aria-pressed={value.cpuCount === n}
                 aria-label={`${n} CPU${n === 1 ? '' : 's'}`}
-                onClick={() => set({ cpuCount: n })} className={chip(value.cpuCount === n, 'sky')}>
+                onClick={() => set({ cpuCount: n })} className={chip(value.cpuCount === n)}>
                 {n === 0 ? 'None' : '🤖'.repeat(n)}
               </button>
             ))}
@@ -104,7 +103,7 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly }: {
             {DIFFICULTIES.map((d) => (
               <button key={d.value} type="button" disabled={readOnly} aria-pressed={value.difficulty === d.value}
                 onClick={() => set({ difficulty: d.value })}
-                className={`flex justify-between px-3 text-left ${chip(value.difficulty === d.value, 'sky')}`}>
+                className={`flex justify-between px-3 text-left ${chip(value.difficulty === d.value)}`}>
                 <span>{d.label}</span><span className="text-sm font-normal opacity-80">{d.blurb}</span>
               </button>
             ))}
@@ -115,28 +114,28 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly }: {
       <label>
         <span className="flex justify-between font-semibold">
           Starting tiles {kind === 'clock' ? '' : 'each'}
-          <span className="tabular-nums text-amber-300" data-testid="hand-size">{hand}</span>
+          <span className="tabular-nums text-action" data-testid="hand-size">{hand}</span>
         </span>
         <input type="range" min={minHand} max={30} value={hand} aria-label="Starting tiles" disabled={readOnly}
-          onChange={(e) => set({ handSize: Number(e.target.value) })} className="mt-2 w-full accent-amber-400" />
-        <span className="flex justify-between text-xs text-stone-500"><span>{minHand} · quick</span><span>30 · long</span></span>
+          onChange={(e) => set({ handSize: Number(e.target.value) })} className="mt-2 w-full accent-action" />
+        <span className="flex justify-between text-xs opacity-70"><span>{minHand} · quick</span><span>30 · long</span></span>
       </label>
 
       {kind !== 'clock' && (
         <label>
           <span className="flex justify-between font-semibold">
-            Pool <span className="tabular-nums text-amber-300" data-testid="pool-size">{pool}</span>
+            Pool <span className="tabular-nums text-action" data-testid="pool-size">{pool}</span>
           </span>
           <input type="range" min={0} max={maxPool} step={2} value={pool} aria-label="Pool size" disabled={readOnly}
-            onChange={(e) => set({ poolSize: Number(e.target.value) })} className="mt-2 w-full accent-amber-400" />
-          <span className="flex justify-between text-xs text-stone-500">
+            onChange={(e) => set({ poolSize: Number(e.target.value) })} className="mt-2 w-full accent-action" />
+          <span className="flex justify-between text-xs opacity-70">
             <span>0 · straight to DONE</span>
             {value.poolSize === null || pool === maxPool || readOnly
               ? <span>all 144 tiles</span>
               : <button type="button" className="underline" onClick={() => set({ poolSize: null })}>use all 144</button>}
             <span>{maxPool} · full set</span>
           </span>
-          <span className="mt-1 block text-xs text-stone-500">
+          <span className="mt-1 block text-xs opacity-70">
             The shared pile you DRAW from. Smaller games use fewer tiles with the same mix, never more than the
             144-tile set (so at most 2 Qs).
           </span>
@@ -153,7 +152,7 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly }: {
             </button>
           ))}
         </div>
-        <p className="mt-1.5 text-xs text-stone-500">
+        <p className="mt-1.5 text-xs opacity-70">
           Applies to every word on the grid, crossings included{kind !== 'clock' ? ', for CPUs too' : ''}.
         </p>
       </fieldset>

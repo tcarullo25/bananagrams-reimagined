@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { displayedBoard, type BoardAction } from '../lib/board'
 import type { GameModeKind, RoomRole, RoomSettingsDto } from '../lib/contracts'
+import { haptics, sound } from '../design'
 import { GameConnection } from '../lib/hub'
 import { rejectionMessage } from '../lib/messages'
 import { initialRoomState, roomReducer } from '../lib/roomState'
@@ -10,7 +11,6 @@ export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'di
 
 export interface Toast { id: number; text: string; tone: 'error' | 'info' }
 
-const haptic = (ms: number | number[]) => navigator.vibrate?.(ms)
 
 let actionCounter = 0
 const nextActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}`
@@ -50,7 +50,8 @@ export function useGameRoom() {
         const me = stateRef.current.snapshot?.you.playerId
         const who = stateRef.current.snapshot?.players.find((p) => p.id === e.byPlayerId)?.name ?? 'Someone'
         showToast(e.byPlayerId === me ? 'DRAW! Everyone +1' : `${who} drew! Everyone +1`, 'info')
-        haptic([15, 40, 15])
+        sound.play('shff')
+        haptics.play('draw')
       }),
       conn.on('PlayersChanged', (players) => dispatch({ type: 'players', players })),
       conn.on('Kicked', (message) => {
@@ -73,13 +74,14 @@ export function useGameRoom() {
       conn.on('ActionAck', (id) => dispatch({ type: 'ack', id })),
       conn.on('ActionRejected', (r) => {
         dispatch({ type: 'rejected', rejection: r })
-        haptic([30, 40, 30])
+        sound.play('error')
+        haptics.play('error')
         showToast(rejectionMessage(r, stateRef.current.snapshot?.settings.minWordLength ?? 2))
       }),
       conn.on('RoundEnded', (results) => {
         dispatch({ type: 'ended', results })
         setToast(null)
-        haptic([20, 30, 60])
+        haptics.play('draw')
       }),
     ]
 
@@ -144,7 +146,10 @@ export function useGameRoom() {
     if (!conn) return
     const id = nextActionId()
     dispatch({ type: 'pending', action: { id, action } })
-    haptic(8)
+    if (action.kind === 'place' || action.kind === 'move') {
+      sound.play('clack')
+      haptics.play('place')
+    }
     const send = (() => {
       switch (action.kind) {
         case 'place': return conn.placeTile(id, action.tileId, action.x, action.y)

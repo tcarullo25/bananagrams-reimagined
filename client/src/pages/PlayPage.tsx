@@ -4,8 +4,8 @@ import { ConnectionBanner } from '../components/ConnectionBanner'
 import { GameScreen, type GameRoom } from '../components/GameScreen'
 import { ResultsButton } from '../components/ResultsView'
 import { SettingsForm, fromRoomSettings, toRoomSettings } from '../components/SettingsForm'
-import { TileFace } from '../components/TileFace'
 import { Toast } from '../components/Toast'
+import { ActionToken, Button, Icon, PlayerMarker, TableSurface, Tile } from '../design'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { session } from '../lib/session'
 
@@ -57,7 +57,7 @@ export function PlayPage() {
         <ResultsButton onClick={() => setShowLobby(true)}>Change settings</ResultsButton>
         <ResultsButton variant="ghost" onClick={leave}>Leave room</ResultsButton>
       </> : <>
-        <p className="py-3 text-center text-stone-300" data-testid="waiting-vip">Waiting for {vip?.name ?? 'the VIP'} to start the next round…</p>
+        <p className="py-3 text-center opacity-90" data-testid="waiting-vip">Waiting for {vip?.name ?? 'the VIP'} to start the next round…</p>
         <ResultsButton variant="ghost" onClick={leave}>Leave room</ResultsButton>
       </>}
     />
@@ -83,30 +83,33 @@ function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }) {
   }
 
   return (
-    <main className="min-h-dvh bg-stone-950 text-stone-100 flex flex-col items-center p-6 pt-10">
-      <p className="text-sm uppercase tracking-widest text-stone-400">Room code</p>
+    <TableSurface className="min-h-dvh flex flex-col items-center p-6 pt-10">
+      <p className="text-sm opacity-70">Room code</p>
       <div className="mt-2 flex gap-2" role="img" aria-label={`Room code ${snapshot.code.split('').join(' ')}`} data-testid="room-code" data-code={snapshot.code}>
         {snapshot.code.split('').map((c, i) => (
-          <span key={i} style={{ rotate: `${[-3, 2, -1, 3][i]}deg` }}><TileFace letter={c} size={60} /></span>
+          <Tile key={i} letter={c} size={64} style={{ rotate: `${[-3, 2, -1, 3][i]}deg` }} />
         ))}
       </div>
-      <button type="button" onClick={share} className="mt-4 rounded-full bg-stone-800 px-4 py-2 text-sm font-semibold active:bg-stone-700">
-        {copied ? '✓ Link copied' : '🔗 Share invite link'}
-      </button>
+      <Button onClick={share} className="mt-5">{copied ? '✓ Link copied' : 'Share invite link'}</Button>
 
       <section className="mt-8 w-full max-w-xs">
-        <h2 className="font-semibold">Players <span className="text-stone-400">({snapshot.players.length}/8)</span></h2>
+        <h2 className="font-semibold">Players <span className="opacity-70">({snapshot.players.length}/8)</span></h2>
         <ul className="mt-2 grid gap-1.5" data-testid="lobby-players">
-          {snapshot.players.map((p) => (
-            <li key={p.id} className="flex items-center gap-2 rounded-lg bg-stone-800 px-3 py-2">
-              <span aria-hidden>{p.isBot ? '🤖' : '🙂'}</span>
+          {snapshot.players.map((p, seat) => (
+            <li key={p.id} className="flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2">
+              <PlayerMarker seat={seat} size={18} title={p.isBot ? 'CPU player' : 'Player'} />
               <span className="font-semibold">{p.name}</span>
-              {p.id === me.playerId && <span className="text-xs text-stone-400">(you)</span>}
-              {p.isVip && <span className="rounded bg-amber-400 px-1.5 text-xs font-black text-stone-950" title="Starts the game and picks settings">VIP</span>}
-              {!p.connected && <span className="text-xs text-rose-300">away</span>}
+              {p.isBot && <span className="text-xs opacity-70">CPU</span>}
+              {p.id === me.playerId && <span className="text-xs opacity-70">(you)</span>}
+              {p.isVip && (
+                <span className="flex items-center gap-1 rounded bg-action px-1.5 text-xs font-black text-ink" title="Starts the game and picks settings">
+                  <Icon name="crown" /> VIP
+                </span>
+              )}
+              {!p.connected && <span className="text-xs text-action">away</span>}
               {me.isVip && !p.isVip && (
                 <button type="button" onClick={() => void room.kick(p.id)} aria-label={`Remove ${p.name}`}
-                  className="ml-auto rounded px-2 text-stone-400 active:bg-stone-700">✕</button>
+                  className="ml-auto flex h-8 w-8 items-center justify-center rounded opacity-70 active:bg-black/20"><Icon name="close" /></button>
               )}
             </li>
           ))}
@@ -114,7 +117,7 @@ function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }) {
       </section>
 
       <section className="mt-8 w-full max-w-xs">
-        <h2 className="mb-3 font-semibold">Settings {me.isVip ? '' : <span className="text-sm font-normal text-stone-400">(the VIP picks)</span>}</h2>
+        <h2 className="mb-3 font-semibold">Settings {me.isVip ? '' : <span className="text-sm font-normal opacity-70">(the VIP picks)</span>}</h2>
         <SettingsForm
           kind="online"
           humans={humans}
@@ -126,29 +129,27 @@ function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }) {
 
       {me.isVip ? (
         <>
-          <button type="button" onClick={() => void room.startRound()} disabled={!enoughPlayers}
-            className="mt-8 w-full max-w-xs rounded-2xl bg-amber-400 py-4 text-2xl font-black text-stone-950 shadow-lg active:bg-amber-300 disabled:opacity-40">
-            GO!
-          </button>
-          {!enoughPlayers && <p className="mt-2 text-sm text-stone-400">Share the code, or add a CPU player, to start.</p>}
+          <ActionToken variant="go" aria-label="GO!" onClick={() => void room.startRound()}
+            state={enoughPlayers ? 'available' : 'disabled'} className="mt-8 w-full max-w-xs" />
+          {!enoughPlayers && <p className="mt-2 text-sm opacity-70">Share the code, or add a CPU player, to start.</p>}
         </>
       ) : (
-        <p className="mt-8 text-center text-lg text-stone-300" data-testid="waiting-vip">Waiting for {vip?.name ?? 'the VIP'} to start…</p>
+        <p className="mt-8 text-center text-lg opacity-90" data-testid="waiting-vip">Waiting for {vip?.name ?? 'the VIP'} to start…</p>
       )}
-      <button type="button" onClick={onLeave} className="mt-4 text-stone-400">Leave room</button>
+      <Button variant="ghost" onClick={onLeave} className="mt-3">Leave room</Button>
       <ConnectionBanner status={room.status} />
       <Toast toast={room.toast} onClear={room.clearToast} />
-    </main>
+    </TableSurface>
   )
 }
 
 function Message({ title, text }: { title: string; text: string }) {
   return (
-    <main className="min-h-dvh bg-stone-950 text-stone-100 flex flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="text-3xl font-black text-amber-300">{title}</h1>
-      <p className="text-stone-300">{text}</p>
-      <Link to="/join" className="mt-4 rounded-xl bg-stone-800 px-5 py-3 font-bold">Join another room</Link>
-      <Link to="/" className="text-stone-400">Home</Link>
-    </main>
+    <TableSurface className="min-h-dvh flex flex-col items-center justify-center gap-3 p-6 text-center">
+      <h1 className="tp-display text-3xl">{title}</h1>
+      <p className="opacity-80">{text}</p>
+      <Link to="/join" className="tp-button mt-4">Join another room</Link>
+      <Link to="/" className="tp-button" data-variant="ghost">Home</Link>
+    </TableSurface>
   )
 }
