@@ -1,0 +1,2 @@
+# One word per line. Words listed here are removed when the family filter is on.
+# Lines that are not A-Z letters (like these comments) are ignored by the loader.
