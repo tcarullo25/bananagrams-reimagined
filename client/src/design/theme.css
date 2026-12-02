@@ -1,0 +1,34 @@
+/*
+ * Tailwind theme tokens for the Tile Party design system (DESIGN-SYSTEM.md).
+ * Imported once from src/index.css. Adds new names only; it doesn't change any Tailwind default,
+ * so existing components look the same until they opt in.
+ *
+ *   bg-table  bg-tray  bg-tile  border-tile-edge  text-ink  bg-action  text-alert
+ *   bg-player-1 … bg-player-8   font-tile  font-ui
+ */
+@theme {
+  --color-table: #0E4D3B;
+  --color-tray: #6B4226;
+  --color-tile: #F4E7C8;
+  --color-tile-edge: #C08A45;
+  --color-ink: #24170E;
+  --color-action: #FFB627;
+  --color-alert: #A8341F;
+
+  --color-player-1: #B23A24;
+  --color-player-2: #146478;
+  --color-player-3: #8F6B0C;
+  --color-player-4: #A8285C;
+  --color-player-5: #4F7320;
+  --color-player-6: #2B58B0;
+  --color-player-7: #B85A14;
+  --color-player-8: #6B4630;
+
+  --font-tile: "Tile Party Fraunces", "Fraunces", Georgia, serif;
+  --font-ui: "Tile Party Atkinson", "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Segoe UI", sans-serif;
+
+  --radius-token: 12px;
+  --radius-tray: 14px;
+  --radius-panel: 22px;
+  --radius-slip: 2px;
+}
