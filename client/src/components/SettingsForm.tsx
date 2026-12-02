@@ -169,7 +169,7 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
             {[0, 2, 3, 4].map((n) => (
               <button key={n} type="button" disabled={readOnly} aria-pressed={value.teamCount === n}
                 aria-label={n === 0 ? 'No teams' : `${n} teams`}
-                onClick={() => set({ teamCount: n, cpuCount: n > 0 ? 0 : value.cpuCount })} className={chip(value.teamCount === n)}>
+                onClick={() => set({ teamCount: n })} className={chip(value.teamCount === n)}>
                 {n === 0 ? 'Off' : n}
               </button>
             ))}
@@ -178,7 +178,7 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
         </fieldset>
       )}
 
-      {kind !== 'clock' && value.teamCount === 0 && !value.coop && (
+      {kind !== 'clock' && !value.coop && (
         <fieldset>
           <legend className="font-semibold">{kind === 'cpu' ? 'Opponents' : 'CPU players'}</legend>
           <div className={`mt-2 grid gap-2 ${cpuChoices.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>

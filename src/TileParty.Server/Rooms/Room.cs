@@ -312,6 +312,7 @@ public sealed class Room : IAsyncDisposable
         {
             _members.RemoveAll(m => m.IsBot);
             AddBots();
+            if (TeamsOn && !teamsChanged) foreach (var b in _members.Where(m => m.IsBot)) b.Team = SmallestTeam();
         }
         if (teamsChanged) BalanceTeams(connectionId, shuffle: false);
         BroadcastSnapshots();
@@ -553,11 +554,20 @@ public sealed class Room : IAsyncDisposable
             while (!ct.IsCancellationRequested)
             {
                 await PauseAsync(profile.ThinkTime, ct);
-                var view = await RunAsync(() => IsLive(round) ? BotView.From(_game!.State, _game.Mode, bot) : null);
+                var view = await RunAsync(() => IsLive(round) ? BotView.From(_game!.State, _game.Mode, bot) with { SharedGrid = SharesGridWithHuman(bot) } : null);
                 if (view is null) return;
 
                 switch (brain.Decide(view))
                 {
+                    // Shared grid: whole words in one checked action, so CPUs never leave half-laid words.
+                    case BotPlace place when view.Teammates > 0:
+                        await PauseAsync(profile.PerTileTime * place.Placements.Count, ct);
+                        await BotActAsync(round, bot, (g, p, now) => BotRunner.PlaceChecked(g, p, place, now));
+                        break;
+                    case BotRearrange re when view.Teammates > 0:
+                        await PauseAsync(profile.PerTileTime * Math.Max(2, re.Moves.Count / 3), ct);
+                        await BotActAsync(round, bot, (g, p, now) => BotRunner.RearrangeChecked(g, p, re, now));
+                        break;
                     case BotPlace place:
                         foreach (var (tile, cell) in place.Placements)
                         {
@@ -587,6 +597,14 @@ public sealed class Room : IAsyncDisposable
         }
         catch (OperationCanceledException) { }
         catch (RoomException) { }
+    }
+
+    /// <summary>A CPU on a team with a human only adds to the shared grid; all-CPU teams may rearrange.</summary>
+    private bool SharesGridWithHuman(PlayerId bot)
+    {
+        var me = _game!.State.FindPlayer(bot)!;
+        return _game.State.ActivePlayers.Any(p => p.Owner == me.Owner && p.Id != bot
+            && _members.Find(m => m.PlayerId == p.Id) is { IsBot: false });
     }
 
     private bool IsLive(int round) => _game is { State.Phase: GamePhase.Playing } && _round == round;
@@ -784,7 +802,6 @@ public sealed class Room : IAsyncDisposable
             throw new RoomException("House words are 2–15 letters, A–Z only.");
         if (dto.TeamCount is not (0 or 2 or 3 or 4)) throw new RoomException("Teams: off, or 2–4 teams.");
         if (dto.TeamCount > 0 && mode == GameModeKind.Solo) throw new RoomException("Solo has no teams.");
-        if (dto.TeamCount > 0 && dto.CpuOpponents > 0) throw new RoomException("CPU players can't join teams yet. Remove them, or turn teams off.");
         if (mode == GameModeKind.Party && dto.PointsToWin is < 5 or > 30) throw new RoomException("Points to win must be 5–30.");
 
         var settings = new GameSettings

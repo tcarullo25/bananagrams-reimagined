@@ -26,8 +26,24 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
 
         var grid = new Dictionary<Cell, Tile>(v.Grid);
 
-        // A broken grid (e.g. an interrupted placement) gets rebuilt before anything else.
-        if (grid.Count > 0 && !GridValidator.Validate(grid, words).IsValid)
+        bool gridValid = grid.Count == 0 || GridValidator.Validate(grid, words).IsValid;
+
+        // On a shared (team) grid, teammates' half-built words are theirs: only add, never rearrange.
+        if (v.SharedGrid)
+        {
+            if (v.Rack.Count == 0)
+            {
+                if (grid.Count == 0 || !gridValid) return new BotWait(); // let teammates finish their word
+                return v.DrawSupported && v.PoolCount >= v.Participants ? new BotDraw() : new BotDone();
+            }
+            if (!gridValid) return new BotWait(); // a teammate is mid-word
+            if (FindPlacement(grid, v.Rack, profile.TopChoices) is { } sp) return new BotPlace(OrderForPlacement(sp), sp.Word);
+            if (v.PoolCount >= ClassicMode.SwapDrawCount) return new BotSwap(WorstTile(v.Rack).Id);
+            return new BotWait();
+        }
+
+        // A broken grid of our own (e.g. an interrupted placement) gets rebuilt before anything else.
+        if (!gridValid)
         {
             if (Rebuild(grid, v.Rack, profile.RepairAttempts) is { } fix) return new BotRearrange(fix);
             return new BotReturn(grid.Values.Select(t => t.Id).ToList()); // clear it and start again
@@ -56,7 +72,13 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
 
     private readonly record struct Run(Cell Start, int Dx, int Dy, string Text);
 
-    internal Placement? FindPlacement(Dictionary<Cell, Tile> grid, IReadOnlyList<Tile> rack, int topChoices, int? budget = null)
+    internal Placement? FindPlacement(Dictionary<Cell, Tile> grid, IReadOnlyList<Tile> rack, int topChoices, int? budget = null) =>
+        // With a big rack the budget can run out on long words that don't fit a crowded grid; short ones
+        // nearly always fit somewhere, so try those before giving up (and swapping, which makes it worse).
+        FindPlacementWithin(grid, rack, topChoices, budget, profile.MaxWordLength)
+        ?? (profile.MaxWordLength > 5 ? FindPlacementWithin(grid, rack, topChoices, budget, 5) : null);
+
+    private Placement? FindPlacementWithin(Dictionary<Cell, Tile> grid, IReadOnlyList<Tile> rack, int topChoices, int? budget, int maxWord)
     {
         var rackCounts = new byte[26];
         foreach (var t in rack) rackCounts[t.Letter - 'A']++;
@@ -68,7 +90,7 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
             for (int i = 0; i < lexicon.Words.Length && searchBudget > 0; i++)
             {
                 var w = lexicon.Words[i];
-                if (w.Length > profile.MaxWordLength || w.Length < _minLen || w.Length > rack.Count || !Fits(lexicon.Counts[i], rackCounts)) continue;
+                if (w.Length > maxWord || w.Length < _minLen || w.Length > rack.Count || !Fits(lexicon.Counts[i], rackCounts)) continue;
                 searchBudget--;
                 var cells = Enumerable.Range(0, w.Length).Select(k => new Cell(k - w.Length / 2, 0)).ToList();
                 var tiles = AssignTiles(rack, w);
@@ -118,7 +140,7 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
                 if ((mask & ~tMask) != 0) continue;
                 var w = lexicon.Words[index];
                 if (w.Length <= run.Text.Length || w.Length < _minLen) continue;
-                if (w.Length > profile.MaxWordLength && w.Length > run.Text.Length + 2) continue;
+                if (w.Length > maxWord && w.Length > run.Text.Length + 2) continue;
                 if (excess is not null && !Fits(excess, tCounts)) continue;
                 if (!RackCoversRest(lexicon.Counts[index], tCounts, rackCounts)) continue;
                 for (int at = w.IndexOf(run.Text, StringComparison.Ordinal); at >= 0;

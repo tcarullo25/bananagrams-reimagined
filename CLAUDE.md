@@ -275,8 +275,8 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     (`BalanceTeams`); late joiners go to the smallest team; a round needs players on ≥ 2 teams.
     Engine `TeamsMode`: Swap from your own rack only; Party freeze freezes only the presser; Strict
     puts the whole team out. Results name the team ("Team 1 (Maya & Leo)"); Party points go to every
-    member (+3 for the winning team; +1 if the team has ≤ 5 tiles left between them). CPUs and teams
-    don't mix yet (the server refuses both at once). Pings: NeedVowel / NeedConsonant / Stuck /
+    member (+3 for the winning team; +1 if the team has ≤ 5 tiles left between them). CPUs can play on
+    teams (decision 48). Pings: NeedVowel / NeedConsonant / Stuck /
     LookHere(cell), to teammates only, rate-limited with game actions. The TV shows one panel per team.
 
 42. **Co-op (M5)** is a setting (`RoomSettingsDto.Coop`) in Classic or Party rooms; no teams, CPUs or
@@ -304,7 +304,15 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     GI, PO, EW, OK, the two-letter words later US lists added that ENABLE lacks (CH is Collins-only, so
     left out). Loaded with ENABLE by `WordListProvider`, so the server, CPUs and Assist all accept them.
 
+48. **CPUs on teams:** a CPU on a shared grid lays each word in one action (`BotRunner.PlaceChecked`),
+    applied only if every word it touches is valid on the grid *now*, so it never leaves a half-laid or
+    clashing word. Rearrangements on shared grids must leave the whole grid valid (`RearrangeChecked`).
+    With a human teammate (`BotView.SharedGrid`) a CPU only adds words: no rearranging, no swaps from a
+    half-built grid, no DRAW/DONE while the grid is invalid (the human is probably mid-word). All-CPU teams
+    may rearrange. Also: when a big rack's search budget runs out on long words, the brain retries with
+    words of ≤ 5 letters before swapping (a CPU stuck with 36 tiles was swapping itself ever deeper).
+
 ## Open questions (for the user)
 
 - DESIGN.md §13 items (name, peeking, Party scoring tuning, hosting, sharing the engine with the client)
-  are all still open.
+  are all still open. Peeking: still no (default). Hosting: deploy files are ready for Fly.io (see README).

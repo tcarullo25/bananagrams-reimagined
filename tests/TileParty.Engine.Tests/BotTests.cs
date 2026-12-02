@@ -157,3 +157,76 @@ public class BotTests(EnableFixture enable) : IClassFixture<EnableFixture>
         Assert.Equal(((BotPlace)a).Word, ((BotPlace)b).Word);
     }
 }
+
+public class SharedGridBotTests(EnableFixture enable) : IClassFixture<EnableFixture>
+{
+    private BotBrain Brain() => new(enable.Lexicon, enable.Words, BotProfile.For(BotDifficulty.Hard), new SeededRandom(3));
+
+    private static Dictionary<Cell, Tile> Row(string w) =>
+        w.Select((c, i) => (new Cell(i, 0), new Tile(new TileId(i), c))).ToDictionary(p => p.Item1, p => p.Item2);
+
+    private static BotView Shared(string rack, Dictionary<Cell, Tile> grid, int pool = 50) =>
+        new(rack.Select((c, i) => new Tile(new TileId(500 + i), c)).ToList(), grid, pool, 4, true, 2, SharedGrid: true);
+
+    [Fact]
+    public void On_a_shared_grid_a_stuck_cpu_swaps_instead_of_rearranging()
+    {
+        var d = Brain().Decide(Shared("QQ", Row("BE")));
+        Assert.IsType<BotSwap>(d);
+    }
+
+    [Fact]
+    public void On_a_shared_grid_a_cpu_waits_while_teammates_have_a_word_half_built()
+    {
+        Assert.IsType<BotWait>(Brain().Decide(Shared("", Row("TAC"))));            // invalid: don't DRAW/DONE
+        Assert.IsType<BotWait>(Brain().Decide(Shared("S", Row("TAC"))));           // don't build on it either
+        Assert.IsType<BotDraw>(Brain().Decide(Shared("", Row("CAT"))));
+    }
+
+    [Fact]
+    public void On_a_shared_grid_a_cpu_still_adds_words()
+    {
+        var d = Assert.IsType<BotPlace>(Brain().Decide(Shared("S", Row("CAT"))));
+        Assert.Single(d.Placements);
+    }
+}
+
+public class CheckedBotMovesTests
+{
+    private static Game TwoVsTwo() =>
+        NewGame(players: 4, mode: new TeamsMode(new Dictionary<PlayerId, int> { [P(1)] = 1, [P(2)] = 1, [P(3)] = 2, [P(4)] = 2 }));
+
+    [Fact]
+    public void A_word_is_laid_in_one_action_and_refused_if_it_now_clashes()
+    {
+        var g = TwoVsTwo();
+        SetRack(g, P(1), "CAT");
+        PlaceWord(g, P(1), "CAT", 0, 0);
+        SetRack(g, P(2), "SO");
+        var rack = Player(g, P(2)).Rack.Tiles;
+        var s = rack.First(t => t.Letter == 'S');
+        // "CATS": fine.
+        Assert.True(BotRunner.PlaceChecked(g, P(2), new BotPlace([(s, new Cell(3, 0))], "CATS"), T0).IsSuccess);
+        // An O under the C would read "CO" down, which isn't in the test word list: refused, nothing placed.
+        var o = Player(g, P(2)).Rack.Tiles.First(t => t.Letter == 'O');
+        Assert.Equal(RejectReason.InvalidGrid, BotRunner.PlaceChecked(g, P(2), new BotPlace([(o, new Cell(0, 1))], "CO"), T0).Reason);
+        Assert.Equal(4, GridOf(g, P(1)).Count);
+        Assert.True(Player(g, P(2)).Rack.Contains(o.Id));
+    }
+
+    [Fact]
+    public void A_rearrangement_is_refused_if_the_grid_would_end_up_invalid()
+    {
+        var g = TwoVsTwo();
+        SetRack(g, P(1), "CAT");
+        PlaceWord(g, P(1), "CAT", 0, 0);
+        var grid = GridOf(g, P(1));
+        grid.TryGetTile(new Cell(0, 0), out var c);
+        grid.TryGetTile(new Cell(2, 0), out var t);
+        // Swapping C and T would read TAC: refused.
+        var r = BotRunner.RearrangeChecked(g, P(2), new BotRearrange([(c.Id, new Cell(2, 0)), (t.Id, new Cell(0, 0))]), T0);
+        Assert.Equal(RejectReason.InvalidGrid, r.Reason);
+        grid.TryGetTile(new Cell(0, 0), out var still);
+        Assert.Equal('C', still.Letter);
+    }
+}

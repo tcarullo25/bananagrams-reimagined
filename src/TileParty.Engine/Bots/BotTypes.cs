@@ -34,7 +34,12 @@ public sealed record BotView(
     int PoolCount,
     int Participants,
     bool DrawSupported,
-    int MinWordLength = 2)
+    int MinWordLength = 2,
+    /// <summary>A human teammate builds on this grid too: only add to it, never rearrange their tiles.
+    /// (The host decides; teams of only CPUs may rearrange freely.)</summary>
+    bool SharedGrid = false,
+    /// <summary>Other active players building on this grid (Teams, Co-op).</summary>
+    int Teammates = 0)
 {
     public static BotView From(GameState state, IGameMode mode, PlayerId bot)
     {
@@ -45,7 +50,8 @@ public sealed record BotView(
             state.Pool.Count,
             mode.ParticipantCount(state),
             mode is not SoloMode,
-            state.Settings.MinWordLength);
+            state.Settings.MinWordLength,
+            Teammates: state.ActivePlayers.Count(o => o.Owner == p.Owner && o.Id != p.Id));
     }
 }
 

@@ -118,6 +118,27 @@ public class TeamsTests
     }
 
     [Fact]
-    public void Cpus_and_teams_dont_mix_yet() =>
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { TeamCount = 2, CpuOpponents = 1 }, Options(), 4, GameModeKind.Classic));
+    public async Task Cpus_can_play_on_teams_and_a_cpu_team_wins_against_an_idle_human()
+    {
+        var (room, pub, _) = NewRoom(GameModeKind.Classic, new RoomSettingsDto());
+        await using var _r = room;
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+        await room.UpdateSettingsAsync("c1", new RoomSettingsDto { TeamCount = 2, CpuOpponents = 3, CpuDifficulty = "Hard" });
+        var players = pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoomSnapshot).Players;
+        Assert.Equal(4, players.Count);
+        Assert.All(players, p => Assert.NotNull(p.Team));
+        Assert.Equal(2, players.Count(p => p.Team == 1));
+        int mayaTeam = players.Single(p => p.Name == "Maya").Team!.Value;
+
+        await room.StartRoundAsync("c1");
+        RoundResultsDto? results = null;
+        for (var deadline = DateTime.UtcNow.AddSeconds(90); results is null && DateTime.UtcNow < deadline;)
+        {
+            await Task.Delay(100);
+            results = pub.Of<RoundResultsDto>("room:BCDF", ClientEvents.RoundEnded).FirstOrDefault();
+        }
+        Assert.NotNull(results);
+        Assert.NotEqual(mayaTeam, results!.WinnerTeam); // Maya never moved, so her team can't draw or finish
+        Assert.True(results.WinningGrid.Count > 40);
+    }
 }
