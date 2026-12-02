@@ -37,12 +37,14 @@ public class MinWordLengthTests(EnableFixture enable) : IClassFixture<EnableFixt
     }
 
     [Theory]
-    [InlineData(BotDifficulty.Easy, 3)]
-    [InlineData(BotDifficulty.Hard, 3)]
-    public void Cpu_respects_the_minimum_and_still_wins_a_full_game(BotDifficulty difficulty, int minLen)
+    [InlineData(BotDifficulty.Easy, 3, 2024UL)]
+    [InlineData(BotDifficulty.Hard, 3, 2024UL)]
+    // Seed 11 once left a Hard CPU stuck forever on a lone Z with an empty pool (no swapping possible).
+    [InlineData(BotDifficulty.Hard, 3, 11UL)]
+    public void Cpu_respects_the_minimum_and_still_wins_a_full_game(BotDifficulty difficulty, int minLen, ulong seed)
     {
-        var g = Game.Start(new ClassicMode(), [P(1), P(2)], new GameSettings { MinWordLength = minLen }, enable.Words, 2024, T0);
-        var brain = new BotBrain(enable.Lexicon, enable.Words, BotProfile.For(difficulty), new SeededRandom(7));
+        var g = Game.Start(new ClassicMode(), [P(1), P(2)], new GameSettings { MinWordLength = minLen }, enable.Words, seed, T0);
+        var brain = new BotBrain(enable.Lexicon, enable.Words, BotProfile.For(difficulty), new SeededRandom(seed == 2024 ? 7 : seed));
         int waits = 0;
         for (int step = 0; step < 3000 && g.State.Phase == GamePhase.Playing && waits < 40; step++)
         {

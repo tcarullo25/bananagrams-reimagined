@@ -120,7 +120,9 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 - **M2 Classic Online: done.** `/join` (name + code, or create) and `/play/:code` (lobby → round →
   results → next round). Acceptance met: `e2e/online.spec.ts` plays 4 phones through a full round to a
   winner with a mid-round page reload, plus kick and late-joiner tests.
-- Next: **M3** Party (TV) mode. The design kit's screen migration (MIGRATION.md) is still pending.
+- **Design kit migration: done.** Every screen uses `client/src/design` (MIGRATION.md followed;
+  TileFace deleted). New UI must use the kit too.
+- Next: **M3** Party (TV) mode.
 
 ### Deferred (not forgotten)
 
@@ -227,6 +229,14 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     Game actions are limited to 20/s per connection (`HubRateLimiter`).
 36. **Names** are remembered in localStorage (`tileparty:name`); `/play/:code` without a name redirects to
     `/join/:code`.
+
+37. **Design kit adoption:** the rack keeps the user's big "N tiles left" badge (marigold) instead of the
+    kit's small count. CPU players show a `PlayerMarker` shape plus a "CPU" label (no emoji). The ghost tile
+    moves via `TileGhost.moveTo` from pointermove (no per-frame React render). Refused moves shake the tile
+    (`RoomState.shake`). Tall pages use `justify-center-safe` so their tops stay reachable on phones.
+38. **CPU endgame:** when stuck and the pool is under 3 (no swap), repair gets 4× effort and may lift two
+    loose words at once. Before this a Hard CPU could wait forever on a lone Z under the 3-letter rule
+    (seed 11, now a regression test). 40/40 probe games finish; worst decision ~1.8 s, off the room queue.
 
 ## Open questions (for the user)
 
