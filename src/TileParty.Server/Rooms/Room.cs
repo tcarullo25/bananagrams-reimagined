@@ -524,6 +524,7 @@ public sealed class Room : IAsyncDisposable
             StartingHandSize = hand,
             DonePenalty = dto.DonePenalty == "Strict" ? DonePenaltyKind.Strict : DonePenaltyKind.PartyFreeze,
             FreezeDuration = TimeSpan.FromSeconds(dto.FreezeSeconds),
+            MinWordLength = dto.MinWordLength,
         };
         try { settings.Validate(players); }
         catch (ArgumentException ex) { throw new RoomException(ex.Message); }

@@ -23,6 +23,7 @@ public sealed class Game
         if (players.Distinct().Count() != players.Count) throw new ArgumentException("Duplicate player ids.", nameof(players));
         settings.Validate(players.Count);
 
+        words = WordList.WithMinLength(words, settings.MinWordLength);
         var rng = new SeededRandom(seed);
         var pool = new TileBag(settings.TileSet.CreateTiles(), rng);
         var playerStates = players.Select(p => new PlayerState(p, mode.OwnerFor(p))).ToList();

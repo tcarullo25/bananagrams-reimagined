@@ -33,7 +33,8 @@ public sealed record BotView(
     IReadOnlyDictionary<Cell, Tile> Grid,
     int PoolCount,
     int Participants,
-    bool DrawSupported)
+    bool DrawSupported,
+    int MinWordLength = 2)
 {
     public static BotView From(GameState state, IGameMode mode, PlayerId bot)
     {
@@ -43,7 +44,8 @@ public sealed record BotView(
             state.GridOf(p).Cells.ToDictionary(),
             state.Pool.Count,
             mode.ParticipantCount(state),
-            mode is not SoloMode);
+            mode is not SoloMode,
+            state.Settings.MinWordLength);
     }
 }
 

@@ -1,13 +1,17 @@
 import type { ActionRejectedDto } from './contracts'
 
 /** Short, friendly toast text for a rejected action. */
-export function rejectionMessage(r: ActionRejectedDto): string {
+export function rejectionMessage(r: ActionRejectedDto, minWordLength = 2): string {
   switch (r.reasonCode) {
-    case 'InvalidGrid':
+    case 'InvalidGrid': {
+      const short = r.invalidWords.filter((w) => w.length < minWordLength)
+      const bad = r.invalidWords.filter((w) => w.length >= minWordLength)
+      if (short.length > 0 && bad.length === 0) return `Words need ${minWordLength}+ letters: ${short.join(', ')}.`
       if (r.invalidWords.length === 1) return `${r.invalidWords[0]} isn't a word.`
       if (r.invalidWords.length > 1) return `Not words: ${r.invalidWords.join(', ')}.`
       if (r.isConnected === false) return 'All your tiles need to connect.'
       return 'Your grid needs at least one word.'
+    }
     case 'RackNotEmpty': return 'Place all your tiles first.'
     case 'CellOccupied': return 'That spot is taken.'
     case 'GridTooLarge': return "Your grid can't grow past 40×40."

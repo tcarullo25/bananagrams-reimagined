@@ -9,14 +9,21 @@ namespace TileParty.Engine.Bots;
 /// checking only the lines it touches. When nothing fits, lift a loose word off the grid and
 /// rebuild around the leftovers, or rebuild everything; failing that, swap its worst tile.
 /// </summary>
-public sealed class BotBrain(BotLexicon lexicon, IWordList words, BotProfile profile, SeededRandom rng)
+public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfile profile, SeededRandom rng)
 {
+    // The rules in force for the current decision (the dictionary plus the game's shortest-word limit).
+    private IWordList words = dictionary;
+    private int _minLen = 2;
+
     private const int FullRebuildMaxTiles = 40;
 
     public BotProfile Profile => profile;
 
     public BotDecision Decide(BotView v)
     {
+        _minLen = Math.Max(2, v.MinWordLength);
+        words = WordList.WithMinLength(dictionary, _minLen);
+
         var grid = new Dictionary<Cell, Tile>(v.Grid);
 
         // A broken grid (e.g. an interrupted placement) gets rebuilt before anything else.
@@ -59,7 +66,7 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList words, BotProfile pro
             for (int i = 0; i < lexicon.Words.Length && searchBudget > 0; i++)
             {
                 var w = lexicon.Words[i];
-                if (w.Length > profile.MaxWordLength || w.Length > rack.Count || !Fits(lexicon.Counts[i], rackCounts)) continue;
+                if (w.Length > profile.MaxWordLength || w.Length < _minLen || w.Length > rack.Count || !Fits(lexicon.Counts[i], rackCounts)) continue;
                 searchBudget--;
                 var cells = Enumerable.Range(0, w.Length).Select(k => new Cell(k - w.Length / 2, 0)).ToList();
                 var tiles = AssignTiles(rack, w);
@@ -108,7 +115,7 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList words, BotProfile pro
             {
                 if ((mask & ~tMask) != 0) continue;
                 var w = lexicon.Words[index];
-                if (w.Length <= run.Text.Length) continue;
+                if (w.Length <= run.Text.Length || w.Length < _minLen) continue;
                 if (w.Length > profile.MaxWordLength && w.Length > run.Text.Length + 2) continue;
                 if (excess is not null && !Fits(excess, tCounts)) continue;
                 if (!RackCoversRest(lexicon.Counts[index], tCounts, rackCounts)) continue;

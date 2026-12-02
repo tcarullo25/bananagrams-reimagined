@@ -22,6 +22,7 @@ test('solve a Solo game with tap-to-place and drag', async ({ page }) => {
   await page.getByRole('button', { name: 'GO!' }).click()
   const rack = page.locator('[data-testid=rack] [data-tile]')
   await expect(rack).toHaveCount(7)
+  await expect(page.getByTestId('rack-count')).toHaveText('7tiles left')
 
   // Tap to place Q U I Z Z E, one tile at a time.
   for (const [i, letter] of [...'QUIZZE'].entries()) {
@@ -39,6 +40,7 @@ test('solve a Solo game with tap-to-place and drag', async ({ page }) => {
   // Drag the last tile into place and finish.
   await dragTo(page, '[data-testid=rack] [data-letter="D"]', await cellCenter(page, 3))
   await expect(rack).toHaveCount(0)
+  await expect(page.getByTestId('rack-count')).toContainText('All placed · press DONE!')
   await page.getByRole('button', { name: 'DONE!' }).click()
 
   await expect(page.getByText('Solved!')).toBeVisible()

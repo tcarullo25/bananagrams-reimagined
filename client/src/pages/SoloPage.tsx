@@ -39,6 +39,7 @@ export function SoloPage() {
   const [cpuCount, setCpuCount] = useState(1)
   const [difficulty, setDifficulty] = useState<CpuDifficulty>('Medium')
   const [handSize, setHandSize] = useState(21)
+  const [minWordLength, setMinWordLength] = useState(3)
   const [busy, setBusy] = useState(false)
   const [resuming, setResuming] = useState(() => session.soloRoom() !== null)
   const [swapTile, setSwapTile] = useState<number | null>(null)
@@ -65,8 +66,8 @@ export function SoloPage() {
     try {
       const testTiles = params.get('testTiles')
       const { code } = opponent === 'clock'
-        ? await room.createRoom('Solo', { handSize, testTiles })
-        : await room.createRoom('Classic', { cpuOpponents: cpuCount, cpuDifficulty: difficulty, testTiles })
+        ? await room.createRoom('Solo', { handSize, testTiles, minWordLength })
+        : await room.createRoom('Classic', { cpuOpponents: cpuCount, cpuDifficulty: difficulty, testTiles, minWordLength })
       session.saveSoloRoom(code)
       await room.join(code, PLAYER_NAME, 'Player')
       await room.startRound()
@@ -194,6 +195,19 @@ export function SoloPage() {
             </fieldset>
           </>
         )}
+        <fieldset className="mt-6 w-full max-w-xs">
+          <legend className="font-semibold">Shortest word</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {[2, 3].map((n) => (
+              <button key={n} type="button" aria-pressed={minWordLength === n} onClick={() => setMinWordLength(n)}
+                className={`rounded-lg py-2 font-bold ${minWordLength === n ? 'bg-amber-400 text-stone-950' : 'bg-stone-800 text-stone-300'}`}>
+                {n} letters{n === 2 ? ' (AT, OX…)' : ''}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-stone-500">Applies to every word on the grid, crossings included{opponent === 'cpu' ? ', for the CPUs too' : ''}.</p>
+        </fieldset>
+
         <button
           type="button"
           ref={goButton}
@@ -257,6 +271,7 @@ export function SoloPage() {
         onAlphabetize={() => setRackOrder(alphabeticalOrder(rack))}
         onReturnAll={() => setConfirmReturnAll(true)}
         onShowKeys={keyboard.active ? () => keyboard.setShowHelp(true) : undefined}
+        emptyHint={playing ? `press ${primary}` : undefined}
       />
 
       {interaction.drag && (

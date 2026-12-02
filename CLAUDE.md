@@ -81,6 +81,7 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `lib/hub.ts` | typed SignalR wrapper |
 | `hooks/useGameRoom.ts` | owns the connection, rejoins after reconnect, sends actions |
 | `hooks/useTileInteraction.ts` | tap-to-place and drag/drop |
+| `lib/keyboard.ts`, `hooks/useKeyboardPlay.ts` | keyboard play: cursor logic (unit tested) and key wiring |
 | `components/GridSurface.tsx` | pan / pinch / wheel zoom / double-tap recenter |
 
 ### Engine map
@@ -190,9 +191,23 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 28. **Single player screen** offers "Beat the clock" (Solo) or "Race the CPU"; the primary button is
     DRAW! while the pool covers every player, otherwise DONE! (§3.4).
 
+29. **Keyboard play** (user request): crossword-style cursor (type to place and advance, stepping
+    through letters already there; Backspace takes back only letters typed since the cursor last
+    jumped; Delete, arrows, Space flips direction, Enter = DRAW!/DONE!, Shift+letter = swap, ? = help).
+    On by default when `(pointer: fine)`, otherwise after the first key press. Mouse double-click no
+    longer recenters (touch double-tap still does) so clicking a cell twice can flip direction.
+30. **Shortest word** (user request): a game rule, `GameSettings.MinWordLength` 2 or 3, applied to
+    every across/down run, crossings included, and to CPUs. Engine default 2 (DESIGN.md); the room
+    default is **3** (`RoomSettingsDto.MinWordLength`). 4 was tried and dropped: even a Hard CPU
+    couldn't finish a game. Implemented as `WordList.WithMinLength`, so validation needs no changes.
+31. **Rack count** is a big "N tiles left" badge; at zero it reads "✓ All placed · press DRAW!/DONE!".
+32. **Shipping:** the user pulls `main` to try changes, so every tested change is pushed to both the
+    work branch and `main` (fast-forward).
+
 ## Open questions (for the user)
 
-- **A. Two-letter words missing from ENABLE** (QI, ZA, and similar). Options: ship a small public-domain
+- **A. Two-letter words missing from ENABLE** (QI, ZA, and similar). Less pressing now that the default
+  shortest word is 3. Options: ship a small public-domain
   supplement list, or accept ENABLE as-is. The design's toast example ("QI is valid!") assumes QI works.
 - DESIGN.md §13 items (name, peeking, Party scoring tuning, hosting, sharing the engine with the client)
   are all still open.

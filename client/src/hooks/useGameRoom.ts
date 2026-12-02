@@ -68,7 +68,7 @@ export function useGameRoom() {
       conn.on('ActionRejected', (r) => {
         dispatch({ type: 'rejected', rejection: r })
         haptic([30, 40, 30])
-        showToast(rejectionMessage(r))
+        showToast(rejectionMessage(r, stateRef.current.snapshot?.settings.minWordLength ?? 2))
       }),
       conn.on('RoundEnded', (results) => {
         dispatch({ type: 'ended', results })

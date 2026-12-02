@@ -21,6 +21,10 @@ public sealed record GameSettings
     public DonePenaltyKind DonePenalty { get; init; } = DonePenaltyKind.PartyFreeze;
     public TimeSpan FreezeDuration { get; init; } = TimeSpan.FromSeconds(15);
 
+    /// <summary>Shortest allowed word (2 or 3). 4 was tried: even a Hard CPU couldn't finish games. Every across/down run of 2+ letters must be at least this long.</summary>
+    public int MinWordLength { get; init; } = 2;
+    public const int MinMinWordLength = 2, MaxMinWordLength = 3;
+
     public static int DefaultHandSize(int participants) => participants switch
     {
         <= 4 => 21,
@@ -38,6 +42,8 @@ public sealed record GameSettings
             throw new ArgumentOutOfRangeException(nameof(StartingHandSize), $"Hand size must be {MinHandSize}–{MaxHandSize}.");
         if (DonePenalty == DonePenaltyKind.PartyFreeze && (FreezeDuration < MinFreeze || FreezeDuration > MaxFreeze))
             throw new ArgumentOutOfRangeException(nameof(FreezeDuration), "Freeze must be 5–30 seconds.");
+        if (MinWordLength < MinMinWordLength || MinWordLength > MaxMinWordLength)
+            throw new ArgumentOutOfRangeException(nameof(MinWordLength), "Shortest word must be 2 or 3 letters.");
         if (HandSizeFor(participants) * participants > TileSet.Total)
             throw new ArgumentException($"{participants} × {HandSizeFor(participants)} tiles exceeds the {TileSet.Name} set ({TileSet.Total}).");
     }

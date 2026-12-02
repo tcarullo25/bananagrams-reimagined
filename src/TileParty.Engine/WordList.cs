@@ -59,6 +59,15 @@ public sealed class WordList : IWordList
             if (NormalizeWord(raw) is { } w) yield return w;
     }
 
+    /// <summary>Wraps a word list so words shorter than <paramref name="minLength"/> don't count.</summary>
+    public static IWordList WithMinLength(IWordList inner, int minLength) =>
+        minLength <= 2 ? inner : new MinLengthWordList(inner, minLength);
+
+    private sealed class MinLengthWordList(IWordList inner, int minLength) : IWordList
+    {
+        public bool Contains(string word) => word.Length >= minLength && inner.Contains(word);
+    }
+
     private sealed class HouseWordList(IWordList inner, FrozenSet<string> extra) : IWordList
     {
         public bool Contains(string word) => extra.Contains(word) || inner.Contains(word);

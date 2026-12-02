@@ -15,6 +15,8 @@ public sealed record RoomSettingsDto
     public string DonePenalty { get; init; } = "PartyFreeze";       // PartyFreeze | Strict
     public int FreezeSeconds { get; init; } = 15;
     public bool FamilyFilter { get; init; }
+    /// <summary>Shortest allowed word: 2 or 3. Defaults to 3 (2-letter words felt cheap in playtesting).</summary>
+    public int MinWordLength { get; init; } = 3;
     /// <summary>Classic only: computer opponents added to the room (0–3).</summary>
     public int CpuOpponents { get; init; }
     public string CpuDifficulty { get; init; } = "Medium";         // Easy | Medium | Hard

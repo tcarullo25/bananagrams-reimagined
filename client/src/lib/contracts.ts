@@ -10,6 +10,8 @@ export interface RoomSettingsDto {
   donePenalty?: 'PartyFreeze' | 'Strict'
   freezeSeconds?: number
   familyFilter?: boolean
+  /** Shortest allowed word: 2 or 3 (server default 3). */
+  minWordLength?: number
   /** Only honored when the server runs with TileParty:AllowTestTiles=true. */
   testTiles?: string | null
   /** Classic only: computer opponents (0–3). */

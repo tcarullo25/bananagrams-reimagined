@@ -186,6 +186,7 @@ Pick **Play Solo** (beat the clock) or **Race the CPU** on the home screen.
 - Tap or drag a placed tile to move it. Tap a placed tile, then tap the rack, to take it back. Drag it onto the rack works too.
 - **Pan** by dragging empty space, **zoom** with a pinch or the mouse wheel, **double-tap** empty space to recenter.
 - Stuck with a Q? Drag it onto **SWAP** to trade it for 3 random tiles.
+- **Shortest word** (start screen): 3 letters by default, or 2. It applies to every word on the grid, crossings included, and to the CPUs.
 - When your rack is empty and every row and column reads as a word, all connected, press **DONE!**
 
 **Racing the CPU** uses the full rules:
@@ -195,6 +196,20 @@ Pick **Play Solo** (beat the clock) or **Race the CPU** on the home screen.
 - Once the pool has fewer tiles than players, the button becomes **DONE!**. First valid DONE wins.
 - An invalid DONE freezes you for 15 seconds, and you must change your grid before trying again.
 - Difficulty: **Easy** sticks to short words and takes about 3½ minutes for its first 21 tiles; **Medium** about 2 minutes; **Hard** about 1 minute, with long words.
+
+**On a PC you can play with just the keyboard.** A blue cursor sits on the grid:
+
+| Key | Does |
+|---|---|
+| A–Z | Place that letter at the cursor and move on (typing over a letter already there steps through it) |
+| Backspace | Take back the last letter you typed |
+| Delete | Take back the tile under the cursor |
+| Arrows | Move the cursor |
+| Space | Switch between across and down |
+| Click a cell | Move the cursor there (click again to switch direction) |
+| Enter | DRAW! / DONE! (also GO! and Play again) |
+| Shift + letter | Swap that letter for 3 new tiles (Enter confirms, Esc cancels) |
+| ? | Show the list of keys |
 
 Words come from the public-domain ENABLE word list (`data/enable1.txt`). It reads left-to-right and top-to-bottom only.
 

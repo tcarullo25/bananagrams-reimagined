@@ -13,6 +13,8 @@ interface Props {
   onReturnAll: () => void
   /** Shows the keyboard-shortcuts button (devices with a keyboard). */
   onShowKeys?: () => void
+  /** Shown when the rack is empty, e.g. "Press DRAW!". */
+  emptyHint?: string
 }
 
 /**
@@ -30,9 +32,20 @@ export function Rack(p: Props) {
       }}
     >
       <div className="flex items-center gap-2 mb-2 text-sm">
-        <span className="text-stone-400 mr-auto" aria-live="polite">
-          {p.tiles.length === 0 ? 'Rack empty' : `${p.tiles.length} tile${p.tiles.length === 1 ? '' : 's'} on rack`}
-        </span>
+        <div className="mr-auto flex items-baseline gap-2" aria-live="polite" data-testid="rack-count">
+          {p.tiles.length === 0 ? (
+            <span className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-base font-black text-emerald-300">
+              ✓ All placed{p.emptyHint ? <span className="font-semibold text-emerald-200"> · {p.emptyHint}</span> : null}
+            </span>
+          ) : (
+            <>
+              <span className="min-w-10 rounded-lg bg-amber-400 px-2 py-0.5 text-center text-2xl font-black tabular-nums text-stone-950">
+                {p.tiles.length}
+              </span>
+              <span className="whitespace-nowrap text-base font-bold text-stone-100">{p.tiles.length === 1 ? 'tile' : 'tiles'} left</span>
+            </>
+          )}
+        </div>
         {p.onShowKeys && <RackButton onClick={p.onShowKeys} label="Keyboard shortcuts">⌨ Keys</RackButton>}
         <RackButton onClick={p.onShuffle} label="Shuffle rack">⤮ Shuffle</RackButton>
         <RackButton onClick={p.onAlphabetize} label="Sort rack A to Z">A→Z</RackButton>
@@ -65,7 +78,7 @@ function RackButton(props: { onClick: () => void; label: string; disabled?: bool
       aria-label={props.label}
       disabled={props.disabled}
       onClick={props.onClick}
-      className="rounded-md bg-stone-800 px-2.5 py-1.5 font-semibold text-stone-200 active:bg-stone-700 disabled:opacity-40"
+      className="whitespace-nowrap rounded-md bg-stone-800 px-2.5 py-1.5 font-semibold text-stone-200 active:bg-stone-700 disabled:opacity-40"
     >
       {props.children}
     </button>
