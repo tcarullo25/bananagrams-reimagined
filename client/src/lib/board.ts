@@ -88,6 +88,12 @@ export function orderRack(rack: TileDto[], order: number[]): TileDto[] {
   return [...rack].sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity))
 }
 
+/** The rack as shown: A→Z by default (new tiles slot into place), or a custom order after Shuffle. */
+export function displayRack(rack: TileDto[], customOrder: number[] | null): TileDto[] {
+  if (customOrder === null) return [...rack].sort((a, b) => a.letter.localeCompare(b.letter) || a.id - b.id)
+  return orderRack(rack, customOrder)
+}
+
 export function shuffledOrder(rack: TileDto[], random: () => number = Math.random): number[] {
   const ids = rack.map((t) => t.id)
   for (let i = ids.length - 1; i > 0; i--) {

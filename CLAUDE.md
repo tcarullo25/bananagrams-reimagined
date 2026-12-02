@@ -211,6 +211,9 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     every letter kept at 52+ tiles. Omitting `PoolSize` keeps the standard 144 set. Setup screen: tiles
     slider for both modes, pool slider for CPU races (and the M2 lobby).
 
+34. **Rack order** (user request): A→Z by default, and new tiles slot into place (`displayRack`). Shuffle
+    switches to a custom order (new tiles appended); A→Z switches back.
+
 ## Open questions (for the user)
 
 - **A. Two-letter words missing from ENABLE** (QI, ZA, and similar). Less pressing now that the default

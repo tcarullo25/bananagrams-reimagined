@@ -13,7 +13,7 @@ import { useGameRoom } from '../hooks/useGameRoom'
 import { useNow } from '../hooks/useNow'
 import { useKeyboardPlay } from '../hooks/useKeyboardPlay'
 import { useTileInteraction } from '../hooks/useTileInteraction'
-import { alphabeticalOrder, orderRack, shuffledOrder } from '../lib/board'
+import { displayRack, shuffledOrder } from '../lib/board'
 import { KEY_HELP } from '../lib/keyboard'
 import type { CpuDifficulty } from '../lib/contracts'
 import { session } from '../lib/session'
@@ -50,7 +50,8 @@ export function SoloPage() {
   const [resuming, setResuming] = useState(() => session.soloRoom() !== null)
   const [swapTile, setSwapTile] = useState<number | null>(null)
   const [confirmReturnAll, setConfirmReturnAll] = useState(false)
-  const [rackOrder, setRackOrder] = useState<number[]>([])
+  // null = A→Z (the default); a list = the custom order from the last Shuffle.
+  const [rackOrder, setRackOrder] = useState<number[] | null>(null)
   const grid = useRef<GridSurfaceHandle>(null)
   const goButton = useRef<HTMLButtonElement>(null)
   const canGo = !busy && !resuming && room.ready
@@ -112,7 +113,7 @@ export function SoloPage() {
     requestSwap: (id) => setSwapTile(id),
   })
 
-  const rack = useMemo(() => orderRack(board.rack, rackOrder), [board.rack, rackOrder])
+  const rack = useMemo(() => displayRack(board.rack, rackOrder), [board.rack, rackOrder])
   const swapLetter = useMemo(
     () => [...board.rack, ...board.grid].find((t) => t.id === swapTile)?.letter,
     [board, swapTile])
@@ -300,7 +301,7 @@ export function SoloPage() {
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'rack')}
         onRackTap={interaction.tapRack}
         onShuffle={() => setRackOrder(shuffledOrder(rack))}
-        onAlphabetize={() => setRackOrder(alphabeticalOrder(rack))}
+        onAlphabetize={() => setRackOrder(null)}
         onReturnAll={() => setConfirmReturnAll(true)}
         onShowKeys={keyboard.active ? () => keyboard.setShowHelp(true) : undefined}
         emptyHint={playing ? `press ${primary}` : undefined}
@@ -362,7 +363,7 @@ export function SoloPage() {
           results={state.results}
           me={me}
           solo={isSolo}
-          onPlayAgain={() => { setRackOrder([]); void room.startRound() }}
+          onPlayAgain={() => { setRackOrder(null); void room.startRound() }}
           onChangeSettings={changeSettings}
           onHome={quit}
         />

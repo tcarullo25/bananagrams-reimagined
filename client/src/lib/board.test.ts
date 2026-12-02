@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  alphabeticalOrder, applyAction, displayedBoard, extractWords, formatClock, orderRack, shuffledOrder, type Board,
+  alphabeticalOrder, applyAction, displayRack, displayedBoard, extractWords, formatClock, orderRack, shuffledOrder, type Board,
 } from './board'
 
 const board: Board = {
@@ -75,6 +75,14 @@ describe('rack ordering', () => {
     const ids = shuffledOrder(board.rack, () => 0)
     expect([...ids].sort()).toEqual([1, 2, 3])
   })
+})
+
+describe('displayRack', () => {
+  const rack = [{ id: 1, letter: 'T' }, { id: 2, letter: 'A' }, { id: 3, letter: 'C' }, { id: 4, letter: 'A' }]
+  it('sorts A to Z by default, so new tiles slot into place', () =>
+    expect(displayRack(rack, null).map((t) => t.letter).join('')).toBe('AACT'))
+  it('keeps a custom (shuffled) order, appending new tiles', () =>
+    expect(displayRack(rack, [3, 1]).map((t) => t.id)).toEqual([3, 1, 2, 4]))
 })
 
 describe('extractWords', () => {
