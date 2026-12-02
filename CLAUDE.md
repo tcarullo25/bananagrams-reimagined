@@ -312,6 +312,13 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     may rearrange. Also: when a big rack's search budget runs out on long words, the brain retries with
     words of ≤ 5 letters before swapping (a CPU stuck with 36 tiles was swapping itself ever deeper).
 
+49. **Deploy:** multi-stage `Dockerfile` (node builds the client into the server's wwwroot → dotnet
+    publish → aspnet runtime, port 8080, non-root `app` user; data files publish via
+    `CopyToPublishDirectory`). `fly.toml`: one always-on machine (`auto_stop_machines = "off"`,
+    `min_machines_running = 1`) because rooms are in memory; health check `/healthz`. Image tested here by
+    building, running and playing a CPU game against it. In this cloud sandbox `docker build` needs the
+    proxy and CA added (a scratch copy of the Dockerfile did that); the committed one needs nothing.
+
 ## Open questions (for the user)
 
 - DESIGN.md §13 items (name, peeking, Party scoring tuning, hosting, sharing the engine with the client)

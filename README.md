@@ -262,7 +262,45 @@ Server settings live in `src/TileParty.Server/appsettings.json` under `TileParty
 
 To change the server port, set `ASPNETCORE_URLS`, for example `ASPNETCORE_URLS=http://localhost:6000`. If you do that in development mode, also update the proxy target in `client/vite.config.ts`.
 
-## 9. Troubleshooting
+## 9. Deploy it (play with anyone, anywhere)
+
+The repo builds into one container: the React client is compiled into the server, which serves the pages and the game. Rooms live in memory, so run **exactly one** instance.
+
+**Try the container locally** (needs Docker):
+
+```bash
+docker build -t tile-party .
+```
+
+```bash
+docker run -p 8080:8080 tile-party
+```
+
+Then open http://localhost:8080.
+
+**Fly.io** (the config is in `fly.toml`):
+
+1. Install the Fly CLI and sign in: https://fly.io/docs/flyctl/install/ then `fly auth login`.
+2. Pick a unique app name and put it in `fly.toml` (`app = "..."`), or let the next step choose one.
+3. Create the app from the existing config (don't let it overwrite `fly.toml`):
+
+   ```bash
+   fly launch --copy-config --no-deploy
+   ```
+
+4. Deploy:
+
+   ```bash
+   fly deploy
+   ```
+
+5. Open it with `fly open`. Share `https://<your-app>.fly.dev`; the room codes, invite links and TV QR codes use that address automatically.
+
+`fly.toml` keeps one machine running all the time (stopping it would end games in progress) on a small shared VM. Redeploying restarts the server, which ends any games in progress.
+
+Any other host that runs a container and supports WebSockets works the same way: run the image and send traffic to port 8080.
+
+## 10. Troubleshooting
 
 | Problem | Fix |
 |---|---|
