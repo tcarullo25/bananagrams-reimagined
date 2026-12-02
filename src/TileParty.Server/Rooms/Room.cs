@@ -1,0 +1,461 @@
+using System.Threading.Channels;
+using TileParty.Engine;
+using TileParty.Server.Contracts;
+using TileParty.Server.Dictionary;
+
+namespace TileParty.Server.Rooms;
+
+/// <summary>
+/// One game room. Every public operation is queued onto a single-consumer channel, so room and
+/// game state are only ever touched by one task at a time (no locks). After each operation the
+/// queued outbound messages are flushed in order.
+/// </summary>
+public sealed class Room : IAsyncDisposable
+{
+    private readonly Channel<Func<Task>> _queue =
+        Channel.CreateUnbounded<Func<Task>>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly CancellationTokenSource _cts = new();
+    private readonly Task _consumer;
+    private readonly Task _ticker;
+
+    private readonly IRoomPublisher _publisher;
+    private readonly TimeProvider _time;
+    private readonly WordListProvider _words;
+    private readonly TilePartyOptions _options;
+    private readonly Func<ulong> _seedSource;
+
+    private readonly List<Member> _members = new();
+    private readonly List<Func<Task>> _outbox = new();
+    private int _nextPlayerId = 1;
+    private Game? _game;
+    private int _round;
+    private RoundResultsDto? _results;
+
+    public Room(string code, GameModeKind mode, RoomSettingsDto settings, IRoomPublisher publisher,
+        TimeProvider time, WordListProvider words, TilePartyOptions options, Func<ulong> seedSource)
+    {
+        Code = code;
+        Mode = mode;
+        Settings = settings;
+        _publisher = publisher;
+        _time = time;
+        _words = words;
+        _options = options;
+        _seedSource = seedSource;
+        CreatedAt = time.GetUtcNow();
+        EmptySince = CreatedAt;
+        _consumer = Task.Run(ConsumeAsync);
+        _ticker = Task.Run(TickLoopAsync);
+    }
+
+    public string Code { get; }
+    public GameModeKind Mode { get; }
+    public RoomSettingsDto Settings { get; }
+    public DateTimeOffset CreatedAt { get; }
+
+    /// <summary>When the last connection left (null while anyone is connected). Read from any thread.</summary>
+    public DateTimeOffset? EmptySince { get; private set; }
+
+    private string Group => $"room:{Code}";
+    private string TvGroup => $"room:{Code}:tv";
+    private int MaxPlayers => Mode == GameModeKind.Solo ? 1 : 8;
+    private int MinPlayers => Mode == GameModeKind.Solo ? 1 : 2;
+
+    private RoomPhase Phase => _game is null ? RoomPhase.Lobby
+        : _game.State.Phase == GamePhase.Playing ? RoomPhase.Playing : RoomPhase.Ended;
+
+    private Member? Vip => _members.FirstOrDefault(m => m.Role == RoomRole.Player);
+
+    // ---- Public operations (each runs on the room's single consumer) -----------------------------
+
+    public Task<JoinRoomResult> JoinAsync(string connectionId, string name, RoomRole role, string? playerToken) =>
+        RunAsync(() => Join(connectionId, name, role, playerToken));
+
+    public Task LeaveAsync(string connectionId) => RunAsync(() => Leave(connectionId));
+
+    public Task DisconnectAsync(string connectionId) => RunAsync(() => Disconnect(connectionId));
+
+    public Task StartRoundAsync(string connectionId) => RunAsync(() => StartRound(connectionId));
+
+    public Task TickAsync() => RunAsync(Tick);
+
+    /// <summary>Applies a player action and replies with ActionAck / ActionRejected.</summary>
+    public Task ActAsync(string connectionId, string clientActionId, Func<Game, PlayerId, DateTimeOffset, ActionResult> action) =>
+        RunAsync(() => Act(connectionId, clientActionId, action));
+
+    // ---- Queue plumbing ---------------------------------------------------------------------------
+
+    private Task RunAsync(Action work) => RunAsync(() => { work(); return true; });
+
+    private Task<T> RunAsync<T>(Func<T> work)
+    {
+        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var queued = _queue.Writer.TryWrite(async () =>
+        {
+            T result;
+            try
+            {
+                result = work();
+                SyncState();
+                QueueRequestedSnapshots();
+            }
+            catch (Exception ex)
+            {
+                _outbox.Clear();
+                _snapshotRequested = false;
+                tcs.SetException(ex);
+                return;
+            }
+            await FlushAsync();
+            tcs.SetResult(result);
+        });
+        if (!queued) tcs.SetException(new RoomException("This room has closed."));
+        return tcs.Task;
+    }
+
+    private async Task ConsumeAsync()
+    {
+        await foreach (var work in _queue.Reader.ReadAllAsync())
+        {
+            try { await work(); }
+            catch { /* a failed send must not kill the room */ }
+        }
+    }
+
+    private async Task TickLoopAsync()
+    {
+        try
+        {
+            while (!_cts.IsCancellationRequested)
+            {
+                await Task.Delay(_options.TickInterval, _time, _cts.Token);
+                if (_game?.State.Phase == GamePhase.Playing) await TickAsync();
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (RoomException) { }
+    }
+
+    private async Task FlushAsync()
+    {
+        var items = _outbox.ToList();
+        _outbox.Clear();
+        foreach (var send in items)
+        {
+            try { await send(); }
+            catch { /* connection may have gone away mid-send */ }
+        }
+    }
+
+    private void ToConnection(string? connectionId, string method, object? arg)
+    {
+        if (connectionId is null) return;
+        _outbox.Add(() => _publisher.SendToConnectionAsync(connectionId, method, arg));
+    }
+
+    private void ToRoom(string method, object? arg) => _outbox.Add(() => _publisher.SendToGroupAsync(Group, method, arg));
+
+    // ---- Operations -------------------------------------------------------------------------------
+
+    private JoinRoomResult Join(string connectionId, string name, RoomRole role, string? playerToken)
+    {
+        var existing = playerToken is null ? null : _members.Find(m => m.Token == playerToken);
+        if (existing is not null)
+        {
+            // Reconnect: rebind the connection and send a full snapshot.
+            if (existing.ConnectionId is { } old && old != connectionId) RemoveFromGroups(old, existing);
+            existing.ConnectionId = connectionId;
+            existing.DisconnectedAt = null;
+            existing.ResetSent();
+        }
+        else
+        {
+            name = name.Trim();
+            if (name.Length is < 1 or > 16) throw new RoomException("Names must be 1–16 characters.");
+            if (_words.IsOffensiveName(name)) throw new RoomException("Please pick a different name.");
+            if (role == RoomRole.Player && _members.Count(m => m.Role == RoomRole.Player) >= MaxPlayers)
+            {
+                if (Mode == GameModeKind.Solo) throw new RoomException("This room is full.");
+                role = RoomRole.Spectator; // beyond 8 players: watch
+            }
+            existing = new Member(Guid.NewGuid().ToString("N"), name, role, connectionId)
+            {
+                PlayerId = role == RoomRole.Player ? new PlayerId(_nextPlayerId++) : null,
+            };
+            _members.Add(existing);
+        }
+
+        EmptySince = null;
+        _outbox.Add(() => _publisher.AddToGroupAsync(connectionId, Group));
+        if (existing.Role == RoomRole.Host) _outbox.Add(() => _publisher.AddToGroupAsync(connectionId, TvGroup));
+        BroadcastSnapshots();
+        return new JoinRoomResult(existing.Token, existing.PlayerId?.Value);
+    }
+
+    private void Leave(string connectionId)
+    {
+        var member = _members.Find(m => m.ConnectionId == connectionId);
+        if (member is null) return;
+        RemoveFromGroups(connectionId, member);
+        _members.Remove(member);
+        if (member.PlayerId is { } pid && _game?.State.Phase == GamePhase.Playing && IsInRound(pid))
+            _game.RemovePlayer(pid, _time.GetUtcNow());
+        UpdateEmptySince();
+        BroadcastSnapshots();
+    }
+
+    private void Disconnect(string connectionId)
+    {
+        var member = _members.Find(m => m.ConnectionId == connectionId);
+        if (member is null) return;
+        member.ConnectionId = null;
+        member.DisconnectedAt = _time.GetUtcNow();
+        UpdateEmptySince();
+        BroadcastSnapshots();
+    }
+
+    private void StartRound(string connectionId)
+    {
+        var member = _members.Find(m => m.ConnectionId == connectionId) ?? throw new RoomException("You are not in this room.");
+        if (member != Vip) throw new RoomException("Only the VIP can start the round.");
+        if (Phase == RoomPhase.Playing) throw new RoomException("A round is already in progress.");
+        var players = _members.Where(m => m.Role == RoomRole.Player && m.PlayerId is not null).Select(m => m.PlayerId!.Value).ToList();
+        if (players.Count < MinPlayers) throw new RoomException($"Need at least {MinPlayers} players.");
+
+        IGameMode mode = Mode == GameModeKind.Solo ? new SoloMode() : new ClassicMode();
+        var settings = BuildEngineSettings(Settings, _options, players.Count, Mode);
+        IWordList words = Settings.FamilyFilter ? _words.FamilyFiltered : _words.Standard;
+
+        _game = Game.Start(mode, players, settings, words, _seedSource(), _time.GetUtcNow());
+        _round++;
+        _results = null;
+        foreach (var m in _members)
+        {
+            m.ResetSent();
+            var snapshot = BuildSnapshot(m);
+            m.MarkSent(_game);
+            ToConnection(m.ConnectionId, ClientEvents.RoundStarted, snapshot);
+        }
+    }
+
+    private void Act(string connectionId, string clientActionId, Func<Game, PlayerId, DateTimeOffset, ActionResult> action)
+    {
+        var member = _members.Find(m => m.ConnectionId == connectionId);
+        ActionResult result;
+        if (member?.PlayerId is not { } pid) result = ActionResult.Reject(RejectReason.UnknownPlayer);
+        else if (_game is null) result = ActionResult.Reject(RejectReason.WrongPhase);
+        else result = action(_game, pid, _time.GetUtcNow());
+
+        SyncState(); // state updates go out before the ack so the client can drop its pending action cleanly
+        if (result.IsSuccess)
+        {
+            ToConnection(connectionId, ClientEvents.ActionAck, clientActionId);
+        }
+        else
+        {
+            var v = result.Validation;
+            ToConnection(connectionId, ClientEvents.ActionRejected, new ActionRejectedDto(
+                clientActionId, result.Reason.ToString(), v?.InvalidWordTexts ?? [], v?.IsConnected));
+        }
+    }
+
+    private void Tick()
+    {
+        if (_game is null || _game.State.Phase != GamePhase.Playing) return;
+        var now = _time.GetUtcNow();
+        _game.Tick(now);
+        foreach (var m in _members)
+        {
+            if (m.PlayerId is { } pid && m.DisconnectedAt is { } at && now - at >= _options.ReconnectGrace && IsInRound(pid)
+                && _game.State.Phase == GamePhase.Playing)
+            {
+                _game.RemovePlayer(pid, now);
+                BroadcastSnapshots();
+            }
+        }
+    }
+
+    // ---- State sync -------------------------------------------------------------------------------
+
+    /// <summary>Turns engine events into broadcasts and sends each player any rack / grid change.</summary>
+    private void SyncState()
+    {
+        if (_game is null) return;
+        foreach (var e in _game.DrainEvents())
+        {
+            switch (e)
+            {
+                case DrawHappened d: ToRoom(ClientEvents.DrawHappened, new PoolEventDto(d.By.Value, d.PoolCount)); break;
+                case SwapHappened s: ToRoom(ClientEvents.SwapHappened, new PoolEventDto(s.By.Value, s.PoolCount)); break;
+                case PlayerFrozen f: ToRoom(ClientEvents.PlayerFrozen, new PlayerFrozenDto(f.Player.Value, f.Until, f.InvalidWords)); break;
+                case PlayerUnfrozen u: ToRoom(ClientEvents.PlayerUnfrozen, u.Player.Value); break;
+                case PlayerEliminated or PlayerRemoved: BroadcastSnapshots(); break;
+                case RoundEnded r:
+                    _results = BuildResults(r.Results);
+                    ToRoom(ClientEvents.RoundEnded, _results);
+                    BroadcastSnapshots();
+                    break;
+            }
+        }
+
+        foreach (var m in _members)
+        {
+            if (m.ConnectionId is null || m.PlayerId is not { } pid) continue;
+            var player = _game.State.FindPlayer(pid);
+            if (player is null) continue;
+            var rackSig = string.Join(',', player.Rack.Tiles.Select(t => t.Id.Value));
+            if (rackSig != m.SentRack)
+            {
+                m.SentRack = rackSig;
+                ToConnection(m.ConnectionId, ClientEvents.RackChanged, RackDto(player));
+            }
+            var grid = _game.State.GridOf(player);
+            if (grid.Version != m.SentGridVersion)
+            {
+                m.SentGridVersion = grid.Version;
+                ToConnection(m.ConnectionId, ClientEvents.GridChanged, new GridChangedDto(player.Owner.Value, grid.Version, GridDto(grid)));
+            }
+        }
+    }
+
+    /// <summary>Requests a fresh RoomSnapshot for every connected member at the end of this command.</summary>
+    private void BroadcastSnapshots() => _snapshotRequested = true;
+
+    private bool _snapshotRequested;
+
+    private void QueueRequestedSnapshots()
+    {
+        if (!_snapshotRequested) return;
+        _snapshotRequested = false;
+        foreach (var m in _members)
+            if (m.ConnectionId is not null) ToConnection(m.ConnectionId, ClientEvents.RoomSnapshot, BuildSnapshot(m));
+    }
+
+    // ---- DTO builders -----------------------------------------------------------------------------
+
+    public RoomSnapshotDto BuildSnapshot(Member m)
+    {
+        GameDto? game = null;
+        if (_game is not null)
+        {
+            var player = m.PlayerId is { } pid ? _game.State.FindPlayer(pid) : null;
+            var grid = player is null ? null : _game.State.GridOf(player);
+            game = new GameDto(_round, _game.State.StartedAt, _game.State.Pool.Count,
+                player is null ? null : RackDto(player),
+                grid is null ? null : GridDto(grid),
+                grid?.Version ?? 0,
+                player?.FrozenUntil);
+        }
+        var players = _members.Where(x => x.Role == RoomRole.Player && x.PlayerId is not null).Select(x =>
+        {
+            var p = _game?.State.FindPlayer(x.PlayerId!.Value);
+            return new PlayerDto(x.PlayerId!.Value.Value, x.Name, x == Vip, x.ConnectionId is not null,
+                p?.Status.ToString() ?? "Waiting", p?.Rack.Count ?? 0, p is null ? 0 : _game!.State.GridOf(p).Count);
+        }).ToList();
+        return new RoomSnapshotDto(Code, Mode, Phase, Settings with { TestTiles = null },
+            new YouDto(m.PlayerId?.Value, m.Role, m == Vip), players, game, _results, _time.GetUtcNow());
+    }
+
+    private RoundResultsDto BuildResults(RoundResults r)
+    {
+        string NameOf(PlayerId id) => _members.Find(m => m.PlayerId == id)?.Name ?? "Player";
+        var winnerGrid = r.Winner is { } w && _game!.State.Grids.TryGetValue(w, out var g) ? GridDto(g) : [];
+        var longestPlayer = r.LongestWord is { } lw ? _game!.State.Players.FirstOrDefault(p => p.Owner == lw.Owner) : null;
+        return new RoundResultsDto(
+            _round,
+            r.WinningPlayer?.Value,
+            r.WinningPlayer is { } wp ? NameOf(wp) : null,
+            winnerGrid,
+            r.WinningWords.Select(x => new WordDto(x.Text, x.Direction.ToString(), x.Cells.Select(c => new CellDto(c.X, c.Y)).ToList())).ToList(),
+            r.TilesRemaining.Select(kv => new TilesRemainingDto(kv.Key.Value, NameOf(kv.Key), kv.Value)).ToList(),
+            r.LongestWord is { } l ? new LongestWordDto(l.Word, longestPlayer?.Id.Value, longestPlayer is null ? null : NameOf(longestPlayer.Id)) : null,
+            r.FastestDraw is { } f ? new FastestDrawDto(f.Player.Value, NameOf(f.Player), f.Duration.TotalSeconds) : null,
+            r.Elapsed.TotalSeconds);
+    }
+
+    private static IReadOnlyList<TileDto> RackDto(PlayerState p) =>
+        p.Rack.Tiles.Select(t => new TileDto(t.Id.Value, t.Letter.ToString())).ToList();
+
+    private static IReadOnlyList<PlacedTileDto> GridDto(Grid g) =>
+        g.Cells.OrderBy(c => c.Key.Y).ThenBy(c => c.Key.X)
+            .Select(c => new PlacedTileDto(c.Value.Id.Value, c.Value.Letter.ToString(), c.Key.X, c.Key.Y)).ToList();
+
+    // ---- Helpers ----------------------------------------------------------------------------------
+
+    public static GameSettings BuildEngineSettings(RoomSettingsDto dto, TilePartyOptions options, int players, GameModeKind mode)
+    {
+        TileSetDefinition tileSet;
+        int? hand = dto.HandSize;
+        if (dto.TestTiles is { Length: > 0 } test)
+        {
+            if (!options.AllowTestTiles) throw new RoomException("Test tile sets are disabled.");
+            var letters = test.ToUpperInvariant().Where(char.IsAsciiLetterUpper).ToList();
+            tileSet = new TileSetDefinition("Test", letters.GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count()));
+            hand ??= Math.Max(GameSettings.MinHandSize, letters.Count / players);
+        }
+        else
+        {
+            tileSet = dto.TileSet == "Double" ? TileSetDefinition.Double : TileSetDefinition.Standard;
+            if (mode == GameModeKind.Solo && hand is { } h && h < 11)
+                throw new RoomException("Solo hands are 11–30 tiles.");
+        }
+
+        var settings = new GameSettings
+        {
+            TileSet = tileSet,
+            StartingHandSize = hand,
+            DonePenalty = dto.DonePenalty == "Strict" ? DonePenaltyKind.Strict : DonePenaltyKind.PartyFreeze,
+            FreezeDuration = TimeSpan.FromSeconds(dto.FreezeSeconds),
+        };
+        try { settings.Validate(players); }
+        catch (ArgumentException ex) { throw new RoomException(ex.Message); }
+        return settings;
+    }
+
+    private bool IsInRound(PlayerId pid) => _game?.State.FindPlayer(pid) is { IsActive: true };
+
+    private void UpdateEmptySince()
+    {
+        if (_members.All(m => m.ConnectionId is null)) EmptySince ??= _time.GetUtcNow();
+        else EmptySince = null;
+    }
+
+    private void RemoveFromGroups(string connectionId, Member m)
+    {
+        _outbox.Add(() => _publisher.RemoveFromGroupAsync(connectionId, Group));
+        if (m.Role == RoomRole.Host) _outbox.Add(() => _publisher.RemoveFromGroupAsync(connectionId, TvGroup));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _queue.Writer.TryComplete();
+        await _cts.CancelAsync();
+        try { await Task.WhenAll(_consumer, _ticker); } catch { }
+        _cts.Dispose();
+    }
+
+    public sealed class Member(string token, string name, RoomRole role, string? connectionId)
+    {
+        public string Token { get; } = token;
+        public string Name { get; } = name;
+        public RoomRole Role { get; } = role;
+        public PlayerId? PlayerId { get; init; }
+        public string? ConnectionId { get; set; } = connectionId;
+        public DateTimeOffset? DisconnectedAt { get; set; }
+        internal string? SentRack { get; set; }
+        internal int SentGridVersion { get; set; } = -1;
+
+        internal void ResetSent()
+        {
+            SentRack = null;
+            SentGridVersion = -1;
+        }
+
+        internal void MarkSent(Game game)
+        {
+            if (PlayerId is not { } pid || game.State.FindPlayer(pid) is not { } p) return;
+            SentRack = string.Join(',', p.Rack.Tiles.Select(t => t.Id.Value));
+            SentGridVersion = game.State.GridOf(p).Version;
+        }
+    }
+}

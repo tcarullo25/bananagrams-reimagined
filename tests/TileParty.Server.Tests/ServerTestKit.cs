@@ -1,0 +1,59 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+using TileParty.Server;
+using TileParty.Server.Contracts;
+using TileParty.Server.Dictionary;
+using TileParty.Server.Rooms;
+
+namespace TileParty.Server.Tests;
+
+public sealed record Sent(string Target, string Method, object? Arg);
+
+public sealed class RecordingPublisher : IRoomPublisher
+{
+    public ConcurrentQueue<Sent> Messages { get; } = new();
+
+    public Task SendToConnectionAsync(string connectionId, string method, object? arg) { Messages.Enqueue(new(connectionId, method, arg)); return Task.CompletedTask; }
+    public Task SendToGroupAsync(string group, string method, object? arg) { Messages.Enqueue(new(group, method, arg)); return Task.CompletedTask; }
+    public Task AddToGroupAsync(string connectionId, string group) => Task.CompletedTask;
+    public Task RemoveFromGroupAsync(string connectionId, string group) => Task.CompletedTask;
+
+    public List<Sent> To(string target) => Messages.Where(m => m.Target == target).ToList();
+    public List<T> Of<T>(string target, string method) => To(target).Where(m => m.Method == method).Select(m => (T)m.Arg!).ToList();
+    public T Last<T>(string target, string method) => Of<T>(target, method).Last();
+    public void Clear() => Messages.Clear();
+}
+
+public static class ServerTestKit
+{
+    private static readonly Lazy<WordListProvider> SharedWords = new(() => Words(null));
+
+    public static WordListProvider Words(string? dataDir)
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(dataDir is null ? [] : [new("TileParty:DataDirectory", dataDir)])
+            .Build();
+        return new WordListProvider(config, NullLogger<WordListProvider>.Instance);
+    }
+
+    public static WordListProvider SharedWordList => SharedWords.Value;
+
+    public static TilePartyOptions Options(bool allowTestTiles = true) => new() { AllowTestTiles = allowTestTiles };
+
+    public static (Room Room, RecordingPublisher Pub, FakeTimeProvider Time) NewRoom(
+        GameModeKind mode = GameModeKind.Solo, RoomSettingsDto? settings = null, TilePartyOptions? options = null)
+    {
+        var pub = new RecordingPublisher();
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var room = new Room("BCDF", mode, settings ?? new RoomSettingsDto(), pub, time, SharedWordList,
+            options ?? Options(), () => 42UL);
+        return (room, pub, time);
+    }
+
+    public static RoomManager NewManager(FakeTimeProvider time) =>
+        new(new RecordingPublisher(), time, SharedWordList, Microsoft.Extensions.Options.Options.Create(Options()),
+            NullLogger<RoomManager>.Instance);
+}

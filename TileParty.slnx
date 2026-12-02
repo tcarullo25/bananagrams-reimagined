@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/TileParty.Engine/TileParty.Engine.csproj" />
+    <Project Path="src/TileParty.Server/TileParty.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TileParty.Engine.Tests/TileParty.Engine.Tests.csproj" />
+    <Project Path="tests/TileParty.Server.Tests/TileParty.Server.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,73 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Options;
+using TileParty.Server.Contracts;
+using TileParty.Server.Dictionary;
+
+namespace TileParty.Server.Rooms;
+
+public sealed class RoomManager(
+    IRoomPublisher publisher, TimeProvider time, WordListProvider words, IOptions<TilePartyOptions> options,
+    ILogger<RoomManager> logger)
+{
+    private readonly ConcurrentDictionary<string, Room> _rooms = new();
+    private readonly ConcurrentDictionary<string, string> _connectionRooms = new();
+    private readonly Random _codeRng = new();
+    private readonly object _codeLock = new();
+
+    public int Count => _rooms.Count;
+
+    public Room Create(GameModeKind mode, RoomSettingsDto settings)
+    {
+        // Validate settings up front so a bad request never creates a room.
+        Room.BuildEngineSettings(settings, options.Value, mode == GameModeKind.Solo ? 1 : 2, mode);
+        for (int attempt = 0; attempt < 100; attempt++)
+        {
+            string code;
+            lock (_codeLock) code = RoomCodes.Generate(_codeRng);
+            if (_rooms.ContainsKey(code)) continue;
+            var room = new Room(code, mode, settings, publisher, time, words, options.Value,
+                () => (ulong)Random.Shared.NextInt64());
+            if (_rooms.TryAdd(code, room))
+            {
+                logger.LogInformation("Created {Mode} room {Code}", mode, code);
+                return room;
+            }
+            _ = room.DisposeAsync();
+        }
+        throw new RoomException("Could not allocate a room code. Try again.");
+    }
+
+    public Room? Get(string? code) => RoomCodes.Normalize(code) is { } c && _rooms.TryGetValue(c, out var r) ? r : null;
+
+    public void Track(string connectionId, string code) => _connectionRooms[connectionId] = code;
+    public void Untrack(string connectionId) => _connectionRooms.TryRemove(connectionId, out _);
+
+    public Room? ForConnection(string connectionId) =>
+        _connectionRooms.TryGetValue(connectionId, out var code) ? Get(code) : null;
+
+    /// <summary>Removes rooms empty for 30 min, or older than 4 h (DESIGN.md §8.3).</summary>
+    public async Task SweepAsync()
+    {
+        var now = time.GetUtcNow();
+        var o = options.Value;
+        foreach (var (code, room) in _rooms)
+        {
+            bool expired = now - room.CreatedAt >= o.MaxRoomLifetime
+                || (room.EmptySince is { } empty && now - empty >= o.EmptyRoomLifetime);
+            if (!expired || !_rooms.TryRemove(code, out _)) continue;
+            foreach (var (conn, c) in _connectionRooms)
+                if (c == code) _connectionRooms.TryRemove(conn, out _);
+            await room.DisposeAsync();
+            logger.LogInformation("Removed room {Code}", code);
+        }
+    }
+}
+
+public sealed class RoomSweeper(RoomManager rooms, TimeProvider time) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);
+        while (await timer.WaitForNextTickAsync(stoppingToken)) await rooms.SweepAsync();
+    }
+}

@@ -1,0 +1,83 @@
+using Microsoft.AspNetCore.SignalR;
+using TileParty.Engine;
+using TileParty.Server.Contracts;
+using TileParty.Server.Rooms;
+
+namespace TileParty.Server.Hubs;
+
+/// <summary>
+/// Thin adapter: every call becomes a command on the caller's room. Client → server contract is
+/// DESIGN.md §8.5; RoomException becomes a HubException the client can show.
+/// </summary>
+public sealed class GameHub(RoomManager rooms) : Hub
+{
+    public Task<CreateRoomResult> CreateRoom(GameModeKind mode, RoomSettingsDto? settings) => Guard(() =>
+    {
+        if (mode != GameModeKind.Solo) throw new RoomException($"{mode} rooms aren't available yet.");
+        var room = rooms.Create(mode, settings ?? new RoomSettingsDto());
+        return Task.FromResult(new CreateRoomResult(room.Code));
+    });
+
+    public Task<JoinRoomResult> JoinRoom(string code, string name, RoomRole role, string? playerToken) => Guard(async () =>
+    {
+        var room = rooms.Get(code) ?? throw new RoomException("No room with that code.");
+        if (rooms.ForConnection(Context.ConnectionId) is { } current && current != room)
+            await current.LeaveAsync(Context.ConnectionId);
+        var result = await room.JoinAsync(Context.ConnectionId, name, role, playerToken);
+        rooms.Track(Context.ConnectionId, room.Code);
+        return result;
+    });
+
+    public Task StartRound() => Guard(() => Current().StartRoundAsync(Context.ConnectionId));
+
+    public Task PlaceTile(string clientActionId, int tileId, int x, int y) =>
+        Act(clientActionId, (g, p, now) => g.PlaceTile(p, new TileId(tileId), new Cell(x, y), now));
+
+    public Task MoveTile(string clientActionId, int tileId, int x, int y) =>
+        Act(clientActionId, (g, p, now) => g.MoveTile(p, new TileId(tileId), new Cell(x, y), now));
+
+    public Task ReturnTile(string clientActionId, int tileId) =>
+        Act(clientActionId, (g, p, now) => g.ReturnTile(p, new TileId(tileId), now));
+
+    public Task MoveTiles(string clientActionId, TileMoveDto[] moves) =>
+        Act(clientActionId, (g, p, now) => g.MoveTiles(p, moves.Select(m => (new TileId(m.TileId), new Cell(m.X, m.Y))).ToList(), now));
+
+    public Task Draw(string clientActionId) => Act(clientActionId, (g, p, now) => g.Draw(p, now));
+
+    public Task Swap(string clientActionId, int tileId) => Act(clientActionId, (g, p, now) => g.Swap(p, new TileId(tileId), now));
+
+    public Task Done(string clientActionId) => Act(clientActionId, (g, p, now) => g.Done(p, now));
+
+    public Task LeaveRoom() => Guard(async () =>
+    {
+        if (rooms.ForConnection(Context.ConnectionId) is { } room) await room.LeaveAsync(Context.ConnectionId);
+        rooms.Untrack(Context.ConnectionId);
+    });
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        if (rooms.ForConnection(Context.ConnectionId) is { } room)
+        {
+            try { await room.DisconnectAsync(Context.ConnectionId); } catch (RoomException) { }
+        }
+        rooms.Untrack(Context.ConnectionId);
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    private Task Act(string clientActionId, Func<Game, PlayerId, DateTimeOffset, ActionResult> action) =>
+        Guard(() => Current().ActAsync(Context.ConnectionId, clientActionId, action));
+
+    private Room Current() => rooms.ForConnection(Context.ConnectionId) ?? throw new RoomException("Join a room first.");
+
+    private static async Task Guard(Func<Task> work)
+    {
+        try { await work(); }
+        catch (RoomException ex) { throw new HubException(ex.Message); }
+    }
+
+    private static async Task<T> Guard<T>(Func<Task<T>> work)
+    {
+        try { return await work(); }
+        catch (RoomException ex) { throw new HubException(ex.Message); }
+    }
+}
