@@ -463,7 +463,7 @@
   .tp-token[data-state="disabled"] .tp-token__face::before { border-style: dashed; border-color: rgb(244 231 200 / 0.16); }
 
   /* Busy: "Checking", with three dots that tick (static under reduced motion). */
-  .tp-token[data-state="busy"] .tp-token__label { display: inline-flex; align-items: baseline; white-space: nowrap; font-size: 24px; }
+  .tp-token[data-state="busy"] .tp-token__label { display: inline-flex; align-items: baseline; white-space: nowrap; font-size: 21px; }
   .tp-token__dots { display: inline-flex; gap: 3px; margin-left: 3px; }
   .tp-token__dots i {
     width: 5px; height: 5px; border-radius: 50%;
