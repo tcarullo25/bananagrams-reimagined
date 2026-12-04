@@ -4,7 +4,7 @@ test('race a Hard CPU from the landing page; an idle human loses', async ({ page
   // Under the default 3-letter minimum a CPU needs ~30 s at test speed to empty the pool.
   test.setTimeout(120_000)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Play alone' }).click()
+  await page.getByRole('button', { name: 'Play solo' }).click()
   await page.getByRole('link', { name: /Race the CPU/ }).click()
   await expect(page.getByRole('radio', { name: /Race the CPU/ })).toHaveAttribute('aria-checked', 'true')
   await page.getByRole('button', { name: /^Hard/ }).click()

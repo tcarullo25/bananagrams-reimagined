@@ -129,7 +129,7 @@ export function SoloPage() {
         disabled={!canGo}
         className="mt-8 w-full max-w-xs"
       />
-      <Button variant="ghost" onClick={() => navigate('/?play=alone')} className="mt-3">Back</Button>
+      <Button variant="ghost" onClick={() => navigate('/?play=solo')} className="mt-3">Back</Button>
       <RoomOverlays room={room} />
     </Page>
   )

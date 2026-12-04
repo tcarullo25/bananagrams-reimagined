@@ -10,7 +10,7 @@ async function cellCenter(page: Page, k: number) {
 test('finish a Solitaire game, see the score and find it on the leaderboard', async ({ page }, info) => {
   const name = `Tess ${info.project.name}`.slice(0, 16)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Play alone' }).click()
+  await page.getByRole('button', { name: 'Play solo' }).click()
   await page.getByRole('link', { name: 'Solitaire' }).click()
   await expect(page.getByRole('radio', { name: '🏆 Solitaire' })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByTestId('scoring-rules')).toContainText('Score = speed × word length − penalties')

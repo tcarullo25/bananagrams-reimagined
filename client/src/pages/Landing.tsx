@@ -2,13 +2,13 @@ import { Link, useSearchParams } from 'react-router'
 import { Page } from '../components/Page'
 import { Button, Tile } from '../design'
 
-type Menu = 'alone' | 'friends'
+type Menu = 'solo' | 'friends'
 
 interface Choice { to: string; icon: string; title: string; text: string }
 
 const CHOICES: Record<Menu, { heading: string; choices: Choice[] }> = {
-  alone: {
-    heading: 'Play alone',
+  solo: {
+    heading: 'Play solo',
     choices: [
       { to: '/solo', icon: '⏱', title: 'Beat the clock', text: 'Use every tile in one crossword, fast.' },
       { to: '/solo?vs=cpu', icon: '🤖', title: 'Race the CPU', text: 'Same pool, same rules, 1–3 computer players.' },
@@ -25,13 +25,13 @@ const CHOICES: Record<Menu, { heading: string; choices: Choice[] }> = {
 }
 
 /**
- * Home: two big choices (alone or with friends), each opening its short list of ways to play.
- * The open list lives in the URL (?play=alone), so the browser's Back button closes it.
+ * Home: two big choices (solo or with friends), each opening its short list of ways to play.
+ * The open list lives in the URL (?play=solo), so the browser's Back button closes it.
  */
 export function Landing() {
   const [params, setParams] = useSearchParams()
   const play = params.get('play')
-  const menu: Menu | null = play === 'alone' || play === 'friends' ? play : null
+  const menu: Menu | null = play === 'solo' || play === 'friends' ? play : null
 
   return (
     <Page>
@@ -48,7 +48,7 @@ export function Landing() {
             Grab a rack of letters and race to build a crossword from every one.
           </p>
           <nav className="mt-10 grid w-full max-w-xs gap-3" aria-label="Play">
-            <Button variant="primary" size="lg" onClick={() => setParams({ play: 'alone' })}>Play alone</Button>
+            <Button variant="primary" size="lg" onClick={() => setParams({ play: 'solo' })}>Play solo</Button>
             <Button size="lg" onClick={() => setParams({ play: 'friends' })}>Play with friends</Button>
           </nav>
         </>

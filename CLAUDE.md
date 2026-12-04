@@ -1,6 +1,7 @@
 # CLAUDE.md
 
-Working notes for Claude Code. `DESIGN.md` is the spec; this file summarizes it and records decisions.
+Working notes for Claude Code. `DESIGN.md` is the spec; this file summarizes it and records decisions. `CODE-RULES.md` is the
+rule book for how code is shaped.
 
 ## Project in one paragraph
 
@@ -17,6 +18,13 @@ Build new UI from those primitives; move existing screens over by following `MIG
 restyling, keep the attributes the e2e tests and drag/drop rely on: `data-testid`, `data-drop`,
 `data-tile`, `data-letter`, and the button names GO!, DRAW!, DONE!, SWAP, "Play again". If DONE! gets a
 sub-line or busy state, give it `aria-label="DONE!"`.
+
+## Code rules (mandatory)
+
+**Read `CODE-RULES.md` before writing code and follow it.** It sets where code goes, size limits,
+encapsulation, no third copies, pure logic before wiring, refactors that don't change behaviour, how
+screens are organised, and the definition of done. A change that breaks a rule needs a reason in its
+commit message and in the decisions log below.
 
 ## Ground rules (from DESIGN.md)
 
@@ -349,8 +357,8 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     `RoomRules`, `RoomMembers`, `RoomDtos`, `PartyScoreboard`, `TvGridThrottle`; `GameState` owns round
     transitions (`EndRound`, `ReturnAllTilesToPool`, `EndIfNoActivePlayers`). Client: event wiring, play rules
     and the setup model moved out of components; shared `Page`/`TextField`/`RoomOverlays`/`Segmented`.
-52. **Home is two choices** (user request): "Play alone" / "Play with friends", each opening its list of ways to
-    play; the open list is `/?play=alone|friends` so Back closes it, and /solo and /join's Back return there.
+52. **Home is two choices** (user request): "Play solo" / "Play with friends", each opening its list of ways to
+    play; the open list is `/?play=solo|friends` so Back closes it, and /solo and /join's Back return there.
     Setup forms show the shaping choices first and the rest behind "More options" (open for non-VIP viewers).
 
 ## Open questions (for the user)

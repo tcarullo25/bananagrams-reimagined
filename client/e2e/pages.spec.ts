@@ -45,11 +45,11 @@ test('unknown pages say so', async ({ page }) => {
 
 test('home starts with two choices, each opening its ways to play', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('navigation', { name: 'Play' }).getByRole('button')).toHaveText(['Play alone', 'Play with friends'])
+  await expect(page.getByRole('navigation', { name: 'Play' }).getByRole('button')).toHaveText(['Play solo', 'Play with friends'])
   await expect(page.getByRole('link', { name: /Race the CPU/ })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Play alone' }).click()
-  await expect(page.getByRole('navigation', { name: 'Play alone' }).getByRole('link')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Play solo' }).click()
+  await expect(page.getByRole('navigation', { name: 'Play solo' }).getByRole('link')).toHaveCount(3)
   await page.goBack() // the open menu is in the URL, so Back closes it
   await expect(page.getByRole('button', { name: 'Play with friends' })).toBeVisible()
 
