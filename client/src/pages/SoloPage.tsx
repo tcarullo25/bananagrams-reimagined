@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { ConnectionBanner } from '../components/ConnectionBanner'
 import { GameScreen } from '../components/GameScreen'
+import { Page, RoomOverlays, TextField } from '../components/Page'
 import { ResultsButton } from '../components/ResultsView'
-import { SettingsForm, defaultSetup, toRoomSettings, type SetupKind, type SetupSettings } from '../components/SettingsForm'
-import { Toast } from '../components/Toast'
-import { ActionToken, Button, TableSurface } from '../design'
+import { Segmented } from '../components/Segmented'
+import { SettingsForm } from '../components/SettingsForm'
+import { defaultSetup, toRoomSettings, type SetupKind, type SetupSettings } from '../lib/setupSettings'
+import { ActionToken, Button } from '../design'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { session } from '../lib/session'
 
 const PLAYER_NAME = 'You'
 
 type Kind = 'clock' | 'cpu' | 'solitaire'
-const KINDS: [Kind, string][] = [['clock', '⏱ Beat the clock'], ['cpu', '🤖 Race the CPU'], ['solitaire', '🏆 Solitaire']]
+const KINDS: readonly (readonly [Kind, string])[] = [['clock', '⏱ Beat the clock'], ['cpu', '🤖 Race the CPU'], ['solitaire', '🏆 Solitaire']]
 
 /**
  * Single player: beat the clock (Solo), race 1–3 CPUs (a Classic room with CPU players), or
@@ -102,17 +103,10 @@ export function SoloPage() {
   }
 
   return (
-    <TableSurface className="min-h-dvh flex flex-col items-center justify-center-safe p-6">
+    <Page>
       <h1 className="tp-display text-4xl">Single player</h1>
-      <div className="mt-6 grid w-full max-w-xs grid-cols-3 gap-1 rounded-xl bg-black/25 p-1" role="radiogroup" aria-label="Opponent">
-        {KINDS.map(([value, label]) => (
-          <button key={value} type="button" role="radio" aria-checked={kind === value}
-            onClick={() => setKind(value)}
-            className={`rounded-lg px-1 py-2 text-sm leading-tight font-bold ${kind === value ? 'bg-tile text-ink' : ''}`}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <Segmented label="Opponent" className="mt-6 w-full max-w-xs" itemClassName="px-1 py-2 text-sm leading-tight"
+        options={KINDS} value={kind} onChange={setKind} />
 
       <p className="mt-4 mb-6 max-w-xs text-center opacity-80">
         {kind === 'clock'
@@ -135,10 +129,9 @@ export function SoloPage() {
         disabled={!canGo}
         className="mt-8 w-full max-w-xs"
       />
-      <Button variant="ghost" onClick={() => navigate('/')} className="mt-3">Back</Button>
-      <ConnectionBanner status={room.status} />
-      <Toast toast={room.toast} onClear={room.clearToast} />
-    </TableSurface>
+      <Button variant="ghost" onClick={() => navigate('/?play=alone')} className="mt-3">Back</Button>
+      <RoomOverlays room={room} />
+    </Page>
   )
 }
 
@@ -146,11 +139,8 @@ export function SoloPage() {
 function SolitaireSetup({ name, onName }: { name: string; onName: (v: string) => void }) {
   return (
     <div className="grid w-full max-w-xs gap-4">
-      <label className="grid gap-1.5">
-        <span className="font-semibold">Name for the leaderboard</span>
-        <input value={name} maxLength={16} onChange={(e) => onName(e.target.value)} placeholder="Your name" autoComplete="nickname"
-          className="w-full min-w-0 rounded-xl bg-tile px-4 py-3 text-lg font-semibold text-ink outline-none ring-action focus:ring-4" />
-      </label>
+      <TextField label="Name for the leaderboard" value={name} maxLength={16} onChange={(e) => onName(e.target.value)}
+        placeholder="Your name" autoComplete="nickname" />
       <div className="rounded-xl bg-black/25 p-3 text-sm" data-testid="scoring-rules">
         <p className="font-bold">Score = speed × word length − penalties</p>
         <ul className="mt-1 grid gap-0.5 opacity-85">

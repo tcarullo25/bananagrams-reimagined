@@ -20,7 +20,7 @@ public sealed class RoomManager(
     public Room Create(GameModeKind mode, RoomSettingsDto settings)
     {
         // Validate settings up front so a bad request never creates a room.
-        Room.BuildEngineSettings(settings, options.Value, mode is GameModeKind.Solo or GameModeKind.Solitaire ? 1 : 2, mode);
+        RoomRules.BuildEngineSettings(settings, options.Value, RoomRules.MinPlayers(mode), mode);
         for (int attempt = 0; attempt < 100; attempt++)
         {
             string code;

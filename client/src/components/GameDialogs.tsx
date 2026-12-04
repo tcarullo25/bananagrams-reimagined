@@ -1,0 +1,61 @@
+import { Dialog, DialogButton } from './Dialog'
+import { KEY_HELP } from '../lib/keyboard'
+
+/** One cancel + one confirm: the shape of every in-game confirmation. */
+function ConfirmDialog({ title, confirm, onConfirm, onCancel, children }: {
+  title: string
+  confirm: string
+  onConfirm: () => void
+  onCancel: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <Dialog
+      title={title}
+      onCancel={onCancel}
+      actions={<>
+        <DialogButton onClick={onCancel}>Cancel</DialogButton>
+        <DialogButton primary onClick={onConfirm}>{confirm}</DialogButton>
+      </>}
+    >
+      {children}
+    </Dialog>
+  )
+}
+
+export function SwapDialog({ letter, onSwap, onCancel }: { letter: string; onSwap: () => void; onCancel: () => void }) {
+  return (
+    <ConfirmDialog title={`Swap ${letter}?`} confirm="Swap for 3" onConfirm={onSwap} onCancel={onCancel}>
+      It goes back in the pool and you get 3 random tiles.
+    </ConfirmDialog>
+  )
+}
+
+export function ReturnAllDialog({ onReturnAll, onCancel }: { onReturnAll: () => void; onCancel: () => void }) {
+  return (
+    <ConfirmDialog title="Return all tiles?" confirm="Return all" onConfirm={onReturnAll} onCancel={onCancel}>
+      Every tile on your grid goes back to your rack.
+    </ConfirmDialog>
+  )
+}
+
+export function KeyHelpDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog
+      title="Keyboard shortcuts"
+      onCancel={onClose}
+      actions={<DialogButton primary onClick={onClose}>Got it</DialogButton>}
+    >
+      <table className="w-full text-sm" data-testid="key-help">
+        <tbody>
+          {KEY_HELP.map(([k, what]) => (
+            <tr key={k} className="border-t border-current/15">
+              <td className="whitespace-nowrap py-1.5 pr-3 font-bold">{k}</td>
+              <td className="py-1.5 opacity-80">{what}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Dialog>
+  )
+}

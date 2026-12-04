@@ -58,6 +58,7 @@ test('2v2 teams: shared grid, conflicts, pings, team win', async ({ browser }) =
   await expect(maya.getByTestId('lobby-team-1')).toContainText('Leo')
   await expect(maya.getByTestId('lobby-team-1')).toContainText('Maya')
   await expect(ada.getByTestId('lobby-team-2')).toContainText('Sam')
+  await maya.getByRole('button', { name: 'More options' }).click()
   await maya.getByRole('slider', { name: 'Starting tiles' }).focus()
   await maya.keyboard.press('Home')
   await maya.getByRole('button', { name: /^2 letters/ }).click()

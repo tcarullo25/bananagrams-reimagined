@@ -142,5 +142,5 @@ public class PartyTests
 
     [Fact]
     public void Points_to_win_must_be_5_to_30() =>
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { PointsToWin = 40 }, Options(), 2, GameModeKind.Party));
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { PointsToWin = 40 }, Options(), 2, GameModeKind.Party));
 }

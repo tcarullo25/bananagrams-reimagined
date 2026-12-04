@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { haptics, sound, TableSurface } from '../design'
+import { Page, TextField } from '../components/Page'
+import { haptics, sound } from '../design'
 import { session } from '../lib/session'
 
 /** Device settings (this phone or computer only): name, sound, vibration. */
@@ -10,24 +11,20 @@ export function SettingsPage() {
   const [name, setName] = useState(() => session.name() ?? '')
 
   return (
-    <TableSurface className="min-h-dvh flex flex-col items-center justify-center-safe p-6">
+    <Page>
       <h1 className="tp-display text-4xl">Settings</h1>
       <p className="mt-2 opacity-80">These apply to this device only.</p>
       <div className="mt-8 grid w-full max-w-xs gap-6">
-        <label className="grid gap-1.5">
-          <span className="font-semibold">Your name</span>
-          <input value={name} maxLength={16} onChange={(e) => setName(e.target.value)}
-            onBlur={() => { if (name.trim()) session.saveName(name.trim()) }}
-            className="w-full min-w-0 rounded-xl bg-tile px-4 py-3 text-lg font-semibold text-ink outline-none ring-action focus:ring-4" />
-          <span className="text-xs opacity-70">Used when you join a room.</span>
-        </label>
+        <TextField label="Your name" value={name} maxLength={16} onChange={(e) => setName(e.target.value)}
+          onBlur={() => { if (name.trim()) session.saveName(name.trim()) }}
+          hint={<span className="text-xs opacity-70">Used when you join a room.</span>} />
         <Toggle label="Sound effects" on={soundOn}
           onChange={(v) => { sound.setEnabled(v); setSoundOn(v); if (v) sound.play('clack') }} />
         <Toggle label="Vibration" on={hapticsOn} note={haptics.supported() ? undefined : "This device can't vibrate."}
           onChange={(v) => { haptics.setEnabled(v); setHapticsOn(v); if (v) haptics.play('place') }} />
       </div>
       <Link to="/" className="tp-button mt-10" data-variant="ghost">Done</Link>
-    </TableSurface>
+    </Page>
   )
 }
 

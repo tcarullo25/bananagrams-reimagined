@@ -33,7 +33,7 @@ public sealed class SolitaireMode : ClassicMode
             player.InvalidDoneGridVersion = grid.Version;
             return ActionResult.Reject(RejectReason.InvalidGrid, validation);
         }
-        Game.EndRound(state, player.Owner, player.Id, now);
+        state.EndRound(player.Owner, player.Id, now);
         return ActionResult.Ok with { Validation = validation };
     }
 }

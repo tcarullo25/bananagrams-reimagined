@@ -17,7 +17,7 @@ public class ClassicMode : IGameMode
     {
         if (!player.Rack.IsEmpty) return ActionResult.Reject(RejectReason.RackNotEmpty);
         if (state.Pool.Count < ParticipantCount(state)) return ActionResult.Reject(RejectReason.PoolTooSmall);
-        var validation = GridValidator.Validate(state.GridOf(player), state.Words);
+        var validation = state.ValidateGridOf(player);
         return validation.IsValid ? ActionResult.Ok with { Validation = validation }
                                   : ActionResult.Reject(RejectReason.InvalidGrid, validation);
     }
@@ -81,17 +81,17 @@ public class ClassicMode : IGameMode
         var validation = GridValidator.Validate(grid, state.Words);
         if (validation.IsValid)
         {
-            Game.EndRound(state, player.Owner, player.Id, now);
+            state.EndRound(player.Owner, player.Id, now);
             return ActionResult.Ok with { Validation = validation };
         }
 
         // Invalid Done: the action is accepted (nothing to roll back) but a penalty applies.
         if (state.Settings.DonePenalty == DonePenaltyKind.Strict)
         {
-            Game.ReturnAllTilesToPool(state, player);
+            state.ReturnAllTilesToPool(player);
             player.Status = PlayerStatus.Eliminated;
             state.Emit(new PlayerEliminated(player.Id, state.Pool.Count));
-            Game.EndIfNoActivePlayers(state, now);
+            state.EndIfNoActivePlayers(now);
             return ActionResult.Ok with { Validation = validation, Penalty = DonePenaltyApplied.Eliminated };
         }
 

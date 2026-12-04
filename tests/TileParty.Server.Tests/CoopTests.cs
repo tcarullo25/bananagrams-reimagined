@@ -22,7 +22,7 @@ public class CoopTests
     [InlineData("Spicy", 8, 144, 4)] // capped at the real 144-tile set
     public void Presets_set_pool_size_and_timer(string difficulty, int players, int tiles, int minutes)
     {
-        var s = Room.BuildEngineSettings(new RoomSettingsDto { Coop = true, CoopDifficulty = difficulty }, Options(), players, GameModeKind.Classic);
+        var s = RoomRules.BuildEngineSettings(new RoomSettingsDto { Coop = true, CoopDifficulty = difficulty }, Options(), players, GameModeKind.Classic);
         Assert.Equal(tiles, s.TileSet.Total);
         Assert.Equal(TimeSpan.FromMinutes(minutes), s.TimeLimit);
         Assert.Equal(7, s.StartingHandSize);
@@ -31,10 +31,10 @@ public class CoopTests
     [Fact]
     public void Coop_refuses_teams_cpus_solo_and_odd_timers()
     {
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { Coop = true, TeamCount = 2 }, Options(), 4, GameModeKind.Classic));
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { Coop = true, CpuOpponents = 1 }, Options(), 2, GameModeKind.Classic));
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { Coop = true }, Options(), 1, GameModeKind.Solo));
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { Coop = true, CoopMinutes = 11 }, Options(), 2, GameModeKind.Classic));
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { Coop = true, TeamCount = 2 }, Options(), 4, GameModeKind.Classic));
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { Coop = true, CpuOpponents = 1 }, Options(), 2, GameModeKind.Classic));
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { Coop = true }, Options(), 1, GameModeKind.Solo));
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { Coop = true, CoopMinutes = 11 }, Options(), 2, GameModeKind.Classic));
     }
 
     [Fact]

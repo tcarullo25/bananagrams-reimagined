@@ -19,9 +19,9 @@ public sealed class SoloMode : ClassicMode
     {
         var check = CanDone(state, player);
         if (!check.IsSuccess) return check;
-        var validation = GridValidator.Validate(state.GridOf(player), state.Words);
+        var validation = state.ValidateGridOf(player);
         if (!validation.IsValid) return ActionResult.Reject(RejectReason.InvalidGrid, validation);
-        Game.EndRound(state, player.Owner, player.Id, now);
+        state.EndRound(player.Owner, player.Id, now);
         return ActionResult.Ok with { Validation = validation };
     }
 }

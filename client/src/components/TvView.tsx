@@ -3,14 +3,13 @@ import QRCode from 'qrcode'
 import {
   Icon, LobbyCode, PlayerPanel, TableSurface, TileGrid, Toast as Slip, sound, type PanelStatus,
 } from '../design'
-import type { useGameRoom } from '../hooks/useGameRoom'
+import type { GameRoom } from '../hooks/useGameRoom'
 import { useNow } from '../hooks/useNow'
 import { formatClock } from '../lib/board'
 import type { PlayerDto, ScoreboardDto } from '../lib/contracts'
 import { ConnectionBanner } from './ConnectionBanner'
 import { Clock } from './TopBar'
 
-type GameRoom = ReturnType<typeof useGameRoom>
 
 /**
  * The shared big screen (DESIGN.md §4.3, §7.3): lobby with the code, QR and players; live panels of

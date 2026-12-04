@@ -1,31 +1,85 @@
-import { Link } from 'react-router'
-import { TableSurface, Tile } from '../design'
+import { Link, useSearchParams } from 'react-router'
+import { Page } from '../components/Page'
+import { Button, Tile } from '../design'
 
+type Menu = 'alone' | 'friends'
+
+interface Choice { to: string; icon: string; title: string; text: string }
+
+const CHOICES: Record<Menu, { heading: string; choices: Choice[] }> = {
+  alone: {
+    heading: 'Play alone',
+    choices: [
+      { to: '/solo', icon: '⏱', title: 'Beat the clock', text: 'Use every tile in one crossword, fast.' },
+      { to: '/solo?vs=cpu', icon: '🤖', title: 'Race the CPU', text: 'Same pool, same rules, 1–3 computer players.' },
+      { to: '/solo?vs=solitaire', icon: '🏆', title: 'Solitaire', text: 'All 144 tiles, scored for the leaderboard.' },
+    ],
+  },
+  friends: {
+    heading: 'Play with friends',
+    choices: [
+      { to: '/join', icon: '📱', title: 'Join or start a room', text: 'Everyone on their own phone. Up to 8 players.' },
+      { to: '/host', icon: '📺', title: 'Host on a TV', text: 'Every grid on the big screen; phones join with a code.' },
+    ],
+  },
+}
+
+/**
+ * Home: two big choices (alone or with friends), each opening its short list of ways to play.
+ * The open list lives in the URL (?play=alone), so the browser's Back button closes it.
+ */
 export function Landing() {
+  const [params, setParams] = useSearchParams()
+  const play = params.get('play')
+  const menu: Menu | null = play === 'alone' || play === 'friends' ? play : null
+
   return (
-    <TableSurface className="min-h-dvh flex flex-col items-center justify-center-safe p-6">
+    <Page>
       <div className="flex gap-2" aria-hidden>
         {'TILE'.split('').map((c, i) => (
           <Tile key={i} letter={c} size={56} style={{ rotate: `${[-6, 3, -2, 5][i]}deg` }} />
         ))}
       </div>
       <h1 className="tp-display mt-5 text-5xl">Tile Party</h1>
-      <p className="mt-3 max-w-xs text-center opacity-80">
-        Grab a rack of letters and race to build a crossword from every one. Solo, against the CPU, with friends, or on the TV.
-      </p>
 
-      <nav className="mt-10 grid w-full max-w-xs gap-3">
-        <Link to="/solo" className="tp-button" data-variant="primary" data-size="lg">Play solo</Link>
-        <Link to="/solo?vs=cpu" className="tp-button" data-size="lg">Race the CPU</Link>
-        <Link to="/solo?vs=solitaire" className="tp-button" data-size="lg">Solitaire</Link>
-        <Link to="/join" className="tp-button" data-size="lg">Play with friends</Link>
-        <Link to="/host" className="tp-button" data-size="lg">Host on a TV</Link>
+      {menu === null ? (
+        <>
+          <p className="mt-3 max-w-xs text-center opacity-80">
+            Grab a rack of letters and race to build a crossword from every one.
+          </p>
+          <nav className="mt-10 grid w-full max-w-xs gap-3" aria-label="Play">
+            <Button variant="primary" size="lg" onClick={() => setParams({ play: 'alone' })}>Play alone</Button>
+            <Button size="lg" onClick={() => setParams({ play: 'friends' })}>Play with friends</Button>
+          </nav>
+        </>
+      ) : (
+        <>
+          <h2 className="mt-6 text-xl font-bold">{CHOICES[menu].heading}</h2>
+          <nav className="mt-4 grid w-full max-w-xs gap-3" aria-label={CHOICES[menu].heading}>
+            {CHOICES[menu].choices.map((c, i) => <ChoiceLink key={c.to} choice={c} primary={i === 0} />)}
+          </nav>
+          <Button variant="ghost" className="mt-3" onClick={() => setParams({})}>Back</Button>
+        </>
+      )}
+
+      <nav className="mt-8 flex flex-wrap justify-center gap-x-1 gap-y-2 whitespace-nowrap" aria-label="More">
+        <Link to="/how-to-play" className="tp-button px-3" data-variant="ghost">How to play</Link>
+        <Link to="/leaderboard" className="tp-button px-3" data-variant="ghost">Leaderboard</Link>
+        <Link to="/settings" className="tp-button px-3" data-variant="ghost">Settings</Link>
       </nav>
-      <nav className="mt-6 flex gap-2" aria-label="More">
-        <Link to="/how-to-play" className="tp-button" data-variant="ghost">How to play</Link>
-        <Link to="/leaderboard" className="tp-button" data-variant="ghost">Leaderboard</Link>
-        <Link to="/settings" className="tp-button" data-variant="ghost">Settings</Link>
-      </nav>
-    </TableSurface>
+    </Page>
+  )
+}
+
+/** A way to play: a big button with a one-line description under its name. */
+function ChoiceLink({ choice, primary }: { choice: Choice; primary: boolean }) {
+  return (
+    <Link to={choice.to} className="tp-button justify-start gap-3 py-3 text-left" data-variant={primary ? 'primary' : undefined}>
+      <span aria-hidden className="w-8 shrink-0 text-center text-2xl">{choice.icon}</span>
+      <span className="grid gap-0.5">
+        <span>{choice.title}</span>
+        <span className="text-sm font-normal opacity-80">{choice.text}</span>
+      </span>
+    </Link>
   )
 }

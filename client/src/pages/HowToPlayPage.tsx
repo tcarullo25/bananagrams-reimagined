@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { ActionToken, Button, TableSurface, Tile, TileGrid } from '../design'
+import { Page } from '../components/Page'
+import { ActionToken, Button, Tile, TileGrid } from '../design'
 
 interface Step { title: string; text: string; show: () => React.ReactNode }
 
@@ -58,7 +59,7 @@ export function HowToPlayPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   return (
-    <TableSurface className="min-h-dvh flex flex-col items-center justify-center-safe p-6 text-center">
+    <Page className="text-center">
       <p className="text-sm opacity-70">How to play · {step + 1} of {STEPS.length}</p>
       <h1 className="tp-display mt-2 text-4xl" data-testid="how-title">{s.title}</h1>
       <div key={step} className="my-8 flex min-h-56 items-center justify-center">{s.show()}</div>
@@ -72,6 +73,6 @@ export function HowToPlayPage() {
       <p className="mt-6 max-w-sm text-sm opacity-70">
         Also: Teams share one grid per team, Co-op builds one grid together against the clock, and Party mode puts everyone's grid on a TV.
       </p>
-    </TableSurface>
+    </Page>
   )
 }

@@ -39,9 +39,9 @@ public class HouseWordsTests
     [Fact]
     public void House_words_are_checked()
     {
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { HouseWords = ["ok", "not ok"] }, Options(), 2, GameModeKind.Classic));
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { HouseWords = Enumerable.Range(0, 51).Select(i => "WORD" + (char)('A' + i % 26) + (char)('A' + i / 26)).ToList() }, Options(), 2, GameModeKind.Classic));
-        Room.BuildEngineSettings(new RoomSettingsDto { HouseWords = ["Maya", "yeet"] }, Options(), 2, GameModeKind.Classic);
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { HouseWords = ["ok", "not ok"] }, Options(), 2, GameModeKind.Classic));
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { HouseWords = Enumerable.Range(0, 51).Select(i => "WORD" + (char)('A' + i % 26) + (char)('A' + i / 26)).ToList() }, Options(), 2, GameModeKind.Classic));
+        RoomRules.BuildEngineSettings(new RoomSettingsDto { HouseWords = ["Maya", "yeet"] }, Options(), 2, GameModeKind.Classic);
     }
 }
 

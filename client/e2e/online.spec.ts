@@ -51,6 +51,7 @@ test('four players: create, join by code and link, play a full round to a winner
   await expect(leo.getByTestId('waiting-vip')).toHaveText('Waiting for Maya to start…')
 
   // Maya (VIP) picks 7 tiles each and 2-letter words; everyone sees the settings.
+  await maya.getByRole('button', { name: 'More options' }).click()
   await maya.getByRole('slider', { name: 'Starting tiles' }).focus()
   await maya.keyboard.press('Home')
   await expect(maya.getByTestId('hand-size')).toHaveText('7')

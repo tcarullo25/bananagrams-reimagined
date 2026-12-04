@@ -68,7 +68,10 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | File | What |
 |---|---|
 | `Hubs/GameHub.cs` | thin adapter: each hub call → a Room operation; `RoomException` → `HubException` |
-| `Rooms/Room.cs` | one game: `Channel<Func<Task>>` single consumer, 250 ms ticker, members, snapshots, per-player rack/grid sync |
+| `Rooms/Room.cs` | one game: `Channel<Func<Task>>` single consumer, 250 ms ticker, outbox, public API. Partials: `Room.Lobby.cs` (join/leave/kick/settings/teams/pings), `Room.Round.cs` (rounds, actions, sync, snapshots), `Room.Bots.cs` (CPU loops) |
+| `Rooms/RoomRules.cs` | pure: player limits, settings validation → `GameSettings` (`BuildEngineSettings`), Solitaire `Normalize`, which `IGameMode` |
+| `Rooms/RoomMembers.cs`, `RoomMember.cs` | who's in the room (VIP, teams, unique names) and what each connection was last sent |
+| `Rooms/RoomDtos.cs`, `PartyScoreboard.cs`, `TvGridThrottle.cs` | engine → wire DTOs; Party points across rounds; 100 ms TV grid throttle |
 | `Rooms/RoomManager.cs` | rooms by code, connection→room map, sweeper (30 min empty / 4 h max) |
 | `Leaderboard/LeaderboardStore.cs` | Solitaire scores: memory + JSON file (`LeaderboardPath`), `GET /api/leaderboard?period=week\|all` |
 | `Contracts/Contracts.cs` | DTOs + event names. **Mirror changes in `client/src/lib/contracts.ts`.** |
@@ -80,12 +83,17 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `lib/board.ts` | optimistic board actions, rack ordering, word extraction |
 | `lib/roomState.ts` | reducer: server state + pending actions |
 | `lib/hub.ts` | typed SignalR wrapper |
-| `hooks/useGameRoom.ts` | owns the connection, rejoins after reconnect, sends actions |
+| `hooks/useGameRoom.ts` | owns the connection, rejoins after reconnect, sends actions (`GameRoom` type) |
+| `hooks/roomEvents.ts` | server → client event wiring (reducer + toasts/sound/haptics); toast text in `lib/messages.ts` |
+| `lib/playRules.ts` | pure: DRAW!/DONE!, one-player, teammates' tiles left (unit tested) |
+| `lib/setupSettings.ts` | setup model + `toRoomSettings`/`fromRoomSettings` (pure) |
+| `components/Page.tsx` | `Page` layout, `TextField`, `RoomOverlays` (banner + toast); `Segmented` radio group |
+| `components/Lobby.tsx`, `GameDialogs.tsx`, `TeamPings.tsx` | online lobby; swap / return-all / keys dialogs; team pings |
 | `hooks/useTileInteraction.ts` | tap-to-place and drag/drop |
 | `lib/keyboard.ts`, `hooks/useKeyboardPlay.ts` | keyboard play: cursor logic (unit tested) and key wiring |
 | `components/GridSurface.tsx` | pan / pinch / wheel zoom / double-tap recenter |
 | `components/GameScreen.tsx` | the in-game screen shared by single player and online (results actions passed in) |
-| `components/SettingsForm.tsx` | settings UI + `toRoomSettings`/`fromRoomSettings`, shared by setup and lobby |
+| `components/SettingsForm.tsx` | settings UI shared by setup and lobby; tuning sits behind "More options" |
 | `pages/SoloPage.tsx`, `JoinPage.tsx`, `PlayPage.tsx` | single player; join/create; online lobby + game |
 | `lib/assist.ts` | Assist: loads `/api/words` once, finds cells in invalid words |
 | `pages/LeaderboardPage.tsx` | Solitaire leaderboard (this week / all time; `?me=<entryId>` highlights a game) |
@@ -336,6 +344,14 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     are ranked too (only possible with `AllowTestTiles`). `RoomSettingsDto.TestSeed` (test-only) fixes the
     deal so a test knows the pool tile. The results overlay now scrolls to the top after the primary
     button's autoFocus, so titles and scores show first in every mode.
+
+51. **Code makeover** (user request, 2026-12-04, no behaviour change): `Room` split into partials plus
+    `RoomRules`, `RoomMembers`, `RoomDtos`, `PartyScoreboard`, `TvGridThrottle`; `GameState` owns round
+    transitions (`EndRound`, `ReturnAllTilesToPool`, `EndIfNoActivePlayers`). Client: event wiring, play rules
+    and the setup model moved out of components; shared `Page`/`TextField`/`RoomOverlays`/`Segmented`.
+52. **Home is two choices** (user request): "Play alone" / "Play with friends", each opening its list of ways to
+    play; the open list is `/?play=alone|friends` so Back closes it, and /solo and /join's Back return there.
+    Setup forms show the shaping choices first and the rest behind "More options" (open for non-VIP viewers).
 
 ## Open questions (for the user)
 

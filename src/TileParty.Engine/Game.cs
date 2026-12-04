@@ -112,11 +112,11 @@ public sealed class Game
         if (player is null) return ActionResult.Reject(RejectReason.UnknownPlayer);
         if (player.Status == PlayerStatus.Removed) return ActionResult.Reject(RejectReason.NotActive);
 
-        ReturnAllTilesToPool(State, player);
+        State.ReturnAllTilesToPool(player);
         player.Status = PlayerStatus.Removed;
         player.FrozenUntil = null;
         State.Emit(new PlayerRemoved(player.Id, State.Pool.Count));
-        EndIfNoActivePlayers(State, now);
+        State.EndIfNoActivePlayers(now);
         return ActionResult.Ok;
     }
 
@@ -125,7 +125,7 @@ public sealed class Game
         if (State.Phase == GamePhase.Playing) Mode.Tick(State, now);
     }
 
-    // ---- Helpers shared with modes ------------------------------------------------------------
+    // ---- Helpers ------------------------------------------------------------------------------
 
     private ActionResult? Precheck(PlayerId playerId, DateTimeOffset now, out PlayerState player)
     {
@@ -135,27 +135,5 @@ public sealed class Game
         if (!player.IsActive) return ActionResult.Reject(RejectReason.NotActive);
         if (player.IsFrozen(now)) return ActionResult.Reject(RejectReason.Frozen);
         return null;
-    }
-
-    /// <summary>Returns the player's rack tiles, and their grid's tiles if they are its only active owner.</summary>
-    internal static void ReturnAllTilesToPool(GameState state, PlayerState player)
-    {
-        foreach (var t in player.Rack.RemoveAll()) state.Pool.Return(t);
-        bool sharedGrid = state.Players.Any(p => p != player && p.IsActive && p.Owner == player.Owner);
-        if (!sharedGrid)
-            foreach (var t in state.GridOf(player).RemoveAll()) state.Pool.Return(t);
-    }
-
-    internal static void EndIfNoActivePlayers(GameState state, DateTimeOffset now)
-    {
-        if (state.Phase == GamePhase.Playing && !state.ActivePlayers.Any()) EndRound(state, null, null, now);
-    }
-
-    internal static void EndRound(GameState state, OwnerId? winner, PlayerId? winningPlayer, DateTimeOffset now)
-    {
-        state.Phase = GamePhase.Ended;
-        state.EndedAt = now;
-        state.Results = RoundResults.Build(state, winner, winningPlayer, now);
-        state.Emit(new RoundEnded(state.Results));
     }
 }

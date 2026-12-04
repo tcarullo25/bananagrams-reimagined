@@ -12,23 +12,23 @@ public class PoolSizeTests
     [InlineData(4, 30, 24)]
     public void Pool_size_and_hand_size_set_the_exact_tile_count(int players, int hand, int pool)
     {
-        var s = Room.BuildEngineSettings(new RoomSettingsDto { HandSize = hand, PoolSize = pool }, Options(), players, GameModeKind.Classic);
+        var s = RoomRules.BuildEngineSettings(new RoomSettingsDto { HandSize = hand, PoolSize = pool }, Options(), players, GameModeKind.Classic);
         Assert.Equal(hand * players + pool, s.TileSet.Total);
     }
 
     [Fact]
     public void A_game_never_uses_more_than_the_144_real_tiles()
     {
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { HandSize = 21, PoolSize = 103 }, Options(), 2, GameModeKind.Classic));
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { PoolSize = -1 }, Options(), 2, GameModeKind.Classic));
-        var full = Room.BuildEngineSettings(new RoomSettingsDto { HandSize = 21, PoolSize = 102 }, Options(), 2, GameModeKind.Classic);
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { HandSize = 21, PoolSize = 103 }, Options(), 2, GameModeKind.Classic));
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { PoolSize = -1 }, Options(), 2, GameModeKind.Classic));
+        var full = RoomRules.BuildEngineSettings(new RoomSettingsDto { HandSize = 21, PoolSize = 102 }, Options(), 2, GameModeKind.Classic);
         Assert.Same(TileParty.Engine.TileSetDefinition.Standard, full.TileSet);
     }
 
     [Fact]
     public void At_round_start_a_pool_that_no_longer_fits_is_shrunk()
     {
-        var s = Room.BuildEngineSettings(new RoomSettingsDto { HandSize = 21, PoolSize = 100 }, Options(), 4, GameModeKind.Classic, clampPool: true);
+        var s = RoomRules.BuildEngineSettings(new RoomSettingsDto { HandSize = 21, PoolSize = 100 }, Options(), 4, GameModeKind.Classic, clampPool: true);
         Assert.Equal(144, s.TileSet.Total); // 84 dealt + 60 left
     }
 

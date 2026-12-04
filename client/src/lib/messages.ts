@@ -1,4 +1,4 @@
-import type { ActionRejectedDto } from './contracts'
+import type { ActionRejectedDto, PingKind } from './contracts'
 
 /** Short, friendly toast text for a rejected action. */
 export function rejectionMessage(r: ActionRejectedDto, minWordLength = 2): string {
@@ -26,3 +26,23 @@ export function rejectionMessage(r: ActionRejectedDto, minWordLength = 2): strin
     default: return "That move didn't work."
   }
 }
+
+// ---- Toasts for things other players do ---------------------------------------------------------
+
+const PING_TEXT: Record<PingKind, string> = {
+  NeedVowel: 'needs a vowel!',
+  NeedConsonant: 'needs a consonant!',
+  Stuck: 'is stuck!',
+  LookHere: 'says look here!',
+}
+
+/** "Maya needs a vowel!" */
+export const pingMessage = (fromName: string, kind: PingKind) => `${fromName} ${PING_TEXT[kind]}`
+
+/** Your own DRAW, or someone else's (Party phones are told to look at the TV). */
+export const drawMessage = (byMe: boolean, who: string, partyPlayer: boolean) =>
+  byMe ? 'DRAW! Everyone +1' : `${who} DRAW! Everyone +1.${partyPlayer ? ' Look at the TV!' : ''}`
+
+/** An invalid DONE froze you (with the bad words), or froze someone else. */
+export const frozenMessage = (byMe: boolean, who: string, invalidWords: string[]) =>
+  byMe ? `Not quite${invalidWords.length ? ` (${invalidWords.join(', ')})` : ''}. Frozen!` : `${who} froze: invalid DONE`

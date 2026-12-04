@@ -4,6 +4,7 @@ test('race a Hard CPU from the landing page; an idle human loses', async ({ page
   // Under the default 3-letter minimum a CPU needs ~30 s at test speed to empty the pool.
   test.setTimeout(120_000)
   await page.goto('/')
+  await page.getByRole('button', { name: 'Play alone' }).click()
   await page.getByRole('link', { name: /Race the CPU/ }).click()
   await expect(page.getByRole('radio', { name: /Race the CPU/ })).toHaveAttribute('aria-checked', 'true')
   await page.getByRole('button', { name: /^Hard/ }).click()
@@ -35,6 +36,7 @@ test('pick two Easy CPUs; both show up as opponents', async ({ page }) => {
 
 test('choose starting tiles and pool size for a CPU race', async ({ page }) => {
   await page.goto('/solo?vs=cpu')
+  await page.getByRole('button', { name: 'More options' }).click()
   const hand = page.getByRole('slider', { name: 'Starting tiles' })
   await hand.focus()
   await page.keyboard.press('Home')               // 7

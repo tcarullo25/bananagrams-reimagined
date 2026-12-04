@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using TileParty.Server;
 using TileParty.Server.Dictionary;
 using TileParty.Server.Hubs;
+using TileParty.Server.Leaderboard;
 using TileParty.Server.Rooms;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -10,9 +11,9 @@ builder.Services.Configure<TilePartyOptions>(builder.Configuration.GetSection("T
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<WordListProvider>();
 builder.Services.AddSingleton<IRoomPublisher, SignalRRoomPublisher>();
-builder.Services.AddSingleton(TileParty.Server.Leaderboard.LeaderboardStore.FromOptions);
+builder.Services.AddSingleton(LeaderboardStore.FromOptions);
 builder.Services.AddSingleton<RoomManager>();
-builder.Services.AddSingleton<TileParty.Server.Hubs.HubRateLimiter>();
+builder.Services.AddSingleton<HubRateLimiter>();
 builder.Services.AddHostedService<RoomSweeper>();
 builder.Services.AddResponseCompression(o =>
 {
@@ -44,7 +45,7 @@ app.MapGet("/api/words", (WordListProvider words, HttpContext http) =>
     return Results.Text(wordsText, "text/plain");
 });
 // Solitaire high scores: ?period=week (default) or all.
-app.MapGet("/api/leaderboard", (TileParty.Server.Leaderboard.LeaderboardStore board, string? period) =>
+app.MapGet("/api/leaderboard", (LeaderboardStore board, string? period) =>
     Results.Json(board.Top(period ?? "week")));
 app.MapFallbackToFile("index.html");
 

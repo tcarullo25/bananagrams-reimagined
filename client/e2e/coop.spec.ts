@@ -46,6 +46,7 @@ test('three players finish a Chill co-op game together', async ({ browser }) => 
 
   await maya.getByRole('button', { name: 'Co-op' }).click()
   await maya.getByRole('button', { name: 'Chill' }).click()
+  await maya.getByRole('button', { name: 'More options' }).click()
   await maya.getByRole('button', { name: /^2 letters/ }).click()
   await expect(maya.getByTestId('coop-minutes')).toHaveText('7:00')
   await expect(players[2].getByRole('button', { name: 'Co-op' })).toHaveAttribute('aria-pressed', 'true')

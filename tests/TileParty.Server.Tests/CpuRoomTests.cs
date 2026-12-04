@@ -26,7 +26,7 @@ public class CpuRoomTests
     [InlineData(GameModeKind.Classic, -1)]
     [InlineData(GameModeKind.Solo, 1)]
     public void Bad_cpu_settings_are_refused(GameModeKind mode, int n) =>
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(Cpu(n), Options(), 2, mode));
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(Cpu(n), Options(), 2, mode));
 
     [Fact]
     public async Task A_lone_human_with_a_cpu_can_start()

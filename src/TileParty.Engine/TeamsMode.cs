@@ -46,7 +46,7 @@ public sealed class TeamsMode : ClassicMode
         // Strict: an invalid Done puts the whole team out (their grid and racks go back to the pool).
         var check = CanDone(state, player);
         if (!check.IsSuccess) return check;
-        var validation = GridValidator.Validate(state.GridOf(player), state.Words);
+        var validation = state.ValidateGridOf(player);
         if (validation.IsValid) return base.ApplyDone(state, player, now);
         foreach (var mate in Teammates(state, player).ToList())
         {
@@ -55,7 +55,7 @@ public sealed class TeamsMode : ClassicMode
             state.Emit(new PlayerEliminated(mate.Id, state.Pool.Count));
         }
         foreach (var t in state.GridOf(player).RemoveAll()) state.Pool.Return(t);
-        Game.EndIfNoActivePlayers(state, now);
+        state.EndIfNoActivePlayers(now);
         return ActionResult.Ok with { Validation = validation, Penalty = DonePenaltyApplied.Eliminated };
     }
 }

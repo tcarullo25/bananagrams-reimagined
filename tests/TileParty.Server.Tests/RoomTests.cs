@@ -260,18 +260,18 @@ public class RoomSettingsTests
 {
     [Fact]
     public void Test_tiles_are_refused_unless_enabled() =>
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { TestTiles = "QUIZZED" },
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { TestTiles = "QUIZZED" },
             ServerTestKit.Options(allowTestTiles: false), 1, GameModeKind.Solo));
 
     [Fact]
     public void Solo_hand_below_11_is_refused() =>
-        Assert.Throws<RoomException>(() => Room.BuildEngineSettings(new RoomSettingsDto { HandSize = 9 },
+        Assert.Throws<RoomException>(() => RoomRules.BuildEngineSettings(new RoomSettingsDto { HandSize = 9 },
             ServerTestKit.Options(), 1, GameModeKind.Solo));
 
     [Fact]
     public void Settings_map_to_engine_settings()
     {
-        var s = Room.BuildEngineSettings(new RoomSettingsDto { HandSize = 25, TileSet = "Double", DonePenalty = "Strict" },
+        var s = RoomRules.BuildEngineSettings(new RoomSettingsDto { HandSize = 25, TileSet = "Double", DonePenalty = "Strict" },
             ServerTestKit.Options(), 1, GameModeKind.Solo);
         Assert.Equal(25, s.StartingHandSize);
         Assert.Equal(288, s.TileSet.Total);

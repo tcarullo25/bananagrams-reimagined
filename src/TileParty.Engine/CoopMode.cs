@@ -61,10 +61,10 @@ public sealed class CoopMode : ClassicMode
     {
         var check = CanDone(state, player);
         if (!check.IsSuccess) return check;
-        var validation = GridValidator.Validate(state.GridOf(player), state.Words);
+        var validation = state.ValidateGridOf(player);
         if (!validation.IsValid) return ActionResult.Reject(RejectReason.InvalidGrid, validation);
         state.CoopOutcome = Score(state, now, completed: true);
-        Game.EndRound(state, Group, player.Id, now);
+        state.EndRound(Group, player.Id, now);
         return ActionResult.Ok with { Validation = validation };
     }
 
@@ -74,7 +74,7 @@ public sealed class CoopMode : ClassicMode
         if (state.Settings.TimeLimit is { } limit && now - state.StartedAt >= limit && state.Phase == GamePhase.Playing)
         {
             state.CoopOutcome = Score(state, now, completed: false);
-            Game.EndRound(state, null, null, now);
+            state.EndRound(null, null, now);
         }
     }
 

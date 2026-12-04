@@ -41,6 +41,7 @@ test('party on a TV: lobby with QR, live panels, scoreboard across three rounds,
   await expect(maya.getByText('Look at the TV!')).toBeVisible()
 
   // Maya (VIP) sets 7 tiles each and 2-letter words from her phone.
+  await maya.getByRole('button', { name: 'More options' }).click()
   await maya.getByRole('slider', { name: 'Starting tiles' }).focus()
   await maya.keyboard.press('Home')
   await maya.getByRole('button', { name: /^2 letters/ }).click()

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { TableSurface } from '../design'
+import { Page } from '../components/Page'
+import { Segmented } from '../components/Segmented'
 import { formatClock } from '../lib/board'
 import type { LeaderboardDto } from '../lib/contracts'
 
@@ -25,16 +26,12 @@ export function LeaderboardPage() {
   }, [period])
 
   return (
-    <TableSurface className="min-h-dvh flex flex-col items-center p-6">
+    <Page align="top">
       <h1 className="tp-display mt-6 text-4xl">🏆 Leaderboard</h1>
       <p className="mt-2 opacity-80">Solitaire · 144 tiles · same rules for everyone</p>
 
-      <div className="mt-6 grid w-full max-w-xs grid-cols-2 gap-1 rounded-xl bg-black/25 p-1" role="radiogroup" aria-label="Period">
-        {([['week', 'This week'], ['all', 'All time']] as const).map(([value, label]) => (
-          <button key={value} type="button" role="radio" aria-checked={period === value} onClick={() => setPeriod(value)}
-            className={`rounded-lg py-2 text-sm font-bold ${period === value ? 'bg-tile text-ink' : ''}`}>{label}</button>
-        ))}
-      </div>
+      <Segmented label="Period" className="mt-6 w-full max-w-xs" value={period} onChange={setPeriod}
+        options={[['week', 'This week'], ['all', 'All time']] as const} />
 
       <div className="mt-5 w-full max-w-md">
         {error && <p className="text-center opacity-80">Couldn't load the leaderboard. Try again in a moment.</p>}
@@ -68,6 +65,6 @@ export function LeaderboardPage() {
         <Link to="/solo?vs=solitaire" className="tp-button" data-variant="primary">Play Solitaire</Link>
         <Link to="/" className="tp-button" data-variant="ghost">Home</Link>
       </nav>
-    </TableSurface>
+    </Page>
   )
 }

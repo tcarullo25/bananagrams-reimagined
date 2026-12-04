@@ -104,6 +104,7 @@ test('return all sends grid tiles back to the rack', async ({ page }) => {
 
 test('Assist underlines invalid words as you build', async ({ page }) => {
   await page.goto('/solo?testTiles=QUIZZED')
+  await page.getByRole('button', { name: 'More options' }).click()
   await page.getByRole('button', { name: 'Assist on' }).click()
   await page.getByRole('button', { name: /^2 letters/ }).click()
   await page.getByRole('button', { name: 'GO!' }).click()

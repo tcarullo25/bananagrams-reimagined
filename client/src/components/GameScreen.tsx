@@ -1,23 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { ActionBar } from './ActionBar'
-import { ConnectionBanner } from './ConnectionBanner'
-import { Dialog, DialogButton } from './Dialog'
+import { KeyHelpDialog, ReturnAllDialog, SwapDialog } from './GameDialogs'
 import { GridSurface, type GridSurfaceHandle } from './GridSurface'
 import { OpponentStrip } from './OpponentStrip'
+import { RoomOverlays } from './Page'
 import { Rack } from './Rack'
 import { ResultsView } from './ResultsView'
-import { Toast } from './Toast'
+import { TeamPings } from './TeamPings'
 import { TopBar } from './TopBar'
 import { Icon, TableSurface, TileGhost, type TileGhostHandle } from '../design'
-import type { useGameRoom } from '../hooks/useGameRoom'
+import { useAssist } from '../hooks/useAssist'
+import { useFlash } from '../hooks/useFlash'
+import type { GameRoom } from '../hooks/useGameRoom'
 import { useKeyboardPlay } from '../hooks/useKeyboardPlay'
 import { useNow } from '../hooks/useNow'
 import { useTileInteraction } from '../hooks/useTileInteraction'
 import { displayRack, shuffledOrder } from '../lib/board'
-import { KEY_HELP } from '../lib/keyboard'
-import { invalidCells, loadWords } from '../lib/assist'
-
-export type GameRoom = ReturnType<typeof useGameRoom>
+import { playRules } from '../lib/playRules'
 
 /**
  * The in-game screen, shared by single player and online rooms: top bar, opponents, grid,
@@ -36,42 +35,24 @@ export function GameScreen({ room, onQuit, resultsActions }: {
 
   const [swapTile, setSwapTile] = useState<number | null>(null)
   const [confirmReturnAll, setConfirmReturnAll] = useState(false)
-  // null = A→Z (the default); a list = the custom order from the last Shuffle.
-  const [rackOrder, setRackOrder] = useState<number[] | null>(null)
+  // No custom order = A→Z (the default); otherwise the order from the last Shuffle, for this round only.
+  const [shuffled, setShuffled] = useState<{ round: number | undefined; order: number[] } | null>(null)
+  const rackOrder = shuffled && shuffled.round === game?.round ? shuffled.order : null
   const grid = useRef<GridSurfaceHandle>(null)
   const ghost = useRef<TileGhostHandle>(null)
-  useEffect(() => setRackOrder(null), [game?.round])
 
   const playing = phase === 'Playing'
-  const isSolo = snapshot.mode === 'Solo'
-  // Solitaire draws like Classic but has nobody else to show.
-  const onePlayer = isSolo || snapshot.mode === 'Solitaire'
   const me = snapshot.you.playerId
-  const frozenUntil = state.frozenUntilUtc ? Date.parse(state.frozenUntilUtc) : null
-  const now = useNow(frozenUntil !== null)
-  const frozenFor = frozenUntil !== null ? Math.ceil((frozenUntil - (now + state.clockOffsetMs)) / 1000) : 0
+  const { onePlayer, isCoop, primary, myTeam, teammatesLeft } = playRules(snapshot, state.poolCount)
+  const frozenFor = useFrozenSeconds(state.frozenUntilUtc, state.clockOffsetMs)
   const frozen = frozenFor > 0
-  const participants = snapshot.players.filter((p) => p.status === 'Active').length || 1
-  const isCoop = snapshot.settings.coop === true
-  const primary: 'DRAW!' | 'DONE!' = !isSolo && !isCoop && state.poolCount >= participants ? 'DRAW!' : 'DONE!'
-  // Teams: DRAW!/DONE! also wait for every teammate's rack to be empty.
-  const myTeam = snapshot.players.find((p) => p.id === me)?.team ?? null
-  // Teams wait for teammates; co-op waits for everyone.
-  const teammatesLeft = (myTeam === null && !isCoop) ? 0 : snapshot.players
-    .filter((p) => (isCoop || p.team === myTeam) && p.id !== me && p.status === 'Active').reduce((n, p) => n + p.rackCount, 0)
   const [lookMode, setLookMode] = useState(false)
   const lookHere = useFlash(state.lookHere, 5000)
 
   // Assist: underline invalid words live once the word list has loaded.
-  const assist = snapshot.settings.assist === true
-  const [dictionary, setDictionary] = useState<Set<string> | null>(null)
-  useEffect(() => {
-    if (!assist || dictionary) return
-    loadWords().then(setDictionary, () => room.showToast("Couldn't load the word list for Assist.", 'info'))
-  }, [assist, dictionary, room])
-  const badCells = useMemo(
-    () => (assist && dictionary ? invalidCells(board.grid, dictionary, snapshot.settings.minWordLength ?? 2, snapshot.settings.houseWords ?? []) : null),
-    [assist, dictionary, board.grid, snapshot.settings.minWordLength, snapshot.settings.houseWords])
+  const { showToast } = room
+  const onAssistError = useCallback(() => showToast("Couldn't load the word list for Assist.", 'info'), [showToast])
+  const badCells = useAssist(snapshot.settings, board.grid, onAssistError)
 
   const interaction = useTileInteraction({
     grid, board, act: room.act, enabled: playing && !frozen,
@@ -133,8 +114,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
           <p className="tp-display text-3xl">Round in progress</p>
           <p className="mt-3 max-w-xs opacity-80">You're in! You'll be dealt in when the next round starts.</p>
         </div>
-        <ConnectionBanner status={room.status} />
-        <Toast toast={room.toast} onClear={room.clearToast} />
+        <RoomOverlays room={room} />
       </TableSurface>
     )
   }
@@ -163,16 +143,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
       />
       {myTeam !== null && playing && (
-        <div className="flex justify-center gap-1.5 overflow-x-auto px-3.5 pt-1.5 text-sm" data-testid="pings">
-          {([['NeedVowel', 'Vowel?', 'Need a vowel'], ['NeedConsonant', 'Consonant?', 'Need a consonant'], ['Stuck', 'Stuck', "I'm stuck"]] as const).map(([kind, short, full]) => (
-            <button key={kind} type="button" onClick={() => room.ping(kind)} aria-label={full} title={full}
-              className="shrink-0 rounded-full bg-black/25 px-3 py-1.5 font-semibold active:bg-black/40">{short}</button>
-          ))}
-          <button type="button" aria-pressed={lookMode} onClick={() => setLookMode((v) => !v)}
-            className={`shrink-0 rounded-full px-3 py-1.5 font-semibold ${lookMode ? 'bg-action text-ink' : 'bg-black/25 active:bg-black/40'}`}>
-            {lookMode ? 'Tap a spot…' : 'Look here'}
-          </button>
-        </div>
+        <TeamPings onPing={(kind) => room.ping(kind)} lookMode={lookMode} onToggleLook={() => setLookMode((v) => !v)} />
       )}
       <ActionBar
         poolCount={state.poolCount}
@@ -193,8 +164,8 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         shake={state.shake}
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'rack')}
         onRackTap={interaction.tapRack}
-        onShuffle={() => setRackOrder(shuffledOrder(rack))}
-        onAlphabetize={() => setRackOrder(null)}
+        onShuffle={() => setShuffled({ round: game?.round, order: shuffledOrder(rack) })}
+        onAlphabetize={() => setShuffled(null)}
         onReturnAll={() => setConfirmReturnAll(true)}
         onShowKeys={keyboard.active ? () => keyboard.setShowHelp(true) : undefined}
         emptyHint={!playing ? undefined : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
@@ -205,68 +176,27 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       )}
 
       {swapTile !== null && swapLetter && (
-        <Dialog
-          title={`Swap ${swapLetter}?`}
+        <SwapDialog
+          letter={swapLetter}
           onCancel={() => setSwapTile(null)}
-          actions={<>
-            <DialogButton onClick={() => setSwapTile(null)}>Cancel</DialogButton>
-            <DialogButton primary onClick={() => { room.act({ kind: 'swap', tileId: swapTile }); setSwapTile(null); interaction.clearSelection() }}>Swap for 3</DialogButton>
-          </>}
-        >
-          It goes back in the pool and you get 3 random tiles.
-        </Dialog>
+          onSwap={() => { room.act({ kind: 'swap', tileId: swapTile }); setSwapTile(null); interaction.clearSelection() }}
+        />
       )}
-
-      {confirmReturnAll && (
-        <Dialog
-          title="Return all tiles?"
-          onCancel={() => setConfirmReturnAll(false)}
-          actions={<>
-            <DialogButton onClick={() => setConfirmReturnAll(false)}>Cancel</DialogButton>
-            <DialogButton primary onClick={returnAll}>Return all</DialogButton>
-          </>}
-        >
-          Every tile on your grid goes back to your rack.
-        </Dialog>
-      )}
-
-      {keyboard.showHelp && (
-        <Dialog
-          title="Keyboard shortcuts"
-          onCancel={() => keyboard.setShowHelp(false)}
-          actions={<DialogButton primary onClick={() => keyboard.setShowHelp(false)}>Got it</DialogButton>}
-        >
-          <table className="w-full text-sm" data-testid="key-help">
-            <tbody>
-              {KEY_HELP.map(([k, what]) => (
-                <tr key={k} className="border-t border-current/15">
-                  <td className="whitespace-nowrap py-1.5 pr-3 font-bold">{k}</td>
-                  <td className="py-1.5 opacity-80">{what}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Dialog>
-      )}
+      {confirmReturnAll && <ReturnAllDialog onReturnAll={returnAll} onCancel={() => setConfirmReturnAll(false)} />}
+      {keyboard.showHelp && <KeyHelpDialog onClose={() => keyboard.setShowHelp(false)} />}
 
       {phase === 'Ended' && state.results && (
         <ResultsView results={state.results} me={me} myTeam={myTeam} solo={onePlayer} actions={resultsActions} scoreboard={state.scoreboard} />
       )}
 
-      <ConnectionBanner status={room.status} />
-      <Toast toast={room.toast} onClear={room.clearToast} />
+      <RoomOverlays room={room} />
     </main>
   )
 }
 
-/** Shows a value for `ms` after it changes (e.g. a teammate's "look here"), then null. */
-function useFlash<T>(value: T | null, ms: number): T | null {
-  const [shown, setShown] = useState<T | null>(null)
-  useEffect(() => {
-    if (value === null) return
-    setShown(value)
-    const t = setTimeout(() => setShown(null), ms)
-    return () => clearTimeout(t)
-  }, [value, ms])
-  return shown
+/** Whole seconds left on this player's freeze (0 when not frozen), ticking while it runs. */
+function useFrozenSeconds(frozenUntilUtc: string | null, clockOffsetMs: number) {
+  const until = frozenUntilUtc ? Date.parse(frozenUntilUtc) : null
+  const now = useNow(until !== null)
+  return until !== null ? Math.ceil((until - (now + clockOffsetMs)) / 1000) : 0
 }

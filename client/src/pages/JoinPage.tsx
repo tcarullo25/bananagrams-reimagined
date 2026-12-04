@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { ConnectionBanner } from '../components/ConnectionBanner'
-import { Toast } from '../components/Toast'
-import { Button, TableSurface } from '../design'
+import { Page, RoomOverlays, TextField } from '../components/Page'
+import { Button } from '../design'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { session } from '../lib/session'
 
@@ -45,30 +44,22 @@ export function JoinPage() {
   }
 
   return (
-    <TableSurface className="min-h-dvh flex flex-col items-center justify-center-safe p-6">
+    <Page>
       <h1 className="tp-display text-4xl">Play with friends</h1>
       <p className="mt-3 max-w-xs text-center opacity-80">Everyone on their own phone or computer. Up to 8 players.</p>
 
       <form onSubmit={join} className="mt-8 grid w-full max-w-xs gap-4">
-        <label className="grid gap-1.5">
-          <span className="font-semibold">Your name</span>
-          <input
-            value={name} onChange={(e) => setName(e.target.value)} maxLength={16} autoComplete="nickname"
-            autoFocus={!session.name()}
-            className="w-full min-w-0 rounded-xl bg-tile px-4 py-3 text-lg font-semibold text-ink outline-none ring-action focus:ring-4"
-          />
-        </label>
-        <label className="grid gap-1.5">
-          <span className="font-semibold">Room code</span>
-          <input
-            value={code} maxLength={4} autoCapitalize="characters" autoComplete="off" spellCheck={false}
-            autoFocus={!!session.name() && !linkCode}
-            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
-            placeholder="ABCD"
-            className="w-full min-w-0 rounded-xl bg-tile px-4 py-3 text-center font-tile text-3xl font-black tracking-[0.4em] text-ink uppercase outline-none ring-action placeholder:text-ink/25 focus:ring-4"
-          />
-          {code.length === 4 && !codeOk && <span className="text-sm font-semibold text-action">Codes use only consonants (no vowels or Y).</span>}
-        </label>
+        <TextField label="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={16} autoComplete="nickname"
+          autoFocus={!session.name()} />
+        <TextField
+          label="Room code"
+          value={code} maxLength={4} autoCapitalize="characters" autoComplete="off" spellCheck={false}
+          autoFocus={!!session.name() && !linkCode}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
+          placeholder="ABCD"
+          inputClassName="w-full min-w-0 rounded-xl bg-tile px-4 py-3 text-center font-tile text-3xl font-black tracking-[0.4em] text-ink uppercase outline-none ring-action placeholder:text-ink/25 focus:ring-4"
+          hint={code.length === 4 && !codeOk && <span className="text-sm font-semibold text-action">Codes use only consonants (no vowels or Y).</span>}
+        />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} className="h-5 w-5 accent-action" />
           Just watch (see every grid, like the TV)
@@ -82,9 +73,8 @@ export function JoinPage() {
       <Button size="lg" onClick={create} disabled={!nameOk || busy || !room.ready} className="w-full max-w-xs">
         {busy ? '…' : 'Create a room'}
       </Button>
-      <Button variant="ghost" onClick={() => navigate('/')} className="mt-3">Back</Button>
-      <ConnectionBanner status={room.status} />
-      <Toast toast={room.toast} onClear={room.clearToast} />
-    </TableSurface>
+      <Button variant="ghost" onClick={() => navigate('/?play=friends')} className="mt-3">Back</Button>
+      <RoomOverlays room={room} />
+    </Page>
   )
 }

@@ -42,3 +42,21 @@ test('unknown pages say so', async ({ page }) => {
   await page.getByRole('link', { name: 'Home' }).click()
   await expect(page.getByText('Tile Party').first()).toBeVisible()
 })
+
+test('home starts with two choices, each opening its ways to play', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('navigation', { name: 'Play' }).getByRole('button')).toHaveText(['Play alone', 'Play with friends'])
+  await expect(page.getByRole('link', { name: /Race the CPU/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Play alone' }).click()
+  await expect(page.getByRole('navigation', { name: 'Play alone' }).getByRole('link')).toHaveCount(3)
+  await page.goBack() // the open menu is in the URL, so Back closes it
+  await expect(page.getByRole('button', { name: 'Play with friends' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Play with friends' }).click()
+  await page.getByRole('link', { name: /Join or start a room/ }).click()
+  await expect(page).toHaveURL(/\/join$/)
+  // The join screen's Back returns to the friends menu.
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('link', { name: /Host on a TV/ })).toBeVisible()
+})
