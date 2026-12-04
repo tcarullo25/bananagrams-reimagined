@@ -44,6 +44,8 @@ export function GameScreen({ room, onQuit, resultsActions }: {
 
   const playing = phase === 'Playing'
   const isSolo = snapshot.mode === 'Solo'
+  // Solitaire draws like Classic but has nobody else to show.
+  const onePlayer = isSolo || snapshot.mode === 'Solitaire'
   const me = snapshot.you.playerId
   const frozenUntil = state.frozenUntilUtc ? Date.parse(state.frozenUntilUtc) : null
   const now = useNow(frozenUntil !== null)
@@ -140,7 +142,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   return (
     <main className="h-dvh bg-table flex flex-col overflow-hidden overscroll-none select-none">
       {topBar}
-      {!isSolo && <OpponentStrip players={snapshot.players} me={me} myTeam={myTeam} together={isCoop} />}
+      {!onePlayer && <OpponentStrip players={snapshot.players} me={me} myTeam={myTeam} together={isCoop} />}
       {frozen && (
         <div className="flex items-center justify-center gap-2 bg-player-2 py-1.5 font-bold" role="status" data-testid="frozen">
           <Icon name="snowflake" title="Frozen" /> Frozen for {frozenFor}s: fix your grid, then try DONE again
@@ -248,7 +250,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       )}
 
       {phase === 'Ended' && state.results && (
-        <ResultsView results={state.results} me={me} myTeam={myTeam} solo={isSolo} actions={resultsActions} scoreboard={state.scoreboard} />
+        <ResultsView results={state.results} me={me} myTeam={myTeam} solo={onePlayer} actions={resultsActions} scoreboard={state.scoreboard} />
       )}
 
       <ConnectionBanner status={room.status} />

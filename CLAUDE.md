@@ -70,6 +70,7 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `Hubs/GameHub.cs` | thin adapter: each hub call → a Room operation; `RoomException` → `HubException` |
 | `Rooms/Room.cs` | one game: `Channel<Func<Task>>` single consumer, 250 ms ticker, members, snapshots, per-player rack/grid sync |
 | `Rooms/RoomManager.cs` | rooms by code, connection→room map, sweeper (30 min empty / 4 h max) |
+| `Leaderboard/LeaderboardStore.cs` | Solitaire scores: memory + JSON file (`LeaderboardPath`), `GET /api/leaderboard?period=week\|all` |
 | `Contracts/Contracts.cs` | DTOs + event names. **Mirror changes in `client/src/lib/contracts.ts`.** |
 
 ### Client map
@@ -87,6 +88,7 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `components/SettingsForm.tsx` | settings UI + `toRoomSettings`/`fromRoomSettings`, shared by setup and lobby |
 | `pages/SoloPage.tsx`, `JoinPage.tsx`, `PlayPage.tsx` | single player; join/create; online lobby + game |
 | `lib/assist.ts` | Assist: loads `/api/words` once, finds cells in invalid words |
+| `pages/LeaderboardPage.tsx` | Solitaire leaderboard (this week / all time; `?me=<entryId>` highlights a game) |
 | `pages/SettingsPage.tsx`, `HowToPlayPage.tsx`, `NotFoundPage.tsx` | device settings, rules walk-through, 404 |
 | `pages/HostPage.tsx`, `components/TvView.tsx` | the TV: lobby (code, QR), live panels, results + `Scoreboard`; also the phone spectator view |
 
@@ -107,6 +109,7 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `IGameMode.cs`, `ClassicMode.cs` | mode rules: owners, participants, Draw / Swap / Done / Tick |
 | `Game.cs` | façade: `Start`, place/move/return/`MoveTiles`, Draw, Swap, Done, `RemovePlayer`, `Tick`, `DrainEvents` |
 | `GameEvents.cs`, `RoundResults.cs` | domain events and end-of-round results |
+| `SolitaireMode.cs` | Solitaire (Classic for one, counts swaps / bad DONEs) and `SolitaireScore` (the leaderboard formula) |
 | `Bots/BotBrain.cs` | CPU decision-making: `Decide(BotView) → BotDecision` (pure, seeded) |
 | `Bots/BotTypes.cs` | `BotProfile` presets (word cap, randomness, repair effort, pacing), view, decisions |
 | `Bots/BotLexicon.cs` | word list indexed by letter counts, shared per word list |
@@ -140,6 +143,8 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 - **M6 Polish: done** (no formal acceptance criteria). Assist, house words, long-press word moves,
   settings screen (sound / vibration / name), how-to-play walk-through, installable (manifest + icons),
   not-found page, landing copy.
+- **Solitaire + leaderboard: done** (user request, 2026-12-04; decision 50). `e2e/solitaire.spec.ts`
+  finishes games by tap and by keyboard (with a DRAW) and finds the score on `/leaderboard`.
 - **Still needs the user:** real-device checks (M1: an iPhone and an Android phone; M3: a real party with
   4+ phones and a TV), and a decision on hosting (DESIGN.md §13) to play beyond the home network.
 
@@ -318,6 +323,19 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
     `min_machines_running = 1`) because rooms are in memory; health check `/healthz`. Image tested here by
     building, running and playing a CPU game against it. In this cloud sandbox `docker build` needs the
     proxy and CA added (a scratch copy of the Dockerfile did that); the committed one needs nothing.
+
+50. **Solitaire** (user request): `GameModeKind.Solitaire`, a one-player room with fixed rules (Standard 144,
+    hand 21, shortest word 3, no Assist / house words / filter; `Room.Normalize`) so scores compare. Engine
+    `SolitaireMode` = Classic for one player: DRAW one tile, DONE when the pool is empty; an invalid DONE is
+    rejected (no freeze) but counted once per grid version. The server scores it (clients never send a
+    score) with one formula, `SolitaireScore`: `speed × (1 + 0.25 × (avg word length − 3)) − 100·swaps −
+    50·badDones`, speed = `3000 × 6 min / (t + 6 min)`. Multiplicative so word quality matters at any pace.
+    Leaderboard: no accounts, name typed on the setup screen; kept in memory and saved to a JSON file
+    (`TileParty:LeaderboardPath`; best 500 plus everything from the last 7 days); "This week" = rolling 7
+    days. Random deals, not a daily seed (simpler; a Daily Solitaire is a possible follow-up). Test-tile games
+    are ranked too (only possible with `AllowTestTiles`). `RoomSettingsDto.TestSeed` (test-only) fixes the
+    deal so a test knows the pool tile. The results overlay now scrolls to the top after the primary
+    button's autoFocus, so titles and scores show first in every mode.
 
 ## Open questions (for the user)
 

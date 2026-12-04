@@ -6,6 +6,7 @@ import { HowToPlayPage } from './pages/HowToPlayPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { JoinPage } from './pages/JoinPage'
+import { LeaderboardPage } from './pages/LeaderboardPage'
 import { PlayPage } from './pages/PlayPage'
 import { SoloPage } from './pages/SoloPage'
 
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/styleguide" element={<Suspense><Styleguide /></Suspense>} />
         <Route path="/how-to-play" element={<HowToPlayPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>

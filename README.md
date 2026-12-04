@@ -181,7 +181,17 @@ npm --prefix client run e2e
 
 ## 6. How to play
 
-Pick **Play Solo** (beat the clock), **Race the CPU**, or **Play with friends** on the home screen.
+Pick **Play Solo** (beat the clock), **Race the CPU**, **Solitaire**, or **Play with friends** on the home screen.
+
+**Solitaire (with a leaderboard):** start with 21 tiles; empty your rack with a valid grid to **DRAW!** one more, until all 144 are down, then press **DONE!**. The rules are fixed (144 tiles, 3-letter minimum, no Assist) so every score compares. The server works out one number, and the leaderboard (home screen → **Leaderboard**, this week or all time) ranks by it:
+
+```
+score = speed × word multiplier − 100 × swaps − 50 × bad DONEs        (never below 0)
+speed           = 3000 × 6 min ÷ (your time + 6 min)    3 min → 2000, 6 → 1500, 12 → 1000, 24 → 600
+word multiplier = 1 + 0.25 × (average word length − 3)  avg 3 letters → ×1, 4 → ×1.25, 5 → ×1.5
+```
+
+The average counts every word on your finished grid, across and down. The results screen shows each part.
 
 **Party mode (TV):** on a laptop plugged into the TV (or a smart-TV browser), open the game and pick **Host on a TV**. The TV shows a room code and a QR code; everyone joins on their phone. The first phone in is the VIP and runs the game; the TV just shows everyone's grid live, who drew, who's frozen, and the scoreboard (winner +3, anyone with 5 or fewer tiles left +1, first to 10 wins). Tap the speaker icon on the TV for sound. Phones must reach the server over your network (section 4).
 
@@ -260,7 +270,8 @@ Server settings live in `src/TileParty.Server/appsettings.json` under `TileParty
 | `TileParty:MaxRoomLifetime` | `04:00:00` | Rooms are removed this long after creation regardless |
 | `TileParty:DataDirectory` | `data` next to the server binary | Where `enable1.txt` and `blocklist.txt` are read from |
 | `TileParty:BotSpeedMultiplier` | `1` | Scales CPU pauses. `0.5` = twice as fast, `0` = instant (tests) |
-| `TileParty:AllowTestTiles` | `false` | Lets clients choose exact tiles. **Tests only, never in production.** |
+| `TileParty:AllowTestTiles` | `false` | Lets clients choose exact tiles (and a fixed deal). **Tests only, never in production.** |
+| `TileParty:LeaderboardPath` | empty (memory only); `leaderboard.json` in development; `/data/leaderboard.json` in the Docker image | Where Solitaire scores are saved |
 
 To change the server port, set `ASPNETCORE_URLS`, for example `ASPNETCORE_URLS=http://localhost:6000`. If you do that in development mode, also update the proxy target in `client/vite.config.ts`.
 
@@ -338,6 +349,22 @@ fly status
 ```
 
 If a new version misbehaves, list past versions with `fly releases --image`, then redeploy an older image with `fly deploy --image <image from that list>`.
+
+### Keeping the leaderboard between deploys (optional)
+
+Solitaire scores are saved to `/data/leaderboard.json` inside the machine, which survives restarts but not a new deploy. To keep them for good, give the app a small volume (once):
+
+```bash
+fly volumes create tileparty_data --size 1 --region <your primary_region>
+```
+
+then add this to `fly.toml` and deploy:
+
+```toml
+[mounts]
+  source = "tileparty_data"
+  destination = "/data"
+```
 
 ### Your own domain (optional)
 

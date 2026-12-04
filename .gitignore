@@ -7,3 +7,4 @@ TestResults/
 node_modules/
 dist/
 src/TileParty.Server/wwwroot/
+src/TileParty.Server/leaderboard.json

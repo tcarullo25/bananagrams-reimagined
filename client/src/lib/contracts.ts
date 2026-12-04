@@ -1,7 +1,8 @@
 // Hand-maintained mirror of src/TileParty.Server/Contracts/Contracts.cs. Keep both in sync.
 
 /** Party = Classic rules + a TV host and points across rounds. */
-export type GameModeKind = 'Solo' | 'Classic' | 'Party'
+/** Solitaire = Classic rules for one player, scored for the leaderboard. */
+export type GameModeKind = 'Solo' | 'Classic' | 'Party' | 'Solitaire'
 export type RoomRole = 'Player' | 'Host' | 'Spectator'
 export type RoomPhase = 'Lobby' | 'Playing' | 'Ended'
 
@@ -21,6 +22,8 @@ export interface RoomSettingsDto {
   minWordLength?: number
   /** Only honored when the server runs with TileParty:AllowTestTiles=true. */
   testTiles?: string | null
+  /** Testing only: a fixed deal. */
+  testSeed?: number | null
   /** Classic only: computer opponents (0–3). */
   cpuOpponents?: number
   cpuDifficulty?: CpuDifficulty
@@ -106,7 +109,25 @@ export interface RoundResultsDto {
   /** Teams: the winning team number. */
   winnerTeam?: number | null
   coop?: CoopResultDto | null
+  solitaire?: SolitaireResultDto | null
 }
+
+/**
+ * Solitaire: score = speed × word multiplier − penalties (see SolitaireScore on the server), its parts,
+ * and where it ranks (rank 0 = not ranked). wordBonus = speedPoints × (wordMultiplier − 1).
+ */
+export interface SolitaireResultDto {
+  score: number; speedPoints: number; averageWordLength: number; wordMultiplier: number; wordBonus: number
+  swapPenalty: number; badDonePenalty: number
+  swaps: number; badDones: number; weekRank: number; allTimeRank: number; entryId: string
+}
+
+export interface LeaderboardRowDto {
+  rank: number; id: string; name: string; score: number; seconds: number; words: number
+  longestWord: string | null; swaps: number; badDones: number; atUtc: string; averageWordLength: number
+}
+/** GET /api/leaderboard?period=week|all */
+export interface LeaderboardDto { period: 'week' | 'all'; total: number; rows: LeaderboardRowDto[] }
 
 export interface CoopResultDto { tilesTotal: number; tilesScored: number; completed: boolean; secondsLeft: number; stars: number }
 

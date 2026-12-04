@@ -3,6 +3,7 @@ using TileParty.Engine;
 using TileParty.Engine.Bots;
 using TileParty.Server.Contracts;
 using TileParty.Server.Dictionary;
+using TileParty.Server.Leaderboard;
 
 namespace TileParty.Server.Rooms;
 
@@ -33,11 +34,13 @@ public sealed class Room : IAsyncDisposable
     private RoundResultsDto? _results;
 
     public Room(string code, GameModeKind mode, RoomSettingsDto settings, IRoomPublisher publisher,
-        TimeProvider time, WordListProvider words, TilePartyOptions options, Func<ulong> seedSource)
+        TimeProvider time, WordListProvider words, TilePartyOptions options, Func<ulong> seedSource,
+        LeaderboardStore? leaderboard = null)
     {
         Code = code;
         Mode = mode;
-        Settings = settings;
+        Settings = Normalize(mode, settings);
+        _leaderboard = leaderboard;
         _publisher = publisher;
         _time = time;
         _words = words;
@@ -60,8 +63,12 @@ public sealed class Room : IAsyncDisposable
 
     private string Group => $"room:{Code}";
     private string TvGroup => $"room:{Code}:tv";
-    private int MaxPlayers => Mode == GameModeKind.Solo ? 1 : 8;
-    private int MinPlayers => Mode == GameModeKind.Solo ? 1 : 2;
+    private bool OnePlayer => Mode is GameModeKind.Solo or GameModeKind.Solitaire;
+    private int MaxPlayers => OnePlayer ? 1 : 8;
+    private int MinPlayers => OnePlayer ? 1 : 2;
+    private readonly LeaderboardStore? _leaderboard;
+    /// <summary>The current round's Solitaire rules, which count swaps and bad DONEs for the score.</summary>
+    private SolitaireMode? _solitaire;
 
     private RoomPhase Phase => _game is null ? RoomPhase.Lobby
         : _game.State.Phase == GamePhase.Playing ? RoomPhase.Playing : RoomPhase.Ended;
@@ -73,7 +80,7 @@ public sealed class Room : IAsyncDisposable
 
     private void AddBots()
     {
-        if (Mode == GameModeKind.Solo || Settings.CpuOpponents <= 0) return;
+        if (OnePlayer || Settings.CpuOpponents <= 0) return;
         var difficulty = ParseDifficulty(Settings.CpuDifficulty);
         var names = BotNames.OrderBy(_ => _seedSource()).Take(Settings.CpuOpponents).ToList();
         foreach (var name in names)
@@ -210,7 +217,7 @@ public sealed class Room : IAsyncDisposable
             name = UniqueName(name);
             if (role == RoomRole.Player && _members.Count(m => m.Role == RoomRole.Player) >= MaxPlayers)
             {
-                if (Mode == GameModeKind.Solo) throw new RoomException("This room is full.");
+                if (OnePlayer) throw new RoomException("This room is full.");
                 role = RoomRole.Spectator; // beyond 8 players: watch
             }
             existing = new Member(Guid.NewGuid().ToString("N"), name, role, connectionId)
@@ -260,7 +267,8 @@ public sealed class Room : IAsyncDisposable
             .Select(m => m.PlayerId!.Value).ToList();
         if (players.Count < MinPlayers) throw new RoomException($"Need at least {MinPlayers} players.");
 
-        IGameMode mode = Mode == GameModeKind.Solo ? new SoloMode() : Settings.Coop ? new CoopMode() : new ClassicMode();
+        _solitaire = Mode == GameModeKind.Solitaire ? new SolitaireMode() : null;
+        IGameMode mode = Mode == GameModeKind.Solo ? new SoloMode() : _solitaire ?? (Settings.Coop ? new CoopMode() : new ClassicMode());
         if (TeamsOn)
         {
             var inRound = _members.Where(m => m.PlayerId is { } id && players.Contains(id)).ToList();
@@ -272,7 +280,8 @@ public sealed class Room : IAsyncDisposable
         bool filter = Settings.FamilyFilter || (Settings.Coop && CoopPreset.For(Settings.CoopDifficulty).FamilyFilter);
         IWordList words = (filter ? _words.FamilyFiltered : _words.Standard).WithHouseWords(Settings.HouseWords);
 
-        _game = Game.Start(mode, players, settings, words, _seedSource(), _time.GetUtcNow());
+        ulong seed = Settings.TestSeed is { } testSeed && _options.AllowTestTiles ? (ulong)testSeed : _seedSource();
+        _game = Game.Start(mode, players, settings, words, seed, _time.GetUtcNow());
         _round++;
         _results = null;
         _tvSent.Clear();
@@ -298,9 +307,9 @@ public sealed class Room : IAsyncDisposable
         if (member != Vip) throw new RoomException("Only the VIP can change settings.");
         if (Phase == RoomPhase.Playing) throw new RoomException("Settings can change between rounds.");
         // Snapshots never show TestTiles, so a client can't send them back; keep the room's.
-        settings = settings with { TestTiles = settings.TestTiles ?? Settings.TestTiles };
+        settings = Normalize(Mode, settings with { TestTiles = settings.TestTiles ?? Settings.TestTiles, TestSeed = settings.TestSeed ?? Settings.TestSeed });
         int humans = _members.Count(m => m.Role == RoomRole.Player && !m.IsBot);
-        if (Mode != GameModeKind.Solo && humans + settings.CpuOpponents > MaxPlayers)
+        if (!OnePlayer && humans + settings.CpuOpponents > MaxPlayers)
             throw new RoomException($"Rooms hold {MaxPlayers} players, CPUs included.");
         BuildEngineSettings(settings, _options, Math.Max(MinPlayers, humans + settings.CpuOpponents), Mode); // validates
 
@@ -467,7 +476,7 @@ public sealed class Room : IAsyncDisposable
                 case PlayerEliminated or PlayerRemoved: BroadcastSnapshots(); break;
                 case RoundEnded r:
                     _botCts?.Cancel();
-                    _results = BuildResults(r.Results);
+                    _results = BuildResults(r.Results) with { Solitaire = RecordSolitaire(r.Results) };
                     SyncTvGrids(force: true); // the TV shows final grids before the results
                     ToRoom(ClientEvents.RoundEnded, _results);
                     if (Mode == GameModeKind.Party && !Settings.Coop)
@@ -675,6 +684,28 @@ public sealed class Room : IAsyncDisposable
         return new ScoreboardDto(scores, Settings.PointsToWin, _matchWinner?.Value, _matchWinner is { } w ? NameOf(w) : null);
     }
 
+    // ---- Solitaire ------------------------------------------------------------------------------
+
+    /// <summary>Solitaire has one fixed rule set so every score on the leaderboard is comparable.</summary>
+    public static RoomSettingsDto Normalize(GameModeKind mode, RoomSettingsDto dto) => mode != GameModeKind.Solitaire ? dto
+        : new RoomSettingsDto { HandSize = SolitaireHand, MinWordLength = 3, TestTiles = dto.TestTiles, TestSeed = dto.TestSeed };
+
+    public const int SolitaireHand = 21;
+
+    /// <summary>Scores a finished Solitaire round and puts it on the leaderboard.</summary>
+    private SolitaireResultDto? RecordSolitaire(RoundResults r)
+    {
+        if (_solitaire is null || r.WinningPlayer is not { } pid) return null;
+        var score = SolitaireScore.Compute(r.Elapsed, r.WinningWords.Select(w => w.Text).ToList(), _solitaire.Swaps, _solitaire.BadDones);
+        var name = _members.Find(m => m.PlayerId == pid)?.Name ?? "Player";
+        var entry = new LeaderboardEntry(Guid.NewGuid().ToString("N")[..12], name, score.Total, Math.Round(r.Elapsed.TotalSeconds, 1),
+            r.WinningWords.Count, r.LongestWord?.Word, _solitaire.Swaps, _solitaire.BadDones, _time.GetUtcNow(), score.AverageWordLength);
+        var (week, all) = _leaderboard?.Record(entry) ?? (0, 0);
+        return new SolitaireResultDto(score.Total, score.Speed, score.AverageWordLength, score.WordMultiplier, score.WordBonus,
+            score.SwapPenalty, score.BadDonePenalty,
+            _solitaire.Swaps, _solitaire.BadDones, week, all, entry.Id);
+    }
+
     // ---- DTO builders -----------------------------------------------------------------------------
 
     public RoomSnapshotDto BuildSnapshot(Member m)
@@ -699,7 +730,7 @@ public sealed class Room : IAsyncDisposable
         if (grids is not null)
             // The snapshot carries these versions; the throttle only spaces out later updates.
             foreach (var p in _game!.State.Players) _tvSent[p.Id] = (_game.State.GridOf(p).Version, DateTimeOffset.MinValue);
-        return new RoomSnapshotDto(Code, Mode, Phase, Settings with { TestTiles = null },
+        return new RoomSnapshotDto(Code, Mode, Phase, Settings with { TestTiles = null, TestSeed = null },
             new YouDto(m.PlayerId?.Value, m.Role, m == Vip), players, game, _results, _time.GetUtcNow(),
             grids, Mode == GameModeKind.Party ? BuildScoreboard() : null);
     }
@@ -746,11 +777,12 @@ public sealed class Room : IAsyncDisposable
     public static GameSettings BuildEngineSettings(RoomSettingsDto dto, TilePartyOptions options, int players, GameModeKind mode,
         bool clampPool = false)
     {
+        dto = Normalize(mode, dto);
         TileSetDefinition tileSet;
         int? hand = dto.HandSize;
         if (dto.Coop)
         {
-            if (mode == GameModeKind.Solo) throw new RoomException("Co-op needs a room with friends.");
+            if (mode is GameModeKind.Solo or GameModeKind.Solitaire) throw new RoomException("Co-op needs a room with friends.");
             if (dto.TeamCount > 0 || dto.CpuOpponents > 0) throw new RoomException("Co-op is everyone together: no teams or CPU players.");
             if (dto.CoopMinutes is < 2 or > 10) throw new RoomException("The co-op timer is 2–10 minutes.");
             var preset = CoopPreset.For(dto.CoopDifficulty);

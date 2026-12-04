@@ -42,6 +42,13 @@ public class HubIntegrationTests(TestServerFactory factory) : IClassFixture<Test
     }
 
     [Fact]
+    public async Task Leaderboard_endpoint_responds()
+    {
+        var res = await factory.CreateClient().GetStringAsync("/api/leaderboard?period=all");
+        Assert.Contains("\"period\":\"all\"", res);
+    }
+
+    [Fact]
     public async Task A_full_solo_game_over_signalr()
     {
         await using var conn = Connect();

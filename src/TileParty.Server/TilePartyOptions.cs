@@ -10,4 +10,6 @@ public sealed class TilePartyOptions
     public TimeSpan MaxRoomLifetime { get; set; } = TimeSpan.FromHours(4);
     /// <summary>Scales CPU thinking/placing pauses. 1 = normal, 0 = instant (tests).</summary>
     public double BotSpeedMultiplier { get; set; } = 1.0;
+    /// <summary>Where Solitaire scores are saved (JSON, relative to the content root). Empty = memory only.</summary>
+    public string? LeaderboardPath { get; set; }
 }

@@ -2,12 +2,13 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Options;
 using TileParty.Server.Contracts;
 using TileParty.Server.Dictionary;
+using TileParty.Server.Leaderboard;
 
 namespace TileParty.Server.Rooms;
 
 public sealed class RoomManager(
     IRoomPublisher publisher, TimeProvider time, WordListProvider words, IOptions<TilePartyOptions> options,
-    ILogger<RoomManager> logger)
+    ILogger<RoomManager> logger, LeaderboardStore? leaderboard = null)
 {
     private readonly ConcurrentDictionary<string, Room> _rooms = new();
     private readonly ConcurrentDictionary<string, string> _connectionRooms = new();
@@ -19,14 +20,14 @@ public sealed class RoomManager(
     public Room Create(GameModeKind mode, RoomSettingsDto settings)
     {
         // Validate settings up front so a bad request never creates a room.
-        Room.BuildEngineSettings(settings, options.Value, mode == GameModeKind.Solo ? 1 : 2, mode);
+        Room.BuildEngineSettings(settings, options.Value, mode is GameModeKind.Solo or GameModeKind.Solitaire ? 1 : 2, mode);
         for (int attempt = 0; attempt < 100; attempt++)
         {
             string code;
             lock (_codeLock) code = RoomCodes.Generate(_codeRng);
             if (_rooms.ContainsKey(code)) continue;
             var room = new Room(code, mode, settings, publisher, time, words, options.Value,
-                () => (ulong)Random.Shared.NextInt64());
+                () => (ulong)Random.Shared.NextInt64(), leaderboard);
             room.OnKicked(Untrack);
             if (_rooms.TryAdd(code, room))
             {

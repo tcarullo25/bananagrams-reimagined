@@ -1,5 +1,6 @@
+import { useLayoutEffect, useRef } from 'react'
 import { Button, TableSurface, TileGrid } from '../design'
-import type { RoundResultsDto, ScoreboardDto } from '../lib/contracts'
+import type { RoundResultsDto, ScoreboardDto, SolitaireResultDto } from '../lib/contracts'
 import { Scoreboard } from './TvView'
 import { formatClock } from '../lib/board'
 
@@ -25,8 +26,11 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
     : solo ? (won ? 'Solved!' : 'Round over')
     : iWon ? (teamWin ? 'Your team wins!' : 'You win!') : won ? `${results.winnerName} wins` : 'Round over'
   const words = results.winningWords.length
+  // The primary button's autoFocus scrolls it into view; start at the top so the title and score show first.
+  const overlay = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { overlay.current?.scrollTo(0, 0) }, [])
   return (
-    <TableSurface className="fixed inset-0 z-40 overflow-y-auto p-4" role="dialog" aria-modal aria-label="Results">
+    <TableSurface ref={overlay} className="fixed inset-0 z-40 overflow-y-auto p-4" role="dialog" aria-modal aria-label="Results">
       <div className="mx-auto max-w-md pt-[env(safe-area-inset-top)]">
         <h1 className="tp-display mt-6 text-center" style={{ fontSize: 44 }} data-testid="result-title">{title}</h1>
         {coop && (
@@ -44,6 +48,7 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
             Time: <span className="font-bold tabular-nums opacity-100" data-testid="result-time">{formatClock(results.elapsedSeconds)}</span>
           </p>
         )}
+        {results.solitaire && <SolitaireScore score={results.solitaire} />}
         {results.winningGrid.length > 0 && (
           <div className="mt-5 flex justify-center">
             <TileGrid tiles={results.winningGrid} width={340} height={300} maxCell={36}
@@ -98,4 +103,33 @@ export function ResultsButton({ variant = 'secondary', ...rest }: React.ButtonHT
   variant?: 'primary' | 'secondary' | 'ghost'
 }) {
   return <Button variant={variant} size={variant === 'primary' ? 'lg' : 'md'} {...rest} />
+}
+
+/** Solitaire: the big score, where it ranks, and the sum that made it. */
+function SolitaireScore({ score }: { score: SolitaireResultDto }) {
+  const rows: [string, number][] = [
+    ['Speed', score.speedPoints],
+    [`Avg word ${score.averageWordLength.toFixed(1)} letters → ×${score.wordMultiplier.toFixed(2)}`, score.wordBonus],
+    [`Swaps (${score.swaps})`, -score.swapPenalty],
+    [`Bad DONEs (${score.badDones})`, -score.badDonePenalty],
+  ]
+  return (
+    <div className="mt-4 rounded-2xl bg-black/25 p-4 text-center" data-testid="solitaire-score">
+      <p className="text-sm uppercase tracking-widest opacity-70">Score</p>
+      <p className="tp-display text-6xl tabular-nums text-action" data-testid="score-total">{score.score.toLocaleString('en-US')}</p>
+      {score.weekRank > 0 && (
+        <p className="mt-1 font-bold" data-testid="score-rank">
+          {score.weekRank === 1 ? '🏆 Best this week!' : `#${score.weekRank} this week`} · #{score.allTimeRank} all time
+        </p>
+      )}
+      <dl className="mx-auto mt-3 grid max-w-72 grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-left text-sm" data-testid="score-breakdown">
+        {rows.map(([label, pts]) => (
+          <div key={label} className="contents">
+            <dt className="opacity-80">{label}</dt>
+            <dd className={`text-right font-bold tabular-nums`}>{pts > 0 ? '+' : pts < 0 ? '−' : ''}{Math.abs(pts).toLocaleString('en-US')}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ConnectionBanner } from '../components/ConnectionBanner'
 import { GameScreen } from '../components/GameScreen'
 import { ResultsButton } from '../components/ResultsView'
@@ -11,7 +11,13 @@ import { session } from '../lib/session'
 
 const PLAYER_NAME = 'You'
 
-/** Single player: beat the clock (Solo) or race 1–3 CPUs (a Classic room with CPU players). */
+type Kind = 'clock' | 'cpu' | 'solitaire'
+const KINDS: [Kind, string][] = [['clock', '⏱ Beat the clock'], ['cpu', '🤖 Race the CPU'], ['solitaire', '🏆 Solitaire']]
+
+/**
+ * Single player: beat the clock (Solo), race 1–3 CPUs (a Classic room with CPU players), or
+ * Solitaire (draw through the whole pool alone, scored for the leaderboard).
+ */
 export function SoloPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -19,18 +25,25 @@ export function SoloPage() {
   const snapshot = room.state.snapshot
   const phase = snapshot?.phase
 
-  const [kind, setKind] = useState<'clock' | 'cpu'>(() => (params.get('vs') === 'cpu' ? 'cpu' : 'clock'))
+  const [kind, setKind] = useState<Kind>(() => {
+    const vs = params.get('vs')
+    return vs === 'cpu' || vs === 'solitaire' ? vs : 'clock'
+  })
+  const [name, setName] = useState(() => session.name() ?? '')
   const [setups, setSetups] = useState<Record<'clock' | 'cpu', SetupSettings>>(() => ({
     clock: defaultSetup('clock'),
     cpu: defaultSetup('cpu'),
   }))
-  const setup = setups[kind]
+  const setup = setups[kind === 'solitaire' ? 'clock' : kind]
   const [busy, setBusy] = useState(false)
   const [resuming, setResuming] = useState(() => session.soloRoom() !== null)
   const goButton = useRef<HTMLButtonElement>(null)
-  const canGo = !busy && !resuming && room.ready
+  const canGo = !busy && !resuming && room.ready && (kind !== 'solitaire' || name.trim().length > 0)
   // Autofocus is skipped while a button is disabled, so focus GO! once it's ready: Enter starts a game.
-  useEffect(() => { if (canGo) goButton.current?.focus() }, [canGo])
+  // Not while typing a name (Solitaire), or the second letter would land on the button.
+  useEffect(() => {
+    if (canGo && !(document.activeElement instanceof HTMLInputElement)) goButton.current?.focus()
+  }, [canGo])
 
   // Refreshing /solo rejoins the game in progress.
   useEffect(() => {
@@ -45,10 +58,14 @@ export function SoloPage() {
   const start = async () => {
     setBusy(true)
     try {
-      const settings = { ...toRoomSettings(setup, kind as SetupKind, 1), testTiles: params.get('testTiles') }
-      const { code } = await room.createRoom(kind === 'clock' ? 'Solo' : 'Classic', settings)
+      const testTiles = params.get('testTiles')
+      const testSeed = params.get('testSeed') ? Number(params.get('testSeed')) : null
+      // Solitaire's rules are fixed on the server (same for everyone on the leaderboard).
+      const settings = kind === 'solitaire' ? { testTiles, testSeed } : { ...toRoomSettings(setup, kind as SetupKind, 1), testTiles }
+      const { code } = await room.createRoom(kind === 'clock' ? 'Solo' : kind === 'cpu' ? 'Classic' : 'Solitaire', settings)
       session.saveSoloRoom(code)
-      await room.join(code, PLAYER_NAME, 'Player')
+      if (kind === 'solitaire') session.saveName(name.trim())
+      await room.join(code, kind === 'solitaire' ? name.trim() : PLAYER_NAME, 'Player')
       await room.startRound()
     } catch (e) {
       room.showToast((e as Error).message)
@@ -75,7 +92,9 @@ export function SoloPage() {
         onQuit={quit}
         resultsActions={<>
           <ResultsButton variant="primary" autoFocus onClick={() => void room.startRound()}>Play again</ResultsButton>
-          <ResultsButton onClick={changeSettings}>Change settings</ResultsButton>
+          {snapshot.mode === 'Solitaire'
+            ? <ResultsButton onClick={() => navigate(`/leaderboard?me=${room.state.results?.solitaire?.entryId ?? ''}`)}>Leaderboard</ResultsButton>
+            : <ResultsButton onClick={changeSettings}>Change settings</ResultsButton>}
           <ResultsButton variant="ghost" onClick={quit}>Home</ResultsButton>
         </>}
       />
@@ -85,11 +104,11 @@ export function SoloPage() {
   return (
     <TableSurface className="min-h-dvh flex flex-col items-center justify-center-safe p-6">
       <h1 className="tp-display text-4xl">Single player</h1>
-      <div className="mt-6 grid w-full max-w-xs grid-cols-2 gap-1 rounded-xl bg-black/25 p-1" role="radiogroup" aria-label="Opponent">
-        {([['clock', '⏱ Beat the clock'], ['cpu', '🤖 Race the CPU']] as const).map(([value, label]) => (
+      <div className="mt-6 grid w-full max-w-xs grid-cols-3 gap-1 rounded-xl bg-black/25 p-1" role="radiogroup" aria-label="Opponent">
+        {KINDS.map(([value, label]) => (
           <button key={value} type="button" role="radio" aria-checked={kind === value}
             onClick={() => setKind(value)}
-            className={`rounded-lg py-2 text-sm font-bold ${kind === value ? 'bg-tile text-ink' : ''}`}>
+            className={`rounded-lg px-1 py-2 text-sm leading-tight font-bold ${kind === value ? 'bg-tile text-ink' : ''}`}>
             {label}
           </button>
         ))}
@@ -98,17 +117,21 @@ export function SoloPage() {
       <p className="mt-4 mb-6 max-w-xs text-center opacity-80">
         {kind === 'clock'
           ? 'Use every tile in one connected crossword, as fast as you can. Swap a tricky tile for three new ones.'
-          : <>Same pool, same rules. Empty your rack to <b>DRAW</b>: everyone gets a tile. When the pool runs dry, first valid <b>DONE</b> wins.</>}
+          : kind === 'cpu'
+            ? <>Same pool, same rules. Empty your rack to <b>DRAW</b>: everyone gets a tile. When the pool runs dry, first valid <b>DONE</b> wins.</>
+            : <>Start with 21 tiles. Empty your rack to <b>DRAW</b> one more, until all 144 are down, then press <b>DONE</b>. Score points for speed and long words.</>}
       </p>
 
-      <SettingsForm value={setup} kind={kind} humans={1} onChange={(v) => setSetups((s) => ({ ...s, [kind]: v }))} />
+      {kind === 'solitaire'
+        ? <SolitaireSetup name={name} onName={setName} />
+        : <SettingsForm value={setup} kind={kind} humans={1} onChange={(v) => setSetups((s) => ({ ...s, [kind]: v }))} />}
 
       <ActionToken
         ref={goButton}
         variant="go"
         aria-label="GO!"
         onClick={start}
-        state={busy || resuming ? 'busy' : room.ready ? 'available' : 'disabled'}
+        state={busy || resuming ? 'busy' : canGo ? 'available' : 'disabled'}
         disabled={!canGo}
         className="mt-8 w-full max-w-xs"
       />
@@ -116,5 +139,27 @@ export function SoloPage() {
       <ConnectionBanner status={room.status} />
       <Toast toast={room.toast} onClear={room.clearToast} />
     </TableSurface>
+  )
+}
+
+/** Solitaire has no settings (everyone on the leaderboard plays the same rules): a name and how scoring works. */
+function SolitaireSetup({ name, onName }: { name: string; onName: (v: string) => void }) {
+  return (
+    <div className="grid w-full max-w-xs gap-4">
+      <label className="grid gap-1.5">
+        <span className="font-semibold">Name for the leaderboard</span>
+        <input value={name} maxLength={16} onChange={(e) => onName(e.target.value)} placeholder="Your name" autoComplete="nickname"
+          className="w-full min-w-0 rounded-xl bg-tile px-4 py-3 text-lg font-semibold text-ink outline-none ring-action focus:ring-4" />
+      </label>
+      <div className="rounded-xl bg-black/25 p-3 text-sm" data-testid="scoring-rules">
+        <p className="font-bold">Score = speed × word length − penalties</p>
+        <ul className="mt-1 grid gap-0.5 opacity-85">
+          <li><b>Speed:</b> up to 3,000 (1,500 at 6 min, 1,000 at 12)</li>
+          <li><b>× Word length:</b> average 3 letters ×1, 4 ×1.25, 5 ×1.5</li>
+          <li><b>Swap:</b> −100 each · <b>Bad DONE:</b> −50 each</li>
+        </ul>
+      </div>
+      <Link to="/leaderboard" className="tp-button" data-variant="ghost">🏆 Leaderboard</Link>
+    </div>
   )
 }

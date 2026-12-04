@@ -4,7 +4,8 @@ namespace TileParty.Server.Contracts;
 // JSON is camelCase; enums are serialized as strings.
 
 /// <summary>Party = Classic rules + a TV host screen and points across rounds (DESIGN.md §4.3).</summary>
-public enum GameModeKind { Solo, Classic, Party }
+/// <summary>Solitaire = Classic rules for one player, scored for the leaderboard.</summary>
+public enum GameModeKind { Solo, Classic, Party, Solitaire }
 public enum RoomRole { Player, Host, Spectator }
 public enum RoomPhase { Lobby, Playing, Ended }
 
@@ -38,6 +39,8 @@ public sealed record RoomSettingsDto
     public int PointsToWin { get; init; } = 10;
     /// <summary>Testing only (TileParty:AllowTestTiles): the exact tiles in the set, e.g. "QUIZZED".</summary>
     public string? TestTiles { get; init; }
+    /// <summary>Testing only (TileParty:AllowTestTiles): a fixed deal, so a test knows which tile is left in the pool.</summary>
+    public int? TestSeed { get; init; }
 }
 
 public sealed record CreateRoomResult(string Code);
@@ -92,7 +95,22 @@ public sealed record RoundResultsDto(
     double ElapsedSeconds,
     /// <summary>Teams: the winning team number.</summary>
     int? WinnerTeam = null,
-    CoopResultDto? Coop = null);
+    CoopResultDto? Coop = null,
+    SolitaireResultDto? Solitaire = null);
+
+/// <summary>
+/// Solitaire: the score (speed × word multiplier − penalties, see SolitaireScore), its parts, and where it
+/// ranks (this week / all time). WordBonus = SpeedPoints × (WordMultiplier − 1).
+/// </summary>
+public sealed record SolitaireResultDto(
+    int Score, int SpeedPoints, double AverageWordLength, double WordMultiplier, int WordBonus, int SwapPenalty, int BadDonePenalty,
+    int Swaps, int BadDones, int WeekRank, int AllTimeRank, string EntryId);
+
+public sealed record LeaderboardRowDto(
+    int Rank, string Id, string Name, int Score, double Seconds, int Words, string? LongestWord, int Swaps, int BadDones,
+    DateTimeOffset AtUtc, double AverageWordLength);
+/// <summary>GET /api/leaderboard?period=week|all. Total = how many games are on the board.</summary>
+public sealed record LeaderboardDto(string Period, int Total, IReadOnlyList<LeaderboardRowDto> Rows);
 
 /// <summary>Co-op: tiles that count, whether everything was placed in a valid grid, time left, 0–3 stars.</summary>
 public sealed record CoopResultDto(int TilesTotal, int TilesScored, bool Completed, double SecondsLeft, int Stars);
