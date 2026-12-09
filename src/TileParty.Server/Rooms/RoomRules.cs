@@ -69,6 +69,7 @@ public static class RoomRules
     {
         if (dto.Theme is not { } id) return;
         if (!themes.IsKnown(id)) throw new RoomException("Pick a theme from the list.");
+        if (dto.Coop) throw new RoomException("Theme Race and Co-op are different games: pick one.");
         if (dto.ThemeWords is < ThemeRule.MinWordsNeeded or > ThemeRule.MaxWordsNeeded)
             throw new RoomException($"Theme words needed: {ThemeRule.MinWordsNeeded}–{ThemeRule.MaxWordsNeeded}.");
         if (dto.ThemeGate is not (nameof(ThemeGate.Done) or nameof(ThemeGate.DrawAndDone)))

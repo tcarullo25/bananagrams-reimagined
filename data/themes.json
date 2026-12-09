@@ -3,6 +3,7 @@
     "id": "holidays",
     "name": "Holidays",
     "blurb": "Winter festivities: gifts, snow, feasts and cheer.",
+    "examples": ["SNOW", "GIFT", "SLEIGH", "CAROL", "COCOA", "WREATH"],
     "words": [
       "ALMOND", "ANGEL", "ANTLER", "BAUBLE", "BELL", "BELLS", "BERRIES", "BERRY", "BLIZZARD", "BOOT", "BOOTS", "BOW",
       "BOX", "BRIGHT", "CABIN", "CAKE", "CANDLE", "CANDLES", "CANDY", "CANE", "CANES", "CAP", "CARD", "CARDS",
@@ -29,6 +30,7 @@
     "id": "spooky",
     "name": "Spooky",
     "blurb": "Ghosts, ghouls and things that go bump in the night.",
+    "examples": ["GHOST", "WITCH", "SKULL", "PUMPKIN", "CRYPT", "HOWL"],
     "words": [
       "AFRAID", "ATTIC", "AUTUMN", "BANSHEE", "BASEMENT", "BAT", "BATS", "BEAST", "BITE", "BLACK", "BLOOD", "BLOODY",
       "BONE", "BONES", "BOO", "BREW", "BROOM", "BROOMSTICK", "CANDLE", "CANDLES", "CANDY", "CAPE", "CASKET", "CASTLE",
@@ -53,6 +55,7 @@
     "id": "food",
     "name": "Food",
     "blurb": "Snacks, meals, kitchens and cooking.",
+    "examples": ["PIZZA", "TACO", "BAGEL", "CURRY", "WAFFLE", "SOUP"],
     "words": [
       "APPLE", "APPLES", "ATE", "BACON", "BAGEL", "BAGELS", "BAKE", "BAKER", "BAKES", "BAKING", "BANANA", "BASIL",
       "BEAN", "BEANS", "BEEF", "BEER", "BEET", "BEETS", "BERRIES", "BERRY", "BISCUIT", "BITE", "BITES", "BOIL",
@@ -84,6 +87,7 @@
     "id": "animals",
     "name": "Animals",
     "blurb": "Creatures great and small, wild and tame.",
+    "examples": ["TIGER", "OTTER", "PANDA", "EAGLE", "ZEBRA", "MOOSE"],
     "words": [
       "ALLIGATOR", "ALPACA", "ANIMAL", "ANIMALS", "ANT", "ANTS", "APE", "APES", "BADGER", "BARK", "BARN", "BAT",
       "BATS", "BEAK", "BEAR", "BEARS", "BEAST", "BEAVER", "BEE", "BEES", "BEETLE", "BIRD", "BIRDS", "BISON",
@@ -112,6 +116,7 @@
     "id": "ocean",
     "name": "Ocean",
     "blurb": "Waves, beaches, boats and the deep blue sea.",
+    "examples": ["WAVE", "SHARK", "CORAL", "PIRATE", "ANCHOR", "SURF"],
     "words": [
       "ABYSS", "ALGAE", "ANCHOR", "ATOLL", "BARGE", "BAY", "BEACH", "BEACHES", "BLUE", "BOAT", "BOATS", "BOW",
       "BREEZE", "BUCKET", "BUOY", "CANOE", "CAPE", "CAPTAIN", "CASTLE", "CHEST", "CLAM", "CLAMS", "CLIFF", "COAST",
@@ -134,6 +139,7 @@
     "id": "sports",
     "name": "Sports",
     "blurb": "Games, teams, balls and the big win.",
+    "examples": ["GOAL", "TENNIS", "SKATE", "DUNK", "MEDAL", "RELAY"],
     "words": [
       "ACE", "ARCHERY", "ARENA", "BALL", "BALLS", "BASEBALL", "BASKETBALL", "BAT", "BATS", "BIKE", "BIKES", "BIRDIE",
       "BLOCK", "BOARD", "BOWLING", "BOXING", "BRONZE", "CAPTAIN", "CATCH", "CATCHES", "CHAMP", "CHAMPION", "CHAMPIONS", "CHEER",
@@ -157,6 +163,7 @@
     "id": "nature",
     "name": "Nature",
     "blurb": "Forests, gardens, weather and the great outdoors.",
+    "examples": ["FOREST", "MEADOW", "RIVER", "FERN", "CANYON", "BLOOM"],
     "words": [
       "ANT", "ANTS", "ASH", "AUTUMN", "BARK", "BED", "BEDS", "BEE", "BEES", "BIRCH", "BIRD", "BIRDS",
       "BLOOM", "BLOOMS", "BLOSSOM", "BOG", "BOULDER", "BRANCH", "BREEZE", "BROOK", "BUD", "BUDS", "BUTTERFLY", "CAMP",
@@ -182,6 +189,7 @@
     "id": "music",
     "name": "Music",
     "blurb": "Bands, beats, songs and instruments.",
+    "examples": ["GUITAR", "CHORD", "JAZZ", "BANJO", "TEMPO", "CHOIR"],
     "words": [
       "ACCORDION", "ALBUM", "ALBUMS", "ALTO", "AMP", "APPLAUSE", "BAGPIPE", "BALLET", "BAND", "BANDS", "BANJO", "BARD",
       "BARITONE", "BASS", "BEAT", "BEATS", "BELL", "BELLS", "BLUES", "BOW", "BUGLE", "CELLO", "CHEER", "CHOIR",

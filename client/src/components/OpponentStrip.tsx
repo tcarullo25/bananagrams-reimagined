@@ -1,5 +1,6 @@
 import { PlayerMarker } from '../design'
 import type { PlayerDto } from '../lib/contracts'
+import { THEME_MARK } from './Theme'
 
 /**
  * Opponents as compact cards: their shape marker, name, tiles left on rack and grid size
@@ -36,6 +37,9 @@ export function OpponentStrip({ players, me, myTeam = null, together = false }: 
             {p.rackCount}
           </span>
           <span className="text-xs opacity-70 tabular-nums" aria-label={`${p.gridCount} tiles placed`}>▦ {p.gridCount}</span>
+          {p.themeWords != null && (
+            <span className="text-xs font-bold text-action tabular-nums" aria-label={`${p.themeWords} theme words`}>{THEME_MARK} {p.themeWords}</span>
+          )}
           {!p.connected && <span className="text-xs text-action">reconnecting…</span>}
         </div>
       ))}

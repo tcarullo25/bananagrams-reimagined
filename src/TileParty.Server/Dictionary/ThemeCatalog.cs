@@ -12,8 +12,18 @@ public sealed class ThemeCatalog
     public const string Surprise = "surprise";
 
     private readonly IReadOnlyList<Theme> _themes;
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<string>> _examples;
 
-    public ThemeCatalog(IEnumerable<Theme> themes) => _themes = themes.ToList();
+    public ThemeCatalog(IEnumerable<Theme> themes, IReadOnlyDictionary<string, IReadOnlyList<string>>? examples = null)
+    {
+        _themes = themes.ToList();
+        _examples = examples ?? new Dictionary<string, IReadOnlyList<string>>();
+    }
+
+    /// <summary>A few recognisable words to show in the picker (from themes.json, else the first short ones).</summary>
+    public IReadOnlyList<string> ExamplesFor(Theme theme) =>
+        _examples.TryGetValue(theme.Id, out var e) ? e.Where(theme.Contains).ToList()
+        : theme.Words.Where(w => w.Length is >= 4 and <= 6).Take(6).ToList();
 
     public IReadOnlyList<Theme> All => _themes;
 
@@ -36,11 +46,16 @@ public sealed class ThemeCatalog
     {
         if (!File.Exists(path)) return new ThemeCatalog([]);
         using var json = JsonDocument.Parse(File.ReadAllText(path));
-        return new ThemeCatalog(json.RootElement.EnumerateArray().Select(t => Theme.Create(
+        var entries = json.RootElement.EnumerateArray().ToList();
+        var themes = entries.Select(t => Theme.Create(
             t.GetProperty("id").GetString()!,
             t.GetProperty("name").GetString()!,
             t.GetProperty("blurb").GetString()!,
             t.GetProperty("words").EnumerateArray().Select(w => w.GetString()!),
-            dictionary)));
+            dictionary));
+        var examples = entries.Where(t => t.TryGetProperty("examples", out _)).ToDictionary(
+            t => t.GetProperty("id").GetString()!,
+            t => (IReadOnlyList<string>)t.GetProperty("examples").EnumerateArray().Select(w => w.GetString()!).ToList());
+        return new ThemeCatalog(themes, examples);
     }
 }

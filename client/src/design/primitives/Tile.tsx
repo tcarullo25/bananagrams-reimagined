@@ -3,14 +3,14 @@ import { dragTilt, playPress, playSettle, playShake } from '../motion'
 import { tileDepth, tileLetterSize, tileRadius } from '../tokens'
 
 export type TileState = 'resting' | 'selected' | 'lifted'
-export type TileWord = 'valid' | 'invalid' | null
+export type TileWord = 'valid' | 'invalid' | 'theme' | null
 
 export interface TileProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> {
   letter: string
   /** Edge length in px. The letter is 58% of this, never under 20px. */
   size?: number
   state?: TileState
-  /** Valid word: ink stamp bar. Invalid word: dashed brick underline. */
+  /** Valid word: ink stamp bar. Invalid word: dashed brick underline. Theme word (Theme Race): double marigold bar. */
   word?: TileWord
   /** Tilt in degrees (drag direction). Only visible while lifted or selected. */
   tilt?: number

@@ -46,7 +46,7 @@ app.MapGet("/api/words", (WordListProvider words, HttpContext http) =>
 });
 // Theme Race: the themes to pick from (the full word lists arrive with each round).
 app.MapGet("/api/themes", (WordListProvider words) =>
-    Results.Json(words.Themes.All.Select(RoomDtos.ThemeSummary)));
+    Results.Json(words.Themes.All.Select(t => RoomDtos.ThemeSummary(t, words.Themes.ExamplesFor(t)))));
 // Solitaire high scores: ?period=week (default) or all.
 app.MapGet("/api/leaderboard", (LeaderboardStore board, string? period) =>
     Results.Json(board.Top(period ?? "week")));

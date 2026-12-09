@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Button, TableSurface, TileGrid } from '../design'
 import type { RoundResultsDto, ScoreboardDto, SolitaireResultDto } from '../lib/contracts'
+import { ThemeResults, THEME_MARK } from './Theme'
 import { Scoreboard } from './TvView'
 import { formatClock } from '../lib/board'
 
@@ -26,6 +27,8 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
     : solo ? (won ? 'Solved!' : 'Round over')
     : iWon ? (teamWin ? 'Your team wins!' : 'You win!') : won ? `${results.winnerName} wins` : 'Round over'
   const words = results.winningWords.length
+  // Theme Race: the winner's theme words get the star in the word list.
+  const themed = new Set(results.themeWords?.find((t) => t.playerId === results.winnerPlayerId)?.words ?? [])
   // The primary button's autoFocus scrolls it into view; start at the top so the title and score show first.
   const overlay = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { overlay.current?.scrollTo(0, 0) }, [])
@@ -60,11 +63,14 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
             <h2 className="mt-5 text-sm opacity-70">{words} word{words === 1 ? '' : 's'}</h2>
             <ul className="mt-2 flex flex-wrap gap-2" data-testid="result-words">
               {results.winningWords.map((w, i) => (
-                <li key={i} className="rounded-md bg-black/25 px-2.5 py-1 font-bold tracking-wide">{w.text}</li>
+                <li key={i} className={`rounded-md bg-black/25 px-2.5 py-1 font-bold tracking-wide ${themed.has(w.text) ? 'text-action ring-2 ring-action' : ''}`}>
+                  {themed.has(w.text) && <span aria-label="theme word">{THEME_MARK} </span>}{w.text}
+                </li>
               ))}
             </ul>
           </>
         )}
+        <ThemeResults results={results} me={me} />
         {!solo && !coop && (
           <ul className="mt-5 grid gap-1" data-testid="result-standings">
             {[...results.tilesRemaining].sort((a, b) => a.tiles - b.tiles).map((t) => (

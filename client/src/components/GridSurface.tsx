@@ -33,6 +33,8 @@ interface Props {
   marker?: { x: number; y: number; from: string; n: number } | null
   /** Assist: "x,y" keys of tiles in invalid words (dashed brick underline). */
   invalidCells?: Set<string> | null
+  /** Theme Race: "x,y" keys of tiles in theme words (double marigold bar). Invalid wins where both apply. */
+  themeCells?: Set<string> | null
   onCellTap: (cell: { x: number; y: number }) => void
   onTilePointerDown: (e: React.PointerEvent, tile: PlacedTileDto) => void
 }
@@ -62,7 +64,7 @@ type Gesture =
  * double-tap empty space to recenter. Tiles are DOM elements in a transformed layer.
  */
 export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function GridSurface(
-  { tiles, selectedIds, draggingId, hasSelection, fitKey, cursor, shake, marker, invalidCells, onCellTap, onTilePointerDown }, ref,
+  { tiles, selectedIds, draggingId, hasSelection, fitKey, cursor, shake, marker, invalidCells, themeCells, onCellTap, onTilePointerDown }, ref,
 ) {
   // Tiles already on the grid at first render (a reconnect) shouldn't all bounce in.
   const settled = useRef(false)
@@ -262,7 +264,7 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
               settleKey={`${t.x},${t.y}`}
               settleOnMount={settled.current}
               shakeKey={shake?.tileId === t.id ? shake.n : undefined}
-              word={invalidCells?.has(`${t.x},${t.y}`) ? 'invalid' : null}
+              word={invalidCells?.has(`${t.x},${t.y}`) ? 'invalid' : themeCells?.has(`${t.x},${t.y}`) ? 'theme' : null}
             />
           </div>
         ))}

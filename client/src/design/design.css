@@ -238,6 +238,24 @@
     transform: scaleX(1);
   }
 
+  /* Theme word (Theme Race): a wide double marigold bar and a warm rim. The double bar is the cue,
+     not the color alone, so it reads apart from the single ink stamp of a valid word. */
+  .tp-tile[data-word="theme"] .tp-tile__face {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in oklab, var(--tp-action) 70%, transparent),
+      inset 0 1.5px 0 rgb(255 255 255 / 0.8),
+      calc(var(--d) * 0.4) calc(var(--d) * 0.7) 0 0 var(--tp-tile-edge),
+      calc(var(--d) * 0.4 + 0.5px) calc(var(--d) * 0.7 + 0.75px) 0 0 var(--tp-tile-edge-deep);
+  }
+  .tp-tile[data-word="theme"] .tp-tile__mark {
+    left: 22%;
+    right: 22%;
+    height: max(5px, calc(var(--s) * 0.12));
+    background: linear-gradient(var(--tp-action) 0 38%, transparent 38% 62%, var(--tp-action) 62%);
+    transform: scaleX(1);
+    transition: var(--tp-mark-tx, none);
+  }
+
   /* Where a dragged tile came from: a dent in the felt. */
   .tp-tile[data-imprint] .tp-tile__face {
     background: rgb(0 0 0 / 0.16);

@@ -36,7 +36,22 @@ export interface RoomSettingsDto {
   teamCount?: number
   /** Party only: first to this many points wins the match (5–30, default 10). */
   pointsToWin?: number
+  /** Theme Race: a theme id (GET /api/themes), 'surprise' for a new one each round, or null for no theme. */
+  theme?: string | null
+  /** Theme Race: distinct theme words a grid needs (1–5, default 3). */
+  themeWords?: number
+  themeGate?: ThemeGate
 }
+
+/** When Theme Race asks for theme words: to finish only, or for every DRAW too. */
+export type ThemeGate = 'Done' | 'DrawAndDone'
+export const SURPRISE_THEME = 'surprise'
+/** Theme Race: the round's theme and every word that counts (plurals included). */
+export interface RoundThemeDto { id: string; name: string; blurb: string; wordsNeeded: number; gate: ThemeGate; words: string[] }
+/** GET /api/themes */
+export interface ThemeSummaryDto { id: string; name: string; blurb: string; wordCount: number; examples: string[] }
+/** Theme Race results: one player's theme words (teammates share their team's). */
+export interface ThemeWordsDto { playerId: number; name: string; words: string[] }
 
 export type CpuDifficulty = 'Easy' | 'Medium' | 'Hard'
 export type CoopDifficulty = 'Chill' | 'Normal' | 'Spicy'
@@ -67,6 +82,8 @@ export interface PlayerDto {
   frozenUntilUtc?: string | null
   /** Team number (1–4) when teams are on. */
   team?: number | null
+  /** Theme Race: distinct theme words on this player's grid. */
+  themeWords?: number | null
 }
 
 export type PingKind = 'NeedVowel' | 'NeedConsonant' | 'Stuck' | 'LookHere'
@@ -89,6 +106,8 @@ export interface GameDto {
   frozenUntilUtc: string | null
   /** Co-op: when the timer runs out. */
   endsAtUtc?: string | null
+  /** Theme Race: this round's theme. */
+  theme?: RoundThemeDto | null
 }
 
 export interface WordDto { text: string; direction: 'Across' | 'Down'; cells: CellDto[] }
@@ -110,6 +129,8 @@ export interface RoundResultsDto {
   winnerTeam?: number | null
   coop?: CoopResultDto | null
   solitaire?: SolitaireResultDto | null
+  /** Theme Race: every player's theme words, most first. */
+  themeWords?: ThemeWordsDto[] | null
 }
 
 /**

@@ -1,7 +1,8 @@
 import type { ActionRejectedDto, PingKind } from './contracts'
 
 /** Short, friendly toast text for a rejected action. */
-export function rejectionMessage(r: ActionRejectedDto, minWordLength = 2): string {
+/** @param themeName Theme Race: the round's theme, for "Needs more Holidays words". */
+export function rejectionMessage(r: ActionRejectedDto, minWordLength = 2, themeName?: string): string {
   switch (r.reasonCode) {
     case 'InvalidGrid': {
       const short = r.invalidWords.filter((w) => w.length < minWordLength)
@@ -20,6 +21,7 @@ export function rejectionMessage(r: ActionRejectedDto, minWordLength = 2): strin
     case 'GridUnchanged': return 'Change your grid before trying again.'
     case 'DoneNotAvailable': return 'The pool still has tiles. Keep drawing!'
     case 'WrongPhase': return "The round isn't running."
+    case 'ThemeWordsShort': return `Needs more ${themeName ?? 'theme'} words first.`
     case 'NotSupportedInMode': return "That isn't part of this mode."
     case 'TileNotInRack':
     case 'TileNotOnGrid': return 'That tile moved. Try again.'

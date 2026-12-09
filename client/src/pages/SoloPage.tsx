@@ -5,19 +5,22 @@ import { Page, RoomOverlays, TextField } from '../components/Page'
 import { ResultsButton } from '../components/ResultsView'
 import { Segmented } from '../components/Segmented'
 import { SettingsForm } from '../components/SettingsForm'
-import { defaultSetup, toRoomSettings, type SetupKind, type SetupSettings } from '../lib/setupSettings'
+import { defaultSetup, themedSetup, toRoomSettings, type SetupSettings } from '../lib/setupSettings'
 import { ActionToken, Button } from '../design'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { session } from '../lib/session'
 
 const PLAYER_NAME = 'You'
 
-type Kind = 'clock' | 'cpu' | 'solitaire'
-const KINDS: readonly (readonly [Kind, string])[] = [['clock', '⏱ Beat the clock'], ['cpu', '🤖 Race the CPU'], ['solitaire', '🏆 Solitaire']]
+type Kind = 'clock' | 'cpu' | 'theme' | 'solitaire'
+const KINDS: readonly (readonly [Kind, string])[] = [
+  ['clock', '⏱ Beat the clock'], ['cpu', '🤖 Race the CPU'], ['theme', '✦ Theme Race'], ['solitaire', '🏆 Solitaire'],
+]
+const VS: readonly string[] = ['cpu', 'theme', 'solitaire']
 
 /**
- * Single player: beat the clock (Solo), race 1–3 CPUs (a Classic room with CPU players), or
- * Solitaire (draw through the whole pool alone, scored for the leaderboard).
+ * Single player: beat the clock (Solo), race 1–3 CPUs (a Classic room with CPU players), a Theme Race
+ * against CPUs (the same, but grids need theme words), or Solitaire (the whole pool alone, scored).
  */
 export function SoloPage() {
   const navigate = useNavigate()
@@ -28,12 +31,13 @@ export function SoloPage() {
 
   const [kind, setKind] = useState<Kind>(() => {
     const vs = params.get('vs')
-    return vs === 'cpu' || vs === 'solitaire' ? vs : 'clock'
+    return vs !== null && VS.includes(vs) ? (vs as Kind) : 'clock'
   })
   const [name, setName] = useState(() => session.name() ?? '')
-  const [setups, setSetups] = useState<Record<'clock' | 'cpu', SetupSettings>>(() => ({
+  const [setups, setSetups] = useState<Record<'clock' | 'cpu' | 'theme', SetupSettings>>(() => ({
     clock: defaultSetup('clock'),
     cpu: defaultSetup('cpu'),
+    theme: themedSetup('cpu'),
   }))
   const setup = setups[kind === 'solitaire' ? 'clock' : kind]
   const [busy, setBusy] = useState(false)
@@ -62,8 +66,9 @@ export function SoloPage() {
       const testTiles = params.get('testTiles')
       const testSeed = params.get('testSeed') ? Number(params.get('testSeed')) : null
       // Solitaire's rules are fixed on the server (same for everyone on the leaderboard).
-      const settings = kind === 'solitaire' ? { testTiles, testSeed } : { ...toRoomSettings(setup, kind as SetupKind, 1), testTiles }
-      const { code } = await room.createRoom(kind === 'clock' ? 'Solo' : kind === 'cpu' ? 'Classic' : 'Solitaire', settings)
+      const settings = kind === 'solitaire' ? { testTiles, testSeed }
+        : { ...toRoomSettings(setup, kind === 'clock' ? 'clock' : 'cpu', 1), testTiles }
+      const { code } = await room.createRoom(kind === 'clock' ? 'Solo' : kind === 'solitaire' ? 'Solitaire' : 'Classic', settings)
       session.saveSoloRoom(code)
       if (kind === 'solitaire') session.saveName(name.trim())
       await room.join(code, kind === 'solitaire' ? name.trim() : PLAYER_NAME, 'Player')
@@ -111,6 +116,8 @@ export function SoloPage() {
       <p className="mt-4 mb-6 max-w-xs text-center opacity-80">
         {kind === 'clock'
           ? 'Use every tile in one connected crossword, as fast as you can. Swap a tricky tile for three new ones.'
+          : kind === 'theme'
+            ? <>Race the CPU, with a twist: your grid needs words on the <b>theme</b> before you can finish.</>
           : kind === 'cpu'
             ? <>Same pool, same rules. Empty your rack to <b>DRAW</b>: everyone gets a tile. When the pool runs dry, first valid <b>DONE</b> wins.</>
             : <>Start with 21 tiles. Empty your rack to <b>DRAW</b> one more, until all 144 are down, then press <b>DONE</b>. Score points for speed and long words.</>}
@@ -118,7 +125,7 @@ export function SoloPage() {
 
       {kind === 'solitaire'
         ? <SolitaireSetup name={name} onName={setName} />
-        : <SettingsForm value={setup} kind={kind} humans={1} onChange={(v) => setSetups((s) => ({ ...s, [kind]: v }))} />}
+        : <SettingsForm value={setup} kind={kind === 'clock' ? 'clock' : 'cpu'} humans={1} onChange={(v) => setSetups((s) => ({ ...s, [kind]: v }))} />}
 
       <ActionToken
         ref={goButton}

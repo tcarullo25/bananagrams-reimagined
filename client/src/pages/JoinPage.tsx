@@ -4,10 +4,11 @@ import { Page, RoomOverlays, TextField } from '../components/Page'
 import { Button } from '../design'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { session } from '../lib/session'
+import { DEFAULT_THEME } from '../lib/setupSettings'
 
 const CODE_LETTERS = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/
 
-/** /join and /join/:code: pick a name, then join a room by code or create one. */
+/** /join and /join/:code: pick a name, then join a room by code or create one. ?theme=1 creates a Theme Race room. */
 export function JoinPage() {
   const navigate = useNavigate()
   const { code: linkCode } = useParams()
@@ -30,12 +31,15 @@ export function JoinPage() {
     navigate(`/play/${code}`)
   }
 
+  const themed = params.get('theme') === '1'
   const create = async () => {
     if (!nameOk) return
     setBusy(true)
     try {
       session.saveName(trimmed)
-      const { code: newCode } = await room.createRoom('Classic', { minWordLength: 3, testTiles: params.get('testTiles') })
+      const { code: newCode } = await room.createRoom('Classic', {
+        minWordLength: 3, testTiles: params.get('testTiles'), theme: themed ? DEFAULT_THEME : null,
+      })
       navigate(`/play/${newCode}`)
     } catch (err) {
       room.showToast((err as Error).message)
@@ -45,7 +49,7 @@ export function JoinPage() {
 
   return (
     <Page>
-      <h1 className="tp-display text-4xl">Play with friends</h1>
+      <h1 className="tp-display text-4xl">{themed ? 'Theme Race' : 'Play with friends'}</h1>
       <p className="mt-3 max-w-xs text-center opacity-80">Everyone on their own phone or computer. Up to 8 players.</p>
 
       <form onSubmit={join} className="mt-8 grid w-full max-w-xs gap-4">
@@ -71,7 +75,7 @@ export function JoinPage() {
         <span className="h-px flex-1 bg-current opacity-40" />or<span className="h-px flex-1 bg-current opacity-40" />
       </div>
       <Button size="lg" onClick={create} disabled={!nameOk || busy || !room.ready} className="w-full max-w-xs">
-        {busy ? '…' : 'Create a room'}
+        {busy ? '…' : themed ? 'Create a Theme Race room' : 'Create a room'}
       </Button>
       <Button variant="ghost" onClick={() => navigate('/?play=friends')} className="mt-3">Back</Button>
       <RoomOverlays room={room} />

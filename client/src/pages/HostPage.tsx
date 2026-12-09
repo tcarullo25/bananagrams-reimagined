@@ -4,6 +4,7 @@ import { TvView } from '../components/TvView'
 import { TableSurface } from '../design'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { session } from '../lib/session'
+import { DEFAULT_THEME } from '../lib/setupSettings'
 
 /**
  * /host: open on a laptop, smart TV browser or cast tab. Creates a Party room and shows the shared
@@ -24,7 +25,10 @@ export function HostPage() {
         if (existing) {
           try { await room.join(existing, 'TV', 'Host'); return } catch { session.clearHostRoom() }
         }
-        const { code } = await room.createRoom('Party', { familyFilter: true, minWordLength: 3, testTiles: params.get('testTiles') })
+        const { code } = await room.createRoom('Party', {
+          familyFilter: true, minWordLength: 3, testTiles: params.get('testTiles'),
+          theme: params.get('theme') === '1' ? DEFAULT_THEME : null,
+        })
         session.saveHostRoom(code)
         await room.join(code, 'TV', 'Host')
       } catch (e) {

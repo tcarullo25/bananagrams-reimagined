@@ -110,6 +110,7 @@ Spacing is a 4 px base: `0, 2, 4, 8, 12, 16, 24, 32, 48, 64`. TV layouts use the
 | lifted (dragging) | −0.18×size | 1.08 | 6×depth offset, 22 px blur, 26% | full depth, tilt ±6° |
 | pressed (valid word) | +1 px | 1 | 0.5×depth, 2 px blur | depth − 1 px, ink stamp bar under letter |
 | invalid | 0 | 1 | as resting | dashed brick underline + shake |
+| theme word (Theme Race) | 0 | 1 | as resting | wide double marigold bar + marigold rim |
 | imprint (where a dragged tile came from) | — | — | none; a dent in the felt | none |
 
 **Z-index:** table 0, tile 1, raised tile 2, chrome (top bar, tray, tokens) 20, results 50,
@@ -180,7 +181,7 @@ All presentational: props in, visuals out. No game logic, no SignalR, no app sta
 
 | Primitive | Purpose |
 |---|---|
-| `Tile` | One letter piece. `state`: resting / selected / lifted; `word`: valid / invalid; `settleKey` and `shakeKey` replay settle/shake; `imprint` shows the dent left behind. |
+| `Tile` | One letter piece. `state`: resting / selected / lifted; `word`: valid / invalid / theme; `settleKey` and `shakeKey` replay settle/shake; `imprint` shows the dent left behind. |
 | `TileGhost` | The tile under your finger while dragging. Imperative `moveTo(x, y)` so it runs at 60 fps without re-rendering. |
 | `TileGrid` | Static, auto-fitted grid of tiles (results, TV panels, mocks). |
 | `TableSurface` | Baize background with felt texture. |

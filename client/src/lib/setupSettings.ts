@@ -2,7 +2,7 @@
  * The game-setup model shared by the single-player setup screen and the online lobby, and how it
  * maps to and from the server's RoomSettingsDto. Pure: no React.
  */
-import type { CoopDifficulty, CpuDifficulty, RoomSettingsDto } from './contracts'
+import type { CoopDifficulty, CpuDifficulty, RoomSettingsDto, ThemeGate } from './contracts'
 
 /** Settings shared by the single-player setup and the online lobby. */
 export interface SetupSettings {
@@ -25,6 +25,24 @@ export interface SetupSettings {
   coopMinutes: number | null
   assist: boolean
   houseWords: string[]
+  /** Theme Race: a theme id or 'surprise'; null = not a Theme Race. */
+  theme: string | null
+  /** Theme Race: distinct theme words needed (1–5). */
+  themeWords: number
+  themeGate: ThemeGate
+}
+
+/** The kind of game an online room plays: everyone races, races on a theme, or builds together. */
+export type GameKind = 'race' | 'theme' | 'coop'
+/** The theme a new Theme Race starts on. */
+export const DEFAULT_THEME = 'holidays'
+
+export const gameKind = (s: SetupSettings): GameKind => (s.coop ? 'coop' : s.theme !== null ? 'theme' : 'race')
+
+/** Switches the game kind, keeping the other choices (and the theme, once picked) sensible. */
+export function withGameKind(s: SetupSettings, kind: GameKind): SetupSettings {
+  if (kind === 'coop') return { ...s, coop: true, theme: null, teamCount: 0, cpuCount: 0 }
+  return { ...s, coop: false, theme: kind === 'theme' ? (s.theme ?? DEFAULT_THEME) : null }
 }
 
 export type SetupKind = 'clock' | 'cpu' | 'online'
@@ -44,7 +62,13 @@ export const defaultSetup = (kind: SetupKind): SetupSettings => ({
   coopMinutes: null,
   assist: false,
   houseWords: [],
+  theme: null,
+  themeWords: 3,
+  themeGate: 'Done',
 })
+
+/** A Theme Race setup (single player against CPUs, or a new online room). */
+export const themedSetup = (kind: SetupKind): SetupSettings => withGameKind(defaultSetup(kind), 'theme')
 
 export const defaultHandSize = (players: number) => (players <= 4 ? 21 : players <= 6 ? 15 : 11)
 export const STANDARD_TILES = 144
@@ -67,6 +91,9 @@ export function toRoomSettings(s: SetupSettings, kind: SetupKind, players: numbe
     coopMinutes: s.coopMinutes,
     assist: s.assist,
     houseWords: kind === 'online' ? s.houseWords : [],
+    theme: s.coop ? null : s.theme,
+    themeWords: s.themeWords,
+    themeGate: s.themeGate,
     ...(kind === 'online' && s.coop ? { cpuOpponents: 0, poolSize: null, handSize: null } : {}),
   }
 }
@@ -87,5 +114,8 @@ export function fromRoomSettings(dto: RoomSettingsDto): SetupSettings {
     coopMinutes: dto.coopMinutes ?? null,
     assist: dto.assist ?? false,
     houseWords: dto.houseWords ?? [],
+    theme: dto.theme ?? null,
+    themeWords: dto.themeWords ?? 3,
+    themeGate: dto.themeGate ?? 'Done',
   }
 }

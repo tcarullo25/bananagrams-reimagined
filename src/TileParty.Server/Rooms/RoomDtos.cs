@@ -48,10 +48,9 @@ public static class RoomDtos
     public static RoundThemeDto RoundTheme(ThemeRule rule) =>
         new(rule.Theme.Id, rule.Theme.Name, rule.Theme.Blurb, rule.WordsNeeded, rule.Gate.ToString(), rule.Theme.Words);
 
-    /// <summary>For the theme picker: a few short, recognisable words from the list.</summary>
-    public static ThemeSummaryDto ThemeSummary(Theme theme) =>
-        new(theme.Id, theme.Name, theme.Blurb, theme.Count,
-            theme.Words.Where(w => w.Length is >= 4 and <= 6 && !w.EndsWith('S')).Take(60).Where((_, i) => i % 10 == 0).ToList());
+    /// <summary>For the theme picker: the theme and a few example words.</summary>
+    public static ThemeSummaryDto ThemeSummary(Theme theme, IReadOnlyList<string> examples) =>
+        new(theme.Id, theme.Name, theme.Blurb, theme.Count, examples);
 
     /// <summary>Theme Race results: each player's grid's theme words, most first.</summary>
     private static List<ThemeWordsDto>? ThemeWords(RoundResults r, GameState state, RoomMembers members) =>

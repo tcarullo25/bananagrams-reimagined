@@ -13,10 +13,12 @@ interface Props {
   swapOneForOne?: boolean
   onSwapTap: () => void
   onPrimary: () => void
+  /** Why the primary token is waiting, under its label (Theme Race: "2 more Holidays words"). */
+  primarySub?: string
 }
 
 /** SWAP doubles as a drop zone; the primary token pops once when it becomes available. */
-export function ActionBar({ poolCount, primary, ready, checking, dragging, overSwap, swapOneForOne, onSwapTap, onPrimary }: Props) {
+export function ActionBar({ poolCount, primary, ready, checking, dragging, overSwap, swapOneForOne, onSwapTap, onPrimary, primarySub }: Props) {
   const swapMin = swapOneForOne ? 1 : 3
   return (
     <div className="flex gap-3 px-3.5 pt-1.5 pb-3">
@@ -34,6 +36,7 @@ export function ActionBar({ poolCount, primary, ready, checking, dragging, overS
         aria-label={primary}
         onClick={onPrimary}
         state={checking ? 'busy' : ready ? 'available' : 'disabled'}
+        sub={primarySub}
         className="flex-[1.4]"
       />
     </div>

@@ -7,6 +7,7 @@ import { RoomOverlays } from './Page'
 import { Rack } from './Rack'
 import { ResultsView } from './ResultsView'
 import { TeamPings } from './TeamPings'
+import { ThemeBar } from './Theme'
 import { TopBar } from './TopBar'
 import { Icon, TableSurface, TileGhost, type TileGhostHandle } from '../design'
 import { useAssist } from '../hooks/useAssist'
@@ -17,6 +18,7 @@ import { useNow } from '../hooks/useNow'
 import { useTileInteraction } from '../hooks/useTileInteraction'
 import { displayRack, shuffledOrder } from '../lib/board'
 import { playRules } from '../lib/playRules'
+import { themeBlocks, themeProgress, themeShortText } from '../lib/theme'
 
 /**
  * The in-game screen, shared by single player and online rooms: top bar, opponents, grid,
@@ -70,7 +72,14 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     else room.showToast('Drag a tile onto SWAP, or select one first.', 'info')
   }, [interaction.selection, room])
 
-  const primaryReady = board.rack.length === 0 && teammatesLeft === 0 && playing && !frozen
+  // Theme Race: theme words on the grid, live, and whether they're what DRAW!/DONE! is waiting for.
+  const theme = game?.theme ?? null
+  const themeList = useMemo(() => (theme ? new Set(theme.words) : null), [theme])
+  const progress = useMemo(() => (theme && themeList ? themeProgress(board.grid, theme, themeList) : null), [theme, themeList, board.grid])
+  const themeWaits = themeBlocks(theme, progress, primary)
+  const themeShort = themeWaits && theme && progress ? themeShortText(theme.name, theme.wordsNeeded - progress.count) : undefined
+
+  const primaryReady = board.rack.length === 0 && teammatesLeft === 0 && playing && !frozen && !themeWaits
   const keyboard = useKeyboardPlay({
     board, rack, act: room.act, grid,
     enabled: playing && !frozen,
@@ -123,6 +132,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     <main className="h-dvh bg-table flex flex-col overflow-hidden overscroll-none select-none">
       {topBar}
       {!onePlayer && <OpponentStrip players={snapshot.players} me={me} myTeam={myTeam} together={isCoop} />}
+      {theme && progress && <ThemeBar theme={theme} progress={progress} />}
       {frozen && (
         <div className="flex items-center justify-center gap-2 bg-player-2 py-1.5 font-bold" role="status" data-testid="frozen">
           <Icon name="snowflake" title="Frozen" /> Frozen for {frozenFor}s: fix your grid, then try DONE again
@@ -139,6 +149,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         shake={state.shake}
         marker={lookHere}
         invalidCells={badCells}
+        themeCells={progress?.cells}
         onCellTap={onCellTap}
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
       />
@@ -155,6 +166,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         swapOneForOne={isCoop}
         onSwapTap={onSwapTap}
         onPrimary={primary === 'DRAW!' ? room.draw : room.done}
+        primarySub={themeShort}
       />
       <Rack
         tiles={rack}
@@ -168,7 +180,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         onAlphabetize={() => setShuffled(null)}
         onReturnAll={() => setConfirmReturnAll(true)}
         onShowKeys={keyboard.active ? () => keyboard.setShowHelp(true) : undefined}
-        emptyHint={!playing ? undefined : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
+        emptyHint={!playing ? undefined : themeShort ? `lay ${themeShort}` : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
       />
 
       {interaction.drag && (

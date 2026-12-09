@@ -8,6 +8,7 @@ import { useNow } from '../hooks/useNow'
 import { formatClock } from '../lib/board'
 import type { PlayerDto, ScoreboardDto } from '../lib/contracts'
 import { ConnectionBanner } from './ConnectionBanner'
+import { ThemeResults, THEME_MARK } from './Theme'
 import { Clock } from './TopBar'
 
 
@@ -54,6 +55,10 @@ function TvHeader({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
             <span className="tabular-nums">{state.results ? formatClock(state.results.coop ? state.results.coop.secondsLeft : state.results.elapsedSeconds)
               : <Clock startedAtUtc={game.startedAtUtc} offset={state.clockOffsetMs} endsAtUtc={game.endsAtUtc} />}</span></span>
           <span className="font-bold opacity-80" data-testid="tv-round">Round {game.round}</span>
+          {game.theme && (
+            <span className="font-bold" data-testid="tv-theme"><span className="text-action">{THEME_MARK}</span> {game.theme.name}
+              <span className="font-normal opacity-80"> · {game.theme.wordsNeeded} word{game.theme.wordsNeeded === 1 ? '' : 's'} on theme</span></span>
+          )}
         </>
       )}
       <span className="ml-auto opacity-80">
@@ -156,6 +161,10 @@ function Panel({ player, seat, room, spotlight }: { player: PlayerDto; seat: num
       <div ref={body} className="absolute inset-0 flex items-center justify-center">
         {size.width > 0 && <TileGrid tiles={tiles} width={size.width - 16} height={size.height - 16} maxCell={44} dots label={`${player.name}'s grid`} />}
       </div>
+      {player.themeWords != null && (
+        <span className="absolute top-[0.3em] right-[0.4em] rounded-md bg-black/40 px-[0.4em] font-bold text-action tabular-nums"
+          aria-label={`${player.themeWords} theme words`} data-testid="tv-panel-theme">{THEME_MARK} {player.themeWords}</span>
+      )}
     </PlayerPanel>
   )
 }
@@ -196,6 +205,7 @@ function TvResults({ room }: { room: GameRoom }) {
             ))}
           </ul>
         )}
+        <ThemeResults results={results} me={null} />
         <p className="mt-[1em] opacity-80">{vip ? <><b>{vip.name}</b> starts the next round from their phone.</> : 'Waiting for the VIP…'}</p>
       </section>
     </main>

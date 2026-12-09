@@ -12,6 +12,7 @@ const CHOICES: Record<Menu, { heading: string; choices: Choice[] }> = {
     choices: [
       { to: '/solo', icon: '⏱', title: 'Beat the clock', text: 'Use every tile in one crossword, fast.' },
       { to: '/solo?vs=cpu', icon: '🤖', title: 'Race the CPU', text: 'Same pool, same rules, 1–3 computer players.' },
+      { to: '/solo?vs=theme', icon: '✦', title: 'Theme Race', text: 'Race the CPU; your grid needs words on a theme.' },
       { to: '/solo?vs=solitaire', icon: '🏆', title: 'Solitaire', text: 'All 144 tiles, scored for the leaderboard.' },
     ],
   },
@@ -20,6 +21,7 @@ const CHOICES: Record<Menu, { heading: string; choices: Choice[] }> = {
     choices: [
       { to: '/join', icon: '📱', title: 'Join or start a room', text: 'Everyone on their own phone. Up to 8 players.' },
       { to: '/host', icon: '📺', title: 'Host on a TV', text: 'Every grid on the big screen; phones join with a code.' },
+      { to: '/join?theme=1', icon: '✦', title: 'Theme Race', text: 'Pick a theme: Holidays, Spooky, Food… Grids need its words.' },
     ],
   },
 }

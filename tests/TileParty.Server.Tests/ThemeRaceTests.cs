@@ -41,6 +41,7 @@ public class ThemeRaceTests(TestServerFactory factory) : IClassFixture<TestServe
         Assert.Throws<RoomException>(() => RoomRules.ValidateTheme(new RoomSettingsDto { Theme = "animals", ThemeWords = 0 }, themes));
         Assert.Throws<RoomException>(() => RoomRules.ValidateTheme(new RoomSettingsDto { Theme = "animals", ThemeWords = 6 }, themes));
         Assert.Throws<RoomException>(() => RoomRules.ValidateTheme(new RoomSettingsDto { Theme = "animals", ThemeGate = "Always" }, themes));
+        Assert.Throws<RoomException>(() => RoomRules.ValidateTheme(new RoomSettingsDto { Theme = "animals", Coop = true }, themes));
         // Solitaire keeps its fixed rules: no theme.
         Assert.Null(RoomRules.Normalize(GameModeKind.Solitaire, new RoomSettingsDto { Theme = "animals" }).Theme);
     }
@@ -104,7 +105,7 @@ public class ThemeRaceTests(TestServerFactory factory) : IClassFixture<TestServe
     {
         var json = await factory.CreateClient().GetStringAsync("/api/themes");
         var themes = JsonSerializer.Deserialize<List<ThemeSummaryDto>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
-        Assert.Contains(themes, t => t.Id == "holidays" && t.Name == "Holidays");
+        Assert.Contains(themes, t => t.Id == "holidays" && t.Name == "Holidays" && t.Examples.Contains("SNOW"));
         Assert.All(themes, t => { Assert.InRange(t.WordCount, 150, 2000); Assert.NotEmpty(t.Examples); });
     }
 }

@@ -62,7 +62,7 @@ export function subscribeToRoomEvents(conn: GameConnection, ctx: RoomEventContex
       dispatch({ type: 'rejected', rejection: r })
       sound.play('error')
       haptics.play('error')
-      showToast(rejectionMessage(r, snapshot()?.settings.minWordLength ?? 2))
+      showToast(rejectionMessage(r, snapshot()?.settings.minWordLength ?? 2, snapshot()?.game?.theme?.name))
     }),
     conn.on('RoundEnded', (results) => {
       dispatch({ type: 'ended', results })

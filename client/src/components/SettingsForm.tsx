@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
 import { COOP_PRESETS, type CpuDifficulty } from '../lib/contracts'
-import { STANDARD_TILES, defaultHandSize, type SetupKind, type SetupSettings } from '../lib/setupSettings'
+import { STANDARD_TILES, defaultHandSize, gameKind, withGameKind, type GameKind, type SetupKind, type SetupSettings } from '../lib/setupSettings'
+import { Choices, RangeField, chip } from './FormFields'
+import { ThemeGateField, ThemeSettings } from './ThemeSettings'
+
+const GAME_NOTES: Record<GameKind, string> = {
+  race: 'Everyone races to empty their rack first.',
+  theme: 'A race where your grid needs words on a theme to finish.',
+  coop: 'Everyone builds one grid together from a shared pool, against the clock.',
+}
 
 const DIFFICULTIES: { value: CpuDifficulty; label: string; blurb: string }[] = [
   { value: 'Easy', label: 'Easy', blurb: 'short words, takes its time' },
   { value: 'Medium', label: 'Medium', blurb: 'a fair fight' },
   { value: 'Hard', label: 'Hard', blurb: 'fast, long words' },
 ]
-
-/** Choice chips: ivory when picked (like a tile), a dark patch of felt otherwise. */
-const chip = (on: boolean) =>
-  `rounded-lg py-2 font-bold disabled:cursor-default ${on ? 'bg-tile text-ink shadow-[0_3px_0_var(--color-tile-edge)]' : 'bg-black/25'}`
-
-const GRID_COLS = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4']
 
 /**
  * The setup form shared by single player and the online lobby. The choices that shape the game come
@@ -53,11 +55,13 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
   return (
     <div className="grid w-full max-w-xs gap-5" data-testid="settings">
       {online && (
-        <Choices legend="Game" cols={2} {...field}
-          options={[{ value: false, label: 'Race' }, { value: true, label: 'Co-op' }]} picked={value.coop}
-          onPick={(v) => set({ coop: v, ...(v ? { teamCount: 0, cpuCount: 0 } : {}) })}
-          note={value.coop ? 'Everyone builds one grid together from a shared pool, against the clock.' : 'Everyone races to empty their rack first.'} />
+        <Choices legend="Game" cols={3} {...field}
+          options={[{ value: 'race' as const, label: 'Race' }, { value: 'theme' as const, label: 'Theme' }, { value: 'coop' as const, label: 'Co-op' }]}
+          picked={gameKind(value)} onPick={(k) => onChange(withGameKind(value, k))}
+          note={GAME_NOTES[gameKind(value)]} />
       )}
+
+      {value.theme !== null && <ThemeSettings value={value} onChange={set} {...field} />}
 
       {online && value.coop && (
         <>
@@ -131,6 +135,8 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
             </RangeField>
           )}
 
+          {value.theme !== null && <ThemeGateField value={value} onChange={set} {...field} />}
+
           <Choices legend="Shortest word" cols={2} {...field}
             options={[2, 3].map((n) => ({ value: n, label: `${n} letters${n === 2 ? ' (AT, OX…)' : ''}` }))}
             picked={value.minWordLength} onPick={(n) => set({ minWordLength: n })}
@@ -158,58 +164,6 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
         </div>
       )}
     </div>
-  )
-}
-
-/** A row of choice chips (one picked), with an optional note underneath. */
-function Choices<T extends string | number | boolean>({ legend, options, picked, onPick, cols, readOnly, note }: {
-  legend: string
-  options: { value: T; label: string; ariaLabel?: string }[]
-  picked: T
-  onPick: (v: T) => void
-  cols: number
-  readOnly?: boolean
-  note?: React.ReactNode
-}) {
-  return (
-    <fieldset>
-      <legend className="font-semibold">{legend}</legend>
-      <div className={`mt-2 grid gap-2 ${GRID_COLS[cols]}`}>
-        {options.map((o) => (
-          <button key={String(o.value)} type="button" disabled={readOnly} aria-pressed={picked === o.value} aria-label={o.ariaLabel}
-            onClick={() => onPick(o.value)} className={chip(picked === o.value)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-      {note && <p className="mt-1.5 text-xs opacity-70">{note}</p>}
-    </fieldset>
-  )
-}
-
-/** A labelled slider with its current value shown on the right. */
-function RangeField({ label, ariaLabel, testId, shown, min, max, step, value, onChange, readOnly, children }: {
-  label: string
-  ariaLabel: string
-  testId: string
-  shown: React.ReactNode
-  min: number
-  max: number
-  step?: number
-  value: number
-  onChange: (n: number) => void
-  readOnly?: boolean
-  children?: React.ReactNode
-}) {
-  return (
-    <label>
-      <span className="flex justify-between font-semibold">
-        {label} <span className="tabular-nums text-action" data-testid={testId}>{shown}</span>
-      </span>
-      <input type="range" min={min} max={max} step={step} value={value} aria-label={ariaLabel} disabled={readOnly}
-        onChange={(e) => onChange(Number(e.target.value))} className="mt-2 w-full accent-action" />
-      {children}
-    </label>
   )
 }
 
