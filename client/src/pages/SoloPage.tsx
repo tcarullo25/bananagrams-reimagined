@@ -67,7 +67,7 @@ export function SoloPage() {
       const testSeed = params.get('testSeed') ? Number(params.get('testSeed')) : null
       // Solitaire's rules are fixed on the server (same for everyone on the leaderboard).
       const settings = kind === 'solitaire' ? { testTiles, testSeed }
-        : { ...toRoomSettings(setup, kind === 'clock' ? 'clock' : 'cpu', 1), testTiles }
+        : { ...toRoomSettings(setup, kind === 'clock' ? 'clock' : 'cpu', 1), testTiles, testSeed }
       const { code } = await room.createRoom(kind === 'clock' ? 'Solo' : kind === 'solitaire' ? 'Solitaire' : 'Classic', settings)
       session.saveSoloRoom(code)
       if (kind === 'solitaire') session.saveName(name.trim())

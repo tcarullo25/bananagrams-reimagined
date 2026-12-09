@@ -12,7 +12,7 @@ const CHOICES: Record<Menu, { heading: string; choices: Choice[] }> = {
     choices: [
       { to: '/solo', icon: '⏱', title: 'Beat the clock', text: 'Use every tile in one crossword, fast.' },
       { to: '/solo?vs=cpu', icon: '🤖', title: 'Race the CPU', text: 'Same pool, same rules, 1–3 computer players.' },
-      { to: '/solo?vs=theme', icon: '✦', title: 'Theme Race', text: 'Race the CPU; your grid needs words on a theme.' },
+      { to: '/solo?vs=theme', icon: '✦', title: 'Theme Race', text: 'Beat the CPU with words on a theme: Holidays, Spooky…' },
       { to: '/solo?vs=solitaire', icon: '🏆', title: 'Solitaire', text: 'All 144 tiles, scored for the leaderboard.' },
     ],
   },

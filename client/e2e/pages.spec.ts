@@ -49,7 +49,7 @@ test('home starts with two choices, each opening its ways to play', async ({ pag
   await expect(page.getByRole('link', { name: /Race the CPU/ })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Play solo' }).click()
-  await expect(page.getByRole('navigation', { name: 'Play solo' }).getByRole('link')).toHaveCount(3)
+  await expect(page.getByRole('navigation', { name: 'Play solo' }).getByRole('link')).toHaveCount(4) // clock, CPU, Theme Race, Solitaire
   await page.goBack() // the open menu is in the URL, so Back closes it
   await expect(page.getByRole('button', { name: 'Play with friends' })).toBeVisible()
 

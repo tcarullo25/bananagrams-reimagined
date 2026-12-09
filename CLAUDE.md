@@ -69,6 +69,7 @@ client/src/design/            design system: tokens, primitives (Tile, Rack, Tab
                               live preview at /styleguide
 data/enable1.txt              word list (public domain ENABLE)
 data/blocklist.txt            family-filter blocklist (placeholder, empty)
+data/themes.json              Theme Race themes: id, name, blurb, examples, hand-picked words (checked by a test)
 ```
 
 ### Server map
@@ -81,6 +82,7 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `Rooms/RoomMembers.cs`, `RoomMember.cs` | who's in the room (VIP, teams, unique names) and what each connection was last sent |
 | `Rooms/RoomDtos.cs`, `PartyScoreboard.cs`, `TvGridThrottle.cs` | engine → wire DTOs; Party points across rounds; 100 ms TV grid throttle |
 | `Rooms/RoomManager.cs` | rooms by code, connection→room map, sweeper (30 min empty / 4 h max) |
+| `Dictionary/ThemeCatalog.cs` | Theme Race themes from `data/themes.json` (built against the dictionary), `Resolve` (Surprise), `GET /api/themes` |
 | `Leaderboard/LeaderboardStore.cs` | Solitaire scores: memory + JSON file (`LeaderboardPath`), `GET /api/leaderboard?period=week\|all` |
 | `Contracts/Contracts.cs` | DTOs + event names. **Mirror changes in `client/src/lib/contracts.ts`.** |
 
@@ -94,7 +96,9 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `hooks/useGameRoom.ts` | owns the connection, rejoins after reconnect, sends actions (`GameRoom` type) |
 | `hooks/roomEvents.ts` | server → client event wiring (reducer + toasts/sound/haptics); toast text in `lib/messages.ts` |
 | `lib/playRules.ts` | pure: DRAW!/DONE!, one-player, teammates' tiles left (unit tested) |
-| `lib/setupSettings.ts` | setup model + `toRoomSettings`/`fromRoomSettings` (pure) |
+| `lib/setupSettings.ts` | setup model + `toRoomSettings`/`fromRoomSettings`, game kind race/theme/co-op (pure, unit tested) |
+| `lib/theme.ts`, `components/Theme.tsx`, `components/ThemeSettings.tsx` | Theme Race: progress + gate (pure, unit tested); theme bar and results; theme picker |
+| `components/FormFields.tsx` | setup-form fields (`Choices`, `RangeField`, `chip`) shared by `SettingsForm` and `ThemeSettings` |
 | `components/Page.tsx` | `Page` layout, `TextField`, `RoomOverlays` (banner + toast); `Segmented` radio group |
 | `components/Lobby.tsx`, `GameDialogs.tsx`, `TeamPings.tsx` | online lobby; swap / return-all / keys dialogs; team pings |
 | `hooks/useTileInteraction.ts` | tap-to-place and drag/drop |
@@ -125,6 +129,7 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 | `IGameMode.cs`, `ClassicMode.cs` | mode rules: owners, participants, Draw / Swap / Done / Tick |
 | `Game.cs` | façade: `Start`, place/move/return/`MoveTiles`, Draw, Swap, Done, `RemovePlayer`, `Tick`, `DrainEvents` |
 | `GameEvents.cs`, `RoundResults.cs` | domain events and end-of-round results |
+| `Theme.cs` | Theme Race: `Theme` (word set + plurals, `WordsOn`), `ThemeRule` (words needed, gate), checked by `Game` |
 | `SolitaireMode.cs` | Solitaire (Classic for one, counts swaps / bad DONEs) and `SolitaireScore` (the leaderboard formula) |
 | `Bots/BotBrain.cs` | CPU decision-making: `Decide(BotView) → BotDecision` (pure, seeded) |
 | `Bots/BotTypes.cs` | `BotProfile` presets (word cap, randomness, repair effort, pacing), view, decisions |
@@ -161,6 +166,8 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
   not-found page, landing copy.
 - **Solitaire + leaderboard: done** (user request, 2026-12-04; decision 50). `e2e/solitaire.spec.ts`
   finishes games by tap and by keyboard (with a DRAW) and finds the score on `/leaderboard`.
+- **Theme Race: done** (user request, 2026-12-09; decision 53). Engine tests show CPUs win themed races;
+  `e2e/theme.spec.ts` covers the picker, an on-theme win, an off-theme wait and the online lobby.
 - **Still needs the user:** real-device checks (M1: an iPhone and an Android phone; M3: a real party with
   4+ phones and a TV), and a decision on hosting (DESIGN.md §13) to play beyond the home network.
 
@@ -360,6 +367,19 @@ data/blocklist.txt            family-filter blocklist (placeholder, empty)
 52. **Home is two choices** (user request): "Play solo" / "Play with friends", each opening its list of ways to
     play; the open list is `/?play=solo|friends` so Back closes it, and /solo and /join's Back return there.
     Setup forms show the shaping choices first and the rest behind "More options" (open for non-VIP viewers).
+
+53. **Theme Race** (user request): a mode where a grid needs N distinct theme words (`ThemeRule`, 1–5, default
+    3) to DONE, or to DRAW and DONE (`ThemeGate`). It's shown as its own mode (home menus, the lobby's Game
+    chooser Race | Theme | Co-op) but is a room setting (`RoomSettingsDto.Theme`, like Co-op), so CPUs,
+    online, Teams and the TV all work with it; not with Co-op or Solitaire. Falling short is a plain
+    rejection (`ThemeWordsShort`), never a penalty: the count is on screen. A theme is a fixed word set:
+    the hand-picked list in `data/themes.json` (3+ letters, all in the dictionary) plus +S/+ES forms in the
+    dictionary, so engine, CPUs and phones agree with one lookup; each word counts once. The round's theme
+    and full list go out in `GameDto.Theme`; "surprise" picks a different theme each round. CPUs search a
+    small theme lexicon first while short, keep theme words through repairs, and when stuck lift more
+    non-theme words each time, then swap. Lists are curated by hand for now; next step (agreed with the
+    user): a script that drafts lists from WordNet and Wiktionary categories for review. Vector similarity
+    and AI-written custom themes were discussed and set aside for now.
 
 ## Open questions (for the user)
 
