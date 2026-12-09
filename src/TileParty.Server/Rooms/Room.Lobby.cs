@@ -107,6 +107,7 @@ public sealed partial class Room
         if (!OnePlayer && humans + settings.CpuOpponents > MaxPlayers)
             throw new RoomException($"Rooms hold {MaxPlayers} players, CPUs included.");
         RoomRules.BuildEngineSettings(settings, _options, Math.Max(MinPlayers, humans + settings.CpuOpponents), Mode); // validates
+        RoomRules.ValidateTheme(settings, _words.Themes);
 
         bool botsChanged = settings.CpuOpponents != Settings.CpuOpponents
             || RoomRules.ParseDifficulty(settings.CpuDifficulty) != RoomRules.ParseDifficulty(Settings.CpuDifficulty);

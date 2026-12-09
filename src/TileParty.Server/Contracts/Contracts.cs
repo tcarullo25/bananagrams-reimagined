@@ -37,6 +37,11 @@ public sealed record RoomSettingsDto
     public int TeamCount { get; init; }
     /// <summary>Party only: first to this many points wins the match (5–30).</summary>
     public int PointsToWin { get; init; } = 10;
+    /// <summary>Theme Race: a theme id (see GET /api/themes), "surprise" for a new one each round, or null for no theme.</summary>
+    public string? Theme { get; init; }
+    /// <summary>Theme Race: distinct theme words a grid needs (1–5).</summary>
+    public int ThemeWords { get; init; } = 3;
+    public string ThemeGate { get; init; } = "Done";                // Done | DrawAndDone
     /// <summary>Testing only (TileParty:AllowTestTiles): the exact tiles in the set, e.g. "QUIZZED".</summary>
     public string? TestTiles { get; init; }
     /// <summary>Testing only (TileParty:AllowTestTiles): a fixed deal, so a test knows which tile is left in the pool.</summary>
@@ -54,7 +59,9 @@ public sealed record TileMoveDto(int TileId, int X, int Y);
 public sealed record PlayerDto(int Id, string Name, bool IsVip, bool IsBot, bool Connected, string Status, int RackCount, int GridCount,
     DateTimeOffset? FrozenUntilUtc = null,
     /// <summary>Team number (1–4) when teams are on.</summary>
-    int? Team = null);
+    int? Team = null,
+    /// <summary>Theme Race: distinct theme words on this player's grid (a count only; grids stay private).</summary>
+    int? ThemeWords = null);
 
 /// <summary>Teams: a quick ping to teammates. Kinds: NeedVowel, NeedConsonant, Stuck, LookHere (with a cell).</summary>
 public sealed record TeamPingDto(int FromPlayerId, string FromName, string Kind, CellDto? Cell);
@@ -76,7 +83,16 @@ public sealed record GameDto(
     int YourGridVersion,
     DateTimeOffset? FrozenUntilUtc,
     /// <summary>Co-op: when the timer runs out.</summary>
-    DateTimeOffset? EndsAtUtc = null);
+    DateTimeOffset? EndsAtUtc = null,
+    /// <summary>Theme Race: this round's theme (with "surprise", the one picked for this round).</summary>
+    RoundThemeDto? Theme = null);
+
+/// <summary>Theme Race: the round's theme and every word that counts (plurals included), so phones can mark them.</summary>
+public sealed record RoundThemeDto(string Id, string Name, string Blurb, int WordsNeeded, string Gate, IReadOnlyList<string> Words);
+/// <summary>GET /api/themes: the themes to pick from, with a few example words.</summary>
+public sealed record ThemeSummaryDto(string Id, string Name, string Blurb, int WordCount, IReadOnlyList<string> Examples);
+/// <summary>Theme Race results: one player's theme words (teammates share their team's).</summary>
+public sealed record ThemeWordsDto(int PlayerId, string Name, IReadOnlyList<string> Words);
 
 public sealed record WordDto(string Text, string Direction, IReadOnlyList<CellDto> Cells);
 public sealed record TilesRemainingDto(int PlayerId, string Name, int Tiles);
@@ -96,7 +112,9 @@ public sealed record RoundResultsDto(
     /// <summary>Teams: the winning team number.</summary>
     int? WinnerTeam = null,
     CoopResultDto? Coop = null,
-    SolitaireResultDto? Solitaire = null);
+    SolitaireResultDto? Solitaire = null,
+    /// <summary>Theme Race: every player's theme words, most first.</summary>
+    IReadOnlyList<ThemeWordsDto>? ThemeWords = null);
 
 /// <summary>
 /// Solitaire: the score (speed × word multiplier − penalties, see SolitaireScore), its parts, and where it

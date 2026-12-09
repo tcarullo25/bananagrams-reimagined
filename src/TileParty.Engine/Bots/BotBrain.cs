@@ -22,6 +22,7 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
     public BotDecision Decide(BotView v)
     {
         _minLen = Math.Max(2, v.MinWordLength);
+        _theme = v.Theme?.Theme;
         words = WordList.WithMinLength(dictionary, _minLen);
 
         var grid = new Dictionary<Cell, Tile>(v.Grid);
@@ -66,7 +67,10 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
         {
             if (FindThemePlacement(grid, v.Rack, themeLexicon) is { } tp) return new BotPlace(OrderForPlacement(tp), tp.Word);
             if (ThemeRepair(grid, v.Rack, themeLexicon, v.Theme!.Theme) is { } tr) return tr;
+            // Lifted words and still nothing on theme: fresh letters beat laying the same word again.
+            if (_themeLifts >= 2 && v.PoolCount >= ClassicMode.SwapDrawCount && !v.SharedGrid) return new BotSwap(WorstTile(v.Rack).Id);
         }
+        else _themeLifts = 0;
 
         if (FindPlacement(grid, v.Rack, profile.TopChoices) is { } p)
             return new BotPlace(OrderForPlacement(p), p.Word);
@@ -239,6 +243,10 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
 
     private string? _themeId;
     private BotLexicon? _themeAll;
+    /// <summary>This round's theme: repairs keep its words where they are.</summary>
+    private Theme? _theme;
+    /// <summary>Times in a row the CPU lifted words to make room for a theme word; each lift takes more.</summary>
+    private int _themeLifts;
 
     /// <summary>
     /// While the grid is short of theme words: the theme words not on it yet (a repeat doesn't count),
@@ -291,19 +299,26 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
         return null;
     }
 
-    /// <summary>Last resort: take a random loose word back to the rack, to rebuild differently.</summary>
+    /// <summary>
+    /// Last resort: take loose words that aren't on theme back to the rack, more each time it happens
+    /// in a row, so the rack gains enough letters for a theme word (and doesn't re-lay the same word).
+    /// </summary>
     private BotDecision LiftLooseWord(Dictionary<Cell, Tile> grid, Theme theme)
     {
+        _themeLifts++;
         var shared = SharedCells(grid);
+        var lifted = new HashSet<Cell>();
         foreach (var word in Shuffle(GridValidator.ExtractWords(grid).Where(w => !theme.Contains(w.Text)).ToList()))
         {
-            var free = word.Cells.Where(c => !shared.Contains(c)).ToList();
-            if (free.Count == 0 || free.Count == grid.Count) continue;
-            var rest = grid.Where(kv => !free.Contains(kv.Key)).ToDictionary();
-            if (rest.Count > 0 && !GridValidator.Validate(rest, words).IsValid) continue;
-            return new BotReturn(free.Select(c => grid[c].Id).ToList());
+            if (lifted.Count > 0 && lifted.Count >= _themeLifts * 3) break;
+            var free = word.Cells.Where(c => !shared.Contains(c) && !lifted.Contains(c)).ToList();
+            if (free.Count == 0 || lifted.Count + free.Count == grid.Count) continue;
+            var rest = grid.Where(kv => !lifted.Contains(kv.Key) && !free.Contains(kv.Key)).ToDictionary();
+            if (!GridValidator.Validate(rest, words).IsValid) continue;
+            lifted.UnionWith(free);
         }
-        return new BotReturn(grid.Values.Select(t => t.Id).ToList()); // start over
+        if (lifted.Count == 0) return new BotReturn(grid.Values.Select(t => t.Id).ToList()); // start over
+        return new BotReturn(lifted.Select(c => grid[c].Id).ToList());
     }
 
     // ---- Repair: rearrange when nothing fits --------------------------------------------------
@@ -325,7 +340,7 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
         // 1. Lift a loose word (its tiles that aren't part of a crossing word) and rebuild around the leftovers.
         var shared = SharedCells(grid);
         var loose = new List<List<Cell>>();
-        foreach (var word in Shuffle(GridValidator.ExtractWords(grid).ToList()))
+        foreach (var word in Shuffle(GridValidator.ExtractWords(grid).Where(w => _theme?.Contains(w.Text) != true).ToList()))
         {
             if (attempts <= 0) break;
             var free = word.Cells.Where(c => !shared.Contains(c)).ToList();

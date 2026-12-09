@@ -44,6 +44,9 @@ app.MapGet("/api/words", (WordListProvider words, HttpContext http) =>
     http.Response.Headers.CacheControl = "public, max-age=86400";
     return Results.Text(wordsText, "text/plain");
 });
+// Theme Race: the themes to pick from (the full word lists arrive with each round).
+app.MapGet("/api/themes", (WordListProvider words) =>
+    Results.Json(words.Themes.All.Select(RoomDtos.ThemeSummary)));
 // Solitaire high scores: ?period=week (default) or all.
 app.MapGet("/api/leaderboard", (LeaderboardStore board, string? period) =>
     Results.Json(board.Top(period ?? "week")));

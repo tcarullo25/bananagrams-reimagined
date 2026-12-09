@@ -27,7 +27,8 @@ public static class RoomDtos
             var p = state?.FindPlayer(m.PlayerId!.Value);
             return new PlayerDto(m.PlayerId!.Value.Value, m.Name, m == members.Vip, m.IsBot, m.IsBot || m.IsConnected,
                 p?.Status.ToString() ?? "Waiting", p?.Rack.Count ?? 0, p is null ? 0 : state!.GridOf(p).Count,
-                p?.FrozenUntil, m.Team);
+                p?.FrozenUntil, m.Team,
+                p is not null && state!.Settings.Theme is { } rule ? rule.CountOn(state.GridOf(p).Cells) : null);
         }).ToList();
 
     /// <summary>One member's view of the round in progress: their own rack and grid only (§8.6).</summary>
@@ -40,8 +41,23 @@ public static class RoomDtos
             grid is null ? null : Grid(grid),
             grid?.Version ?? 0,
             player?.FrozenUntil,
-            state.Settings.TimeLimit is { } limit ? state.StartedAt + limit : null);
+            state.Settings.TimeLimit is { } limit ? state.StartedAt + limit : null,
+            state.Settings.Theme is { } rule ? RoundTheme(rule) : null);
     }
+
+    public static RoundThemeDto RoundTheme(ThemeRule rule) =>
+        new(rule.Theme.Id, rule.Theme.Name, rule.Theme.Blurb, rule.WordsNeeded, rule.Gate.ToString(), rule.Theme.Words);
+
+    /// <summary>For the theme picker: a few short, recognisable words from the list.</summary>
+    public static ThemeSummaryDto ThemeSummary(Theme theme) =>
+        new(theme.Id, theme.Name, theme.Blurb, theme.Count,
+            theme.Words.Where(w => w.Length is >= 4 and <= 6 && !w.EndsWith('S')).Take(60).Where((_, i) => i % 10 == 0).ToList());
+
+    /// <summary>Theme Race results: each player's grid's theme words, most first.</summary>
+    private static List<ThemeWordsDto>? ThemeWords(RoundResults r, GameState state, RoomMembers members) =>
+        r.ThemeWords is not { } byOwner ? null : state.Players
+            .Select(p => new ThemeWordsDto(p.Id.Value, members.NameOf(p.Id), byOwner.TryGetValue(p.Owner, out var w) ? w : []))
+            .OrderByDescending(t => t.Words.Count).ThenBy(t => t.PlayerId).ToList();
 
     /// <param name="teams">Teams are on: the winner is named by team.</param>
     /// <param name="coop">Co-op: everyone wins together.</param>
@@ -63,6 +79,7 @@ public static class RoomDtos
             r.FastestDraw is { } f ? new FastestDrawDto(f.Player.Value, members.NameOf(f.Player), f.Duration.TotalSeconds) : null,
             r.Elapsed.TotalSeconds,
             teams && r.Winner is { } team ? team.Value : null,
-            r.Coop is { } c ? new CoopResultDto(c.TilesTotal, c.TilesScored, c.Completed, c.TimeLeft.TotalSeconds, c.Stars) : null);
+            r.Coop is { } c ? new CoopResultDto(c.TilesTotal, c.TilesScored, c.Completed, c.TimeLeft.TotalSeconds, c.Stars) : null,
+            ThemeWords: ThemeWords(r, state, members));
     }
 }

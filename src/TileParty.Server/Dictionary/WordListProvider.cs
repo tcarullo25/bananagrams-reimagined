@@ -21,12 +21,17 @@ public sealed class WordListProvider
         _standardLexicon = new Lazy<BotLexicon>(() => new BotLexicon(Standard.AllWords));
         _filteredLexicon = new Lazy<BotLexicon>(() => new BotLexicon(FamilyFiltered.AllWords));
         Blocklist = blocked.Select(WordList.NormalizeWord).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        logger.LogInformation("Loaded {Count} words ({Blocked} blocklisted) from {Dir}", Standard.Count, Blocklist.Count, dir);
+        Themes = ThemeCatalog.Load(Path.Combine(dir, "themes.json"), FamilyFiltered);
+        logger.LogInformation("Loaded {Count} words ({Blocked} blocklisted) and {Themes} themes from {Dir}",
+            Standard.Count, Blocklist.Count, Themes.All.Count, dir);
     }
 
     public WordList Standard { get; }
     public WordList FamilyFiltered { get; }
     public IReadOnlySet<string> Blocklist { get; }
+
+    /// <summary>Theme Race themes, built against the family-filtered list so every theme word is fine in any room.</summary>
+    public ThemeCatalog Themes { get; }
 
     private readonly Lazy<BotLexicon> _standardLexicon, _filteredLexicon;
 

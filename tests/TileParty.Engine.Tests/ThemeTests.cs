@@ -47,7 +47,7 @@ public class ThemeTests(ThemesFixture themes) : IClassFixture<ThemesFixture>
     public void Words_on_a_grid_count_once_each()
     {
         // CAT across twice and DOGS down: 2 distinct theme words. TEN isn't on theme.
-        var grid = GridFrom("CAT.CAT", "......D", "TEN...O", "......G", "......S");
+        var grid = GridFrom("CAT.CAT", ".......", "TEN...D", "......O", "......G", "......S");
         Assert.Equal(["CAT", "DOGS"], Pets.WordsOn(grid.Cells));
     }
 
@@ -55,8 +55,8 @@ public class ThemeTests(ThemesFixture themes) : IClassFixture<ThemesFixture>
     public void Done_is_rejected_without_penalty_until_the_grid_has_enough_theme_words()
     {
         var g = Themed(2);
-        SetPoolSize(g, 0);
         SetRack(g, P(1), "CATEN");
+        SetPoolSize(g, 0);
         PlaceWord(g, P(1), "CAT", 0, 0);
         PlaceWord(g, P(1), "TEN", 2, 0, WordDirection.Down);
         var r = g.Done(P(1), T0);
@@ -69,8 +69,8 @@ public class ThemeTests(ThemesFixture themes) : IClassFixture<ThemesFixture>
     public void A_valid_themed_grid_finishes_and_the_results_show_its_theme_words()
     {
         var g = Themed(2);
-        SetPoolSize(g, 0);
         SetRack(g, P(1), "CATSDOG");
+        SetPoolSize(g, 0);
         PlaceWord(g, P(1), "CATS", 0, 0);
         PlaceWord(g, P(1), "DOGS", 3, -3, WordDirection.Down); // shares the S
         var r = g.Done(P(1), T0);
@@ -84,8 +84,8 @@ public class ThemeTests(ThemesFixture themes) : IClassFixture<ThemesFixture>
     public void No_theme_means_no_theme_results()
     {
         var g = NewGame();
-        SetPoolSize(g, 0);
         SetRack(g, P(1), "CAT");
+        SetPoolSize(g, 0);
         PlaceWord(g, P(1), "CAT", 0, 0);
         Assert.True(g.Done(P(1), T0).IsSuccess);
         Assert.Null(g.Results!.ThemeWords);
@@ -95,8 +95,8 @@ public class ThemeTests(ThemesFixture themes) : IClassFixture<ThemesFixture>
     public void Rack_not_empty_is_still_reported_before_the_theme()
     {
         var g = Themed(1);
-        SetPoolSize(g, 0);
         SetRack(g, P(1), "CATS");
+        SetPoolSize(g, 0);
         PlaceWord(g, P(1), "CAT", 0, 0);
         Assert.Equal(RejectReason.RackNotEmpty, g.Done(P(1), T0).Reason);
     }

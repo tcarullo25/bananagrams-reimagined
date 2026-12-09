@@ -16,6 +16,8 @@ public sealed partial class Room
     private readonly TvGridThrottle _tvGrids = new();
     /// <summary>Signature of the last PlayersChanged sent, so it only goes out on a change.</summary>
     private string? _sentPlayers;
+    /// <summary>Theme Race: last round's theme, so Surprise picks a different one.</summary>
+    private string? _lastThemeId;
 
     private RoomPhase Phase => _game is null ? RoomPhase.Lobby
         : _game.State.Phase == GamePhase.Playing ? RoomPhase.Playing : RoomPhase.Ended;
@@ -33,7 +35,10 @@ public sealed partial class Room
 
         _solitaire = Mode == GameModeKind.Solitaire ? new SolitaireMode() : null;
         var mode = RoomRules.CreateGameMode(Mode, Settings, _solitaire, TeamsOn ? AssignTeams(seated) : null);
-        var settings = RoomRules.BuildEngineSettings(Settings, _options, players.Count, Mode, clampPool: true);
+        var theme = Settings.Theme is { } themeId ? _words.Themes.Resolve(themeId, _lastThemeId, _seedSource) : null;
+        if (Settings.Theme is not null && theme is null) throw new RoomException("That theme isn't available.");
+        var settings = RoomRules.BuildEngineSettings(Settings, _options, players.Count, Mode, clampPool: true, roundTheme: theme);
+        _lastThemeId = theme?.Id;
         IWordList words = (RoomRules.UsesFamilyFilter(Settings) ? _words.FamilyFiltered : _words.Standard).WithHouseWords(Settings.HouseWords);
 
         ulong seed = Settings.TestSeed is { } testSeed && _options.AllowTestTiles ? (ulong)testSeed : _seedSource();
@@ -141,7 +146,7 @@ public sealed partial class Room
     private void SyncPlayers()
     {
         var players = RoomDtos.Players(_members, _game?.State);
-        var signature = string.Join(';', players.Select(p => $"{p.Id}:{p.Status}:{p.RackCount}:{p.GridCount}:{p.Connected}:{p.FrozenUntilUtc}"));
+        var signature = string.Join(';', players.Select(p => $"{p.Id}:{p.Status}:{p.RackCount}:{p.GridCount}:{p.Connected}:{p.FrozenUntilUtc}:{p.ThemeWords}"));
         if (signature == _sentPlayers) return;
         _sentPlayers = signature;
         ToRoom(ClientEvents.PlayersChanged, players);

@@ -21,6 +21,7 @@ public sealed class RoomManager(
     {
         // Validate settings up front so a bad request never creates a room.
         RoomRules.BuildEngineSettings(settings, options.Value, RoomRules.MinPlayers(mode), mode);
+        RoomRules.ValidateTheme(RoomRules.Normalize(mode, settings), words.Themes);
         for (int attempt = 0; attempt < 100; attempt++)
         {
             string code;

@@ -1,6 +1,7 @@
 using TileParty.Engine;
 using TileParty.Engine.Bots;
 using TileParty.Server.Contracts;
+using TileParty.Server.Dictionary;
 
 namespace TileParty.Server.Rooms;
 
@@ -49,11 +50,29 @@ public static class RoomRules
     /// </summary>
     /// <param name="clampPool">At round start, more players may have joined since the pool was chosen:
     /// shrink it to fit the 144 tiles instead of refusing to start.</param>
+    /// <param name="roundTheme">Theme Race: the round's theme (resolved from the setting, e.g. for Surprise).</param>
     public static GameSettings BuildEngineSettings(RoomSettingsDto dto, TilePartyOptions options, int players, GameModeKind mode,
-        bool clampPool = false)
+        bool clampPool = false, Theme? roundTheme = null)
     {
         dto = Normalize(mode, dto);
-        return dto.Coop ? BuildCoopSettings(dto, options, players, mode) : BuildRaceSettings(dto, options, players, mode, clampPool);
+        var settings = dto.Coop ? BuildCoopSettings(dto, options, players, mode) : BuildRaceSettings(dto, options, players, mode, clampPool);
+        return dto.Theme is not null && roundTheme is not null ? settings with { Theme = ThemeRuleFor(dto, roundTheme) } : settings;
+    }
+
+    // ---- Theme Race -------------------------------------------------------------------------------
+
+    public static ThemeRule ThemeRuleFor(RoomSettingsDto dto, Theme theme) =>
+        new(theme, dto.ThemeWords, dto.ThemeGate == nameof(ThemeGate.DrawAndDone) ? ThemeGate.DrawAndDone : ThemeGate.Done);
+
+    /// <summary>A Theme Race needs a theme we have, 1–5 words, and a known gate. No theme: nothing to check.</summary>
+    public static void ValidateTheme(RoomSettingsDto dto, ThemeCatalog themes)
+    {
+        if (dto.Theme is not { } id) return;
+        if (!themes.IsKnown(id)) throw new RoomException("Pick a theme from the list.");
+        if (dto.ThemeWords is < ThemeRule.MinWordsNeeded or > ThemeRule.MaxWordsNeeded)
+            throw new RoomException($"Theme words needed: {ThemeRule.MinWordsNeeded}–{ThemeRule.MaxWordsNeeded}.");
+        if (dto.ThemeGate is not (nameof(ThemeGate.Done) or nameof(ThemeGate.DrawAndDone)))
+            throw new RoomException("Theme words are needed to finish, or to DRAW and finish.");
     }
 
     /// <summary>Co-op: preset pool and timer, racks of <see cref="CoopMode.RackSize"/>.</summary>
