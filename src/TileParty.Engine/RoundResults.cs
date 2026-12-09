@@ -11,7 +11,9 @@ public sealed record RoundResults(
     LongestWord? LongestWord,
     FastestDraw? FastestDraw,
     TimeSpan Elapsed,
-    CoopOutcome? Coop = null)
+    CoopOutcome? Coop = null,
+    /// <summary>Theme Race: the distinct theme words on each grid (A→Z). Null without a theme.</summary>
+    IReadOnlyDictionary<OwnerId, IReadOnlyList<string>>? ThemeWords = null)
 {
     internal static RoundResults Build(GameState s, OwnerId? winner, PlayerId? winningPlayer, DateTimeOffset now)
     {
@@ -34,6 +36,7 @@ public sealed record RoundResults(
         return new RoundResults(
             winner, winningPlayer, winningWords,
             s.Players.ToDictionary(p => p.Id, p => p.Rack.Count),
-            longest, fastest, now - s.StartedAt, s.CoopOutcome);
+            longest, fastest, now - s.StartedAt, s.CoopOutcome,
+            s.Settings.Theme is { } rule ? s.Grids.ToDictionary(g => g.Key, g => rule.Theme.WordsOn(g.Value.Cells)) : null);
     }
 }

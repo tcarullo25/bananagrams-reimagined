@@ -26,6 +26,9 @@ public sealed record GameSettings
 
     /// <summary>Co-op: the round ends when this much time has passed. Null = no limit.</summary>
     public TimeSpan? TimeLimit { get; init; }
+
+    /// <summary>Theme Race: theme words a grid needs before DONE (and maybe DRAW). Null = no theme.</summary>
+    public ThemeRule? Theme { get; init; }
     public const int MinMinWordLength = 2, MaxMinWordLength = 3;
 
     public static int DefaultHandSize(int participants) => participants switch
@@ -47,6 +50,8 @@ public sealed record GameSettings
             throw new ArgumentOutOfRangeException(nameof(FreezeDuration), "Freeze must be 5–30 seconds.");
         if (MinWordLength < MinMinWordLength || MinWordLength > MaxMinWordLength)
             throw new ArgumentOutOfRangeException(nameof(MinWordLength), "Shortest word must be 2 or 3 letters.");
+        if (Theme is { } t && (t.WordsNeeded < ThemeRule.MinWordsNeeded || t.WordsNeeded > ThemeRule.MaxWordsNeeded))
+            throw new ArgumentOutOfRangeException(nameof(Theme), $"Theme words needed must be {ThemeRule.MinWordsNeeded}–{ThemeRule.MaxWordsNeeded}.");
         if (HandSizeFor(participants) * participants > TileSet.Total)
             throw new ArgumentException($"{participants} × {HandSizeFor(participants)} tiles exceeds the {TileSet.Name} set ({TileSet.Total}).");
     }

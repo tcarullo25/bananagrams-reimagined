@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <None Include="..\..\data\enable1.txt" Link="data\enable1.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\themes.json" Link="data\themes.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

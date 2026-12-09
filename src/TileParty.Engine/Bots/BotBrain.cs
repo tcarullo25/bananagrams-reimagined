@@ -28,15 +28,21 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
 
         bool gridValid = grid.Count == 0 || GridValidator.Validate(grid, words).IsValid;
 
+        bool canDraw = v.DrawSupported && v.PoolCount >= v.Participants;
+        // Theme Race: until the grid has enough theme words, lay theme words first.
+        var themeLexicon = gridValid ? ThemeLexiconFor(v.Theme, grid) : null;
+        bool themeBlocks = themeLexicon is not null && v.Theme!.AppliesTo(draw: canDraw);
+
         // On a shared (team) grid, teammates' half-built words are theirs: only add, never rearrange.
         if (v.SharedGrid)
         {
             if (v.Rack.Count == 0)
             {
-                if (grid.Count == 0 || !gridValid) return new BotWait(); // let teammates finish their word
-                return v.DrawSupported && v.PoolCount >= v.Participants ? new BotDraw() : new BotDone();
+                if (grid.Count == 0 || !gridValid || themeBlocks) return new BotWait(); // let teammates finish (or theme) it
+                return canDraw ? new BotDraw() : new BotDone();
             }
             if (!gridValid) return new BotWait(); // a teammate is mid-word
+            if (themeLexicon is not null && FindThemePlacement(grid, v.Rack, themeLexicon) is { } tp) return new BotPlace(OrderForPlacement(tp), tp.Word);
             if (FindPlacement(grid, v.Rack, profile.TopChoices) is { } sp) return new BotPlace(OrderForPlacement(sp), sp.Word);
             if (v.PoolCount >= ClassicMode.SwapDrawCount) return new BotSwap(WorstTile(v.Rack).Id);
             return new BotWait();
@@ -52,8 +58,14 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
         if (v.Rack.Count == 0)
         {
             if (grid.Count == 0) return new BotWait();
-            if (v.DrawSupported && v.PoolCount >= v.Participants) return new BotDraw();
-            return new BotDone();
+            if (themeBlocks) return ThemeRepair(grid, v.Rack, themeLexicon!, v.Theme!.Theme) ?? LiftLooseWord(grid, v.Theme!.Theme);
+            return canDraw ? new BotDraw() : new BotDone();
+        }
+
+        if (themeLexicon is not null)
+        {
+            if (FindThemePlacement(grid, v.Rack, themeLexicon) is { } tp) return new BotPlace(OrderForPlacement(tp), tp.Word);
+            if (ThemeRepair(grid, v.Rack, themeLexicon, v.Theme!.Theme) is { } tr) return tr;
         }
 
         if (FindPlacement(grid, v.Rack, profile.TopChoices) is { } p)
@@ -78,8 +90,10 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
         FindPlacementWithin(grid, rack, topChoices, budget, profile.MaxWordLength)
         ?? (profile.MaxWordLength > 5 ? FindPlacementWithin(grid, rack, topChoices, budget, 5) : null);
 
-    private Placement? FindPlacementWithin(Dictionary<Cell, Tile> grid, IReadOnlyList<Tile> rack, int topChoices, int? budget, int maxWord)
+    private Placement? FindPlacementWithin(Dictionary<Cell, Tile> grid, IReadOnlyList<Tile> rack, int topChoices, int? budget, int maxWord,
+        BotLexicon? from = null)
     {
+        var lex = from ?? lexicon;
         var rackCounts = new byte[26];
         foreach (var t in rack) rackCounts[t.Letter - 'A']++;
         var found = new List<Placement>();
@@ -87,10 +101,10 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
 
         if (grid.Count == 0)
         {
-            for (int i = 0; i < lexicon.Words.Length && searchBudget > 0; i++)
+            for (int i = 0; i < lex.Words.Length && searchBudget > 0; i++)
             {
-                var w = lexicon.Words[i];
-                if (w.Length > maxWord || w.Length < _minLen || w.Length > rack.Count || !Fits(lexicon.Counts[i], rackCounts)) continue;
+                var w = lex.Words[i];
+                if (w.Length > maxWord || w.Length < _minLen || w.Length > rack.Count || !Fits(lex.Counts[i], rackCounts)) continue;
                 searchBudget--;
                 var cells = Enumerable.Range(0, w.Length).Select(k => new Cell(k - w.Length / 2, 0)).ToList();
                 var tiles = AssignTiles(rack, w);
@@ -110,10 +124,10 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
         var byExcess = new List<(int Index, byte[]? Excess, int Mask)>[maxRun + 1];
         for (int b = 0; b <= maxRun; b++) byExcess[b] = new();
         int maxLen = rack.Count + maxRun;
-        for (int i = 0; i < lexicon.Words.Length; i++)
+        for (int i = 0; i < lex.Words.Length; i++)
         {
-            if (lexicon.Words[i].Length > maxLen) continue;
-            var c = lexicon.Counts[i];
+            if (lex.Words[i].Length > maxLen) continue;
+            var c = lex.Counts[i];
             int total = 0, mask = 0;
             byte[]? excess = null;
             for (int l = 0; l < 26; l++)
@@ -138,11 +152,11 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
             foreach (var (index, excess, mask) in byExcess[bucket])
             {
                 if ((mask & ~tMask) != 0) continue;
-                var w = lexicon.Words[index];
+                var w = lex.Words[index];
                 if (w.Length <= run.Text.Length || w.Length < _minLen) continue;
                 if (w.Length > maxWord && w.Length > run.Text.Length + 2) continue;
                 if (excess is not null && !Fits(excess, tCounts)) continue;
-                if (!RackCoversRest(lexicon.Counts[index], tCounts, rackCounts)) continue;
+                if (!RackCoversRest(lex.Counts[index], tCounts, rackCounts)) continue;
                 for (int at = w.IndexOf(run.Text, StringComparison.Ordinal); at >= 0;
                      at = at + 1 < w.Length ? w.IndexOf(run.Text, at + 1, StringComparison.Ordinal) : -1)
                 {
@@ -219,6 +233,77 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
             }
         }
         return runs;
+    }
+
+    // ---- Theme Race -----------------------------------------------------------------------------
+
+    private string? _themeId;
+    private BotLexicon? _themeAll;
+
+    /// <summary>
+    /// While the grid is short of theme words: the theme words not on it yet (a repeat doesn't count),
+    /// as a small lexicon to search first. Null when there's no theme or it's met.
+    /// </summary>
+    private BotLexicon? ThemeLexiconFor(ThemeRule? rule, Dictionary<Cell, Tile> grid)
+    {
+        if (rule is null) return null;
+        var onGrid = rule.Theme.WordsOn(grid);
+        if (onGrid.Count >= rule.WordsNeeded) return null;
+        if (_themeId != rule.Theme.Id)
+        {
+            _themeId = rule.Theme.Id;
+            _themeAll = new BotLexicon(rule.Theme.Words.Where(words.Contains));
+        }
+        return onGrid.Count == 0 ? _themeAll : new BotLexicon(_themeAll!.Words.Except(onGrid));
+    }
+
+    /// <summary>A theme word laid along the grid (or as the opening word). Searches the whole small list.</summary>
+    private Placement? FindThemePlacement(Dictionary<Cell, Tile> grid, IReadOnlyList<Tile> rack, BotLexicon theme) =>
+        FindPlacementWithin(grid, rack, profile.TopChoices, profile.SearchBudget, Math.Max(profile.MaxWordLength, 7), theme);
+
+    /// <summary>
+    /// Lift a loose word that isn't on theme and rebuild with a theme word first, then the rest.
+    /// How a CPU with an empty rack (or nothing that fits) earns its missing theme words.
+    /// </summary>
+    private BotRearrange? ThemeRepair(Dictionary<Cell, Tile> grid, IReadOnlyList<Tile> rack, BotLexicon themeLexicon, Theme theme)
+    {
+        _repairSearches = RepairSearchAllowance * 2;
+        var shared = SharedCells(grid);
+        int attempts = profile.RepairAttempts * 2;
+        foreach (var word in Shuffle(GridValidator.ExtractWords(grid).Where(w => !theme.Contains(w.Text)).ToList()))
+        {
+            if (attempts-- <= 0) break;
+            var free = word.Cells.Where(c => !shared.Contains(c)).ToList();
+            if (free.Count == 0) continue;
+            var rest = grid.Where(kv => !free.Contains(kv.Key)).ToDictionary();
+            if (rest.Count > 0 && !GridValidator.Validate(rest, words).IsValid) continue;
+            var pool = rack.Concat(free.Select(c => grid[c])).ToList();
+            if (FindThemePlacement(rest, pool, themeLexicon) is not { } tp) continue;
+            foreach (var (tile, cell) in tp.New) { rest[cell] = tile; pool.Remove(tile); }
+            var moves = tp.New.Select(n => (n.Tile.Id, n.Cell)).ToList();
+            if (pool.Count > 0)
+            {
+                if (Fill(rest, pool) is not { } more) continue;
+                moves.AddRange(more);
+            }
+            return new BotRearrange(moves);
+        }
+        return null;
+    }
+
+    /// <summary>Last resort: take a random loose word back to the rack, to rebuild differently.</summary>
+    private BotDecision LiftLooseWord(Dictionary<Cell, Tile> grid, Theme theme)
+    {
+        var shared = SharedCells(grid);
+        foreach (var word in Shuffle(GridValidator.ExtractWords(grid).Where(w => !theme.Contains(w.Text)).ToList()))
+        {
+            var free = word.Cells.Where(c => !shared.Contains(c)).ToList();
+            if (free.Count == 0 || free.Count == grid.Count) continue;
+            var rest = grid.Where(kv => !free.Contains(kv.Key)).ToDictionary();
+            if (rest.Count > 0 && !GridValidator.Validate(rest, words).IsValid) continue;
+            return new BotReturn(free.Select(c => grid[c].Id).ToList());
+        }
+        return new BotReturn(grid.Values.Select(t => t.Id).ToList()); // start over
     }
 
     // ---- Repair: rearrange when nothing fits --------------------------------------------------

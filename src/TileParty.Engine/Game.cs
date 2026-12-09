@@ -89,20 +89,20 @@ public sealed class Game
     // ---- Mode actions -------------------------------------------------------------------------
 
     public ActionResult Draw(PlayerId playerId, DateTimeOffset now) =>
-        Precheck(playerId, now, out var p) ?? Mode.ApplyDraw(State, p, now);
+        Precheck(playerId, now, out var p) ?? ThemeCheck(Mode.CanDraw, p, draw: true) ?? Mode.ApplyDraw(State, p, now);
 
     public ActionResult Swap(PlayerId playerId, TileId tile, DateTimeOffset now) =>
         Precheck(playerId, now, out var p) ?? Mode.ApplySwap(State, p, tile, now);
 
     public ActionResult Done(PlayerId playerId, DateTimeOffset now) =>
-        Precheck(playerId, now, out var p) ?? Mode.ApplyDone(State, p, now);
+        Precheck(playerId, now, out var p) ?? ThemeCheck(Mode.CanDone, p, draw: false) ?? Mode.ApplyDone(State, p, now);
 
     /// <summary>Non-mutating checks, e.g. to decide which buttons glow.</summary>
     public ActionResult CanDraw(PlayerId playerId, DateTimeOffset now) =>
-        Precheck(playerId, now, out var p) ?? Mode.CanDraw(State, p);
+        Precheck(playerId, now, out var p) ?? ThemeCheck(Mode.CanDraw, p, draw: true) ?? Mode.CanDraw(State, p);
 
     public ActionResult CanDone(PlayerId playerId, DateTimeOffset now) =>
-        Precheck(playerId, now, out var p) ?? Mode.CanDone(State, p);
+        Precheck(playerId, now, out var p) ?? ThemeCheck(Mode.CanDone, p, draw: false) ?? Mode.CanDone(State, p);
 
     /// <summary>A player leaves (or times out). Their tiles return to the pool.</summary>
     public ActionResult RemovePlayer(PlayerId playerId, DateTimeOffset now)
@@ -126,6 +126,17 @@ public sealed class Game
     }
 
     // ---- Helpers ------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Theme Race (every mode): after the mode's own checks pass (so "place all your tiles" still comes
+    /// first), the grid needs enough theme words. Null = carry on. Short is a plain rejection, no penalty.
+    /// </summary>
+    private ActionResult? ThemeCheck(Func<GameState, PlayerState, ActionResult> modeCheck, PlayerState player, bool draw)
+    {
+        if (State.Settings.Theme is not { } rule || !rule.AppliesTo(draw)) return null;
+        var check = modeCheck(State, player);
+        return check.IsSuccess ? rule.Check(State.GridOf(player), draw) : check;
+    }
 
     private ActionResult? Precheck(PlayerId playerId, DateTimeOffset now, out PlayerState player)
     {

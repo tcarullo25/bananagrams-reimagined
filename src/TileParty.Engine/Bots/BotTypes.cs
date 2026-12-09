@@ -39,7 +39,9 @@ public sealed record BotView(
     /// (The host decides; teams of only CPUs may rearrange freely.)</summary>
     bool SharedGrid = false,
     /// <summary>Other active players building on this grid (Teams, Co-op).</summary>
-    int Teammates = 0)
+    int Teammates = 0,
+    /// <summary>Theme Race: theme words the grid needs (the theme list is public).</summary>
+    ThemeRule? Theme = null)
 {
     public static BotView From(GameState state, IGameMode mode, PlayerId bot)
     {
@@ -51,7 +53,8 @@ public sealed record BotView(
             mode.ParticipantCount(state),
             mode is not SoloMode,
             state.Settings.MinWordLength,
-            Teammates: state.ActivePlayers.Count(o => o.Owner == p.Owner && o.Id != p.Id));
+            Teammates: state.ActivePlayers.Count(o => o.Owner == p.Owner && o.Id != p.Id),
+            Theme: state.Settings.Theme);
     }
 }
 

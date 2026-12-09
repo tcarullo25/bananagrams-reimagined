@@ -19,6 +19,7 @@ public enum RejectReason
     DoneNotAvailable,     // pool still large enough to Draw
     GridUnchanged,        // Done pressed again without changing the grid after an invalid Done
     NotSupportedInMode,
+    ThemeWordsShort,      // Theme Race: the grid has too few theme words for DRAW / DONE
 }
 
 public enum DonePenaltyApplied { None, Frozen, Eliminated }
