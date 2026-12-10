@@ -173,7 +173,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 - **Theme Race: done** (user request, 2026-12-09; decision 53). Engine tests show CPUs win themed races;
   `e2e/theme.spec.ts` covers the picker, an on-theme win, an off-theme wait and the online lobby.
 - **Still needs the user:** real-device checks (M1: an iPhone and an Android phone; M3: a real party with
-  4+ phones and a TV), and the first Cloud Run deploy (README section 9; needs their Google account).
+  4+ phones and a TV), and the first Cloud Run deploy (HOSTING.md; needs their Google account).
 
 ### Deferred (not forgotten)
 

@@ -277,110 +277,13 @@ To change the server port, set `ASPNETCORE_URLS`, for example `ASPNETCORE_URLS=h
 
 ## 9. Deploy it (play with anyone, anywhere)
 
-Running it on your own computer (sections 3–4) only works for people on your Wi-Fi. To play with anyone, anywhere, put it on a server on the internet. We use **Google Cloud Run**, which costs nothing at a few game nights a month; `HOSTING.md` explains why and what the limits are.
+Running it on your own computer only works for people on your Wi-Fi. To put it online for free, follow
+**`HOSTING.md`** (Google Cloud Run, about 15 minutes once).
 
-### How it works
-
-- **One container holds the whole game.** The `Dockerfile` builds the React client, compiles it into the .NET server, and produces a single image. That server serves the web pages *and* runs the live games (over WebSockets) on port 8080. There's no database: rooms and games live in the server's memory.
-- **So there must be exactly one server.** With two, a phone could land on a different server from its room. The deploy command sets `--max-instances 1`.
-- **It sleeps when nobody plays.** Cloud Run starts the server on the first visit (a few seconds) and shuts it down about 15 minutes after the last player leaves. You're billed only while it runs, and that stays inside the free allowance.
-- **Google builds it for you.** `gcloud run deploy --source .` uploads the repo and builds the image on Google's side; you don't need Docker installed.
-- **Your address:** Cloud Run prints one like `https://tile-party-xxxxxxxxxx.us-central1.run.app`. Room codes, invite links and the TV's QR code all use whatever address people opened, so there's nothing to configure.
-- **What a redeploy does:** it starts a new server, which **ends any games in progress**. Deploy when nobody is playing.
-
-### First deploy (once)
-
-1. Create a Google Cloud account at https://console.cloud.google.com. It asks for a card to set up a billing account; at this use nothing is charged, and step 7 makes sure you'd hear about it if anything ever were.
-2. Create a project (top bar → project picker → **New project**). Note its **project ID** (for example `tile-party-123456`).
-3. Install the Google Cloud command-line tool: https://cloud.google.com/sdk/docs/install. Then sign in and pick the project:
-
-   ```bash
-   gcloud auth login
-   ```
-
-   ```bash
-   gcloud config set project <project-id>
-   ```
-
-4. Turn on the services it uses (once; takes a minute):
-
-   ```bash
-   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
-   ```
-
-5. From the repo root, build and start it:
-
-   ```bash
-   gcloud run deploy tile-party --source . --region us-central1 --allow-unauthenticated --max-instances 1 --min-instances 0 --concurrency 1000 --timeout 3600 --cpu 1 --memory 512Mi
-   ```
-
-   If it asks to create an Artifact Registry repository, say yes. The first build takes several minutes, then it prints the address. Open it and start a game to check.
-
-   What the settings mean: `--allow-unauthenticated` lets anyone open the link; `--max-instances 1` keeps one server; `--min-instances 0` lets it sleep (this is what makes it free); `--concurrency 1000` lets up to 1000 phones connect at once (each open game counts); `--timeout 3600` keeps connections open up to the 60-minute maximum.
-
-6. Keep old images from piling up (they count against 0.5 GB of free storage). This keeps the latest 3:
-
-   ```bash
-   gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy --location us-central1 --policy deploy/artifact-cleanup.json --no-dry-run
-   ```
-
-7. Set a budget alert: in the console go to **Billing → Budgets & alerts → Create budget**, pick your project, set the amount to **$1**, and keep the default email alerts. A budget doesn't stop spending; it emails you, so you'd know right away if anything were ever charged.
-
-### Shipping updates
-
-Whenever `main` has changes you want live:
-
-```bash
-git checkout main
-```
-
-```bash
-git pull
-```
-
-Then run the same `gcloud run deploy ...` command as in step 5. It remembers nothing you don't pass, so keep all the flags. You don't need to build the client yourself first: the container build does it.
-
-### Checking on it
-
-Recent server logs:
-
-```bash
-gcloud run services logs read tile-party --region us-central1
-```
-
-Its address and settings:
-
-```bash
-gcloud run services describe tile-party --region us-central1
-```
-
-If a new version misbehaves, open the service in the console (**Cloud Run → tile-party → Revisions**) and send all traffic to the previous revision.
-
-### Your own domain (optional)
-
-Cloud Run can serve a domain you own with a free certificate: **Cloud Run → Manage custom domains** in the console (not offered in every region; `us-central1` has it).
-
-### Turning it off
-
-To remove it for good:
-
-```bash
-gcloud run services delete tile-party --region us-central1
-```
-
-### Without Cloud Run
-
-Any host that can run a container and allows WebSockets works the same way: build the image, run **one** copy, and send web traffic to port 8080. Try the image on your own computer first (needs Docker):
-
-```bash
-docker build -t tile-party .
-```
-
-```bash
-docker run -p 8080:8080 tile-party
-```
-
-Then open http://localhost:8080.
+The whole game is one container (`Dockerfile`: the React client built into the .NET server, port 8080),
+so any host that runs a container with WebSockets works. Run exactly **one** copy: rooms live in memory.
+To try the image locally (needs Docker): `docker build -t tile-party .` then
+`docker run -p 8080:8080 tile-party` and open http://localhost:8080.
 
 ## 10. Troubleshooting
 

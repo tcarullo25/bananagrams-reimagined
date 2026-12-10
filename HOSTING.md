@@ -1,58 +1,50 @@
-# Hosting Tile Party for free (Google Cloud Run)
+# Putting Tile Party online (free, on Google Cloud Run)
 
-Short version: **run it on Google Cloud Run, which sleeps when nobody is playing and wakes on the first
-visit.** At a few game nights a month that stays inside Google's free allowance, so it costs $0. Anyone
-with the link can play whenever they like; nobody's computer has to be on.
+Cloud Run starts the server when someone opens the link and shuts it down about 15 minutes after
+everyone leaves. At a few game nights a month that stays inside Google's free allowance (about 50 hours
+of play a month), so it costs $0. Check https://cloud.google.com/run/pricing once when you sign up.
 
-The step-by-step commands are in section 9 of `README.md`. This page explains the choice and the limits.
+## Set it up (once, about 15 minutes)
 
-Free allowances change. Check https://cloud.google.com/run/pricing and
-https://cloud.google.com/free before relying on the numbers below.
+1. Sign up at https://console.cloud.google.com and create a **project**. It asks for a card; nothing is
+   charged at this use. Note the **project ID**.
+2. Install the `gcloud` tool (https://cloud.google.com/sdk/docs/install), then:
 
-## Why Cloud Run
+   ```bash
+   gcloud auth login
+   gcloud config set project <project-id>
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+   ```
 
-| Option | Why not (or why) |
-|---|---|
-| **Cloud Run** (chosen) | Free at this use. Wakes in a few seconds. Full CPU while people play, so CPU opponents think at normal speed. |
-| Render free tier | Its 750 free hours a month are shared by the whole account, and the mah-jongg app (kept awake by UptimeRobot) already uses nearly all of them. Wakes in about a minute, with 0.1 CPU. A second account to get more free hours is a gray area under Render's acceptable-use policy. |
-| Fly.io | About $3 a month; no free tier any more. |
-| Your own computer + a tunnel | Free, but only works while that computer is on. |
+3. From the repo folder, deploy (say yes if it offers to create a repository):
 
-## What the server needs
+   ```bash
+   gcloud run deploy tile-party --source . --region us-central1 --allow-unauthenticated --max-instances 1 --min-instances 0 --concurrency 1000 --timeout 3600 --cpu 1 --memory 512Mi
+   ```
 
-- **One instance only.** Rooms live in server memory, so a second copy would split players across rooms.
-  The deploy command sets `--max-instances 1`.
-- **WebSockets** (SignalR). Cloud Run supports them.
-- **Nothing else.** No database, no storage.
+   It takes a few minutes and ends by printing your link. Share that link; that's the game.
 
-## What "free" means here
+4. Keep old builds from filling the free storage:
 
-Cloud Run bills an instance only while it has a request or an open connection. Every phone and TV in a
-game keeps a connection open, so **the server runs (and counts against the allowance) while anyone has
-the game open**, and shuts down about 15 minutes after the last one leaves.
+   ```bash
+   gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy --location us-central1 --policy deploy/artifact-cleanup.json --no-dry-run
+   ```
 
-The free allowance is roughly **180,000 CPU-seconds a month: about 50 hours of play** with the
-1-CPU, 512 MB setup used here. A few game nights use a small part of it.
+5. In the console: **Billing → Budgets & alerts → Create budget**, $1, default alerts. Google then emails
+   you if anything is ever charged.
 
-The one way to run past it is a tab left open for days (a TV on the lobby, a forgotten browser tab). Two
-guards stop that:
+**Don't change `--max-instances 1`.** Games live in the server's memory, so a second server would split
+players up.
 
-- The server closes any room after 4 hours, and the app then disconnects.
-- A tab that isn't in a room disconnects after Cloud Run's hourly connection cut-off instead of
-  reconnecting. It reconnects by itself when someone starts or joins a game.
+## Updating it
 
-So a forgotten tab costs at most a few hours. As a last line of defence, set the **$1 budget alert**
-(README section 9): Google emails you if anything is ever charged.
+`git pull` on `main`, then run the step 3 command again. This ends any games in progress.
 
-Small extras that also fit in the free tiers: building the image (Cloud Build), storing it (Artifact
-Registry, 0.5 GB free; the cleanup policy in `deploy/artifact-cleanup.json` keeps only the latest few) and
-the uploaded source (Cloud Storage).
+## Good to know
 
-## What you give up
-
-- **First visit after a quiet spell waits a few seconds** while the server starts.
-- **A brief "Reconnecting…" once an hour per player.** Cloud Run ends each connection after at most 60
-  minutes. The app reconnects and rejoins the room by itself.
-- **The Solitaire leaderboard resets** whenever the server shuts down (after ~15 idle minutes) or you
-  deploy. Cloud Run has no lasting disk. Keeping it would need storage hooked up: a possible later step.
-- **A deploy ends games in progress.** Deploy when nobody is playing.
+- The first visit after a quiet spell takes a few seconds while the server wakes.
+- Players may see a brief "Reconnecting…" once an hour (Cloud Run's connection limit); the app rejoins
+  by itself.
+- The Solitaire leaderboard resets whenever the server sleeps.
+- Logs, if something's wrong: `gcloud run services logs read tile-party --region us-central1`
+- To take it down: `gcloud run services delete tile-party --region us-central1`
