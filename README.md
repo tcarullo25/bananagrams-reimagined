@@ -277,44 +277,54 @@ To change the server port, set `ASPNETCORE_URLS`, for example `ASPNETCORE_URLS=h
 
 ## 9. Deploy it (play with anyone, anywhere)
 
-Running it on your own computer (sections 3–4) only works for people on your Wi-Fi. To play with anyone, anywhere, put it on a server on the internet. Everything needed is already in the repo.
+Running it on your own computer (sections 3–4) only works for people on your Wi-Fi. To play with anyone, anywhere, put it on a server on the internet. We use **Google Cloud Run**, which costs nothing at a few game nights a month; `HOSTING.md` explains why and what the limits are.
 
 ### How it works
 
 - **One container holds the whole game.** The `Dockerfile` builds the React client, compiles it into the .NET server, and produces a single image. That server serves the web pages *and* runs the live games (over WebSockets) on port 8080. There's no database: rooms and games live in the server's memory.
-- **So there must be exactly one server.** With two, a phone could land on a different server from its room. `fly.toml` pins it to one machine that stays on all the time.
-- **Fly.io builds it for you.** `fly deploy` sends the repo to Fly, which builds the image on its own builder (you don't need Docker installed), starts the new version, checks `/healthz`, then switches traffic over.
-- **Your address:** the game lives at `https://<app-name>.fly.dev`. Room codes, invite links and the TV's QR code all use whatever address people opened, so there's nothing to configure.
-- **What a redeploy does:** it restarts the server, which **ends any games in progress** (players just start a new room). Deploy between game nights.
+- **So there must be exactly one server.** With two, a phone could land on a different server from its room. The deploy command sets `--max-instances 1`.
+- **It sleeps when nobody plays.** Cloud Run starts the server on the first visit (a few seconds) and shuts it down about 15 minutes after the last player leaves. You're billed only while it runs, and that stays inside the free allowance.
+- **Google builds it for you.** `gcloud run deploy --source .` uploads the repo and builds the image on Google's side; you don't need Docker installed.
+- **Your address:** Cloud Run prints one like `https://tile-party-xxxxxxxxxx.us-central1.run.app`. Room codes, invite links and the TV's QR code all use whatever address people opened, so there's nothing to configure.
+- **What a redeploy does:** it starts a new server, which **ends any games in progress**. Deploy when nobody is playing.
 
 ### First deploy (once)
 
-1. Create a Fly.io account at https://fly.io and install the Fly command-line tool: https://fly.io/docs/flyctl/install/
-2. Sign in:
+1. Create a Google Cloud account at https://console.cloud.google.com. It asks for a card to set up a billing account; at this use nothing is charged, and step 7 makes sure you'd hear about it if anything ever were.
+2. Create a project (top bar → project picker → **New project**). Note its **project ID** (for example `tile-party-123456`).
+3. Install the Google Cloud command-line tool: https://cloud.google.com/sdk/docs/install. Then sign in and pick the project:
 
    ```bash
-   fly auth login
+   gcloud auth login
    ```
-
-3. Choose an app name. It becomes your address, `<app-name>.fly.dev`, so it must be unique across Fly. Put it in `fly.toml` on the `app = "..."` line. You can also change `primary_region` to a region near you (`fly platform regions` lists them).
-4. Register the app with Fly, using the settings already in `fly.toml`:
 
    ```bash
-   fly launch --copy-config --no-deploy
+   gcloud config set project <project-id>
    ```
 
-   If it asks whether to tweak settings or set up a database, say no; none is needed.
-5. Build and start it:
+4. Turn on the services it uses (once; takes a minute):
 
    ```bash
-   fly deploy
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
    ```
 
-   The first build takes a few minutes. When it finishes, open the game:
+5. From the repo root, build and start it:
 
    ```bash
-   fly open
+   gcloud run deploy tile-party --source . --region us-central1 --allow-unauthenticated --max-instances 1 --min-instances 0 --concurrency 1000 --timeout 3600 --cpu 1 --memory 512Mi
    ```
+
+   If it asks to create an Artifact Registry repository, say yes. The first build takes several minutes, then it prints the address. Open it and start a game to check.
+
+   What the settings mean: `--allow-unauthenticated` lets anyone open the link; `--max-instances 1` keeps one server; `--min-instances 0` lets it sleep (this is what makes it free); `--concurrency 1000` lets up to 1000 phones connect at once (each open game counts); `--timeout 3600` keeps connections open up to the 60-minute maximum.
+
+6. Keep old images from piling up (they count against 0.5 GB of free storage). This keeps the latest 3:
+
+   ```bash
+   gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy --location us-central1 --policy deploy/artifact-cleanup.json --no-dry-run
+   ```
+
+7. Set a budget alert: in the console go to **Billing → Budgets & alerts → Create budget**, pick your project, set the amount to **$1**, and keep the default email alerts. A budget doesn't stop spending; it emails you, so you'd know right away if anything were ever charged.
 
 ### Shipping updates
 
@@ -328,65 +338,37 @@ git checkout main
 git pull
 ```
 
-```bash
-fly deploy
-```
-
-You don't need to build the client yourself first: the container build does it.
+Then run the same `gcloud run deploy ...` command as in step 5. It remembers nothing you don't pass, so keep all the flags. You don't need to build the client yourself first: the container build does it.
 
 ### Checking on it
 
-Live server logs (Ctrl+C to stop):
+Recent server logs:
 
 ```bash
-fly logs
+gcloud run services logs read tile-party --region us-central1
 ```
 
-Is it running, and which version:
+Its address and settings:
 
 ```bash
-fly status
+gcloud run services describe tile-party --region us-central1
 ```
 
-If a new version misbehaves, list past versions with `fly releases --image`, then redeploy an older image with `fly deploy --image <image from that list>`.
-
-### Keeping the leaderboard between deploys (optional)
-
-Solitaire scores are saved to `/data/leaderboard.json` inside the machine, which survives restarts but not a new deploy. To keep them for good, give the app a small volume (once):
-
-```bash
-fly volumes create tileparty_data --size 1 --region <your primary_region>
-```
-
-then add this to `fly.toml` and deploy:
-
-```toml
-[mounts]
-  source = "tileparty_data"
-  destination = "/data"
-```
+If a new version misbehaves, open the service in the console (**Cloud Run → tile-party → Revisions**) and send all traffic to the previous revision.
 
 ### Your own domain (optional)
 
-Point the domain at the app and get a certificate:
+Cloud Run can serve a domain you own with a free certificate: **Cloud Run → Manage custom domains** in the console (not offered in every region; `us-central1` has it).
+
+### Turning it off
+
+To remove it for good:
 
 ```bash
-fly certs add play.example.com
+gcloud run services delete tile-party --region us-central1
 ```
 
-Then follow the DNS instructions it prints. Fly handles HTTPS.
-
-### Cost, and turning it off
-
-`fly.toml` asks for one small shared machine (1 shared CPU, 512 MB), always on. That's Fly's cheapest tier, typically a few dollars a month; see https://fly.io/docs/about/pricing/ for current prices. One machine of that size comfortably runs many rooms; lots of simultaneous CPU-opponent games would be the first thing to need a bigger one (`fly scale vm` / `fly scale memory`).
-
-To stop paying, delete the app (this can't be undone):
-
-```bash
-fly apps destroy <app-name>
-```
-
-### Without Fly.io
+### Without Cloud Run
 
 Any host that can run a container and allows WebSockets works the same way: build the image, run **one** copy, and send web traffic to port 8080. Try the image on your own computer first (needs Docker):
 

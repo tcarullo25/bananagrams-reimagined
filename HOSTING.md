@@ -1,96 +1,58 @@
-# Hosting Tile Party for friends (cheap and painless)
+# Hosting Tile Party for free (Google Cloud Run)
 
-Short version: **deploy to Fly.io with the config already in this repo, then stop the machine when you
-aren't playing.** Expect roughly $0–3 a month. The full command-by-command walkthrough is in the
-"Deploying" section of `README.md`; this page is the decision guide and the money-saving tricks.
+Short version: **run it on Google Cloud Run, which sleeps when nobody is playing and wakes on the first
+visit.** At a few game nights a month that stays inside Google's free allowance, so it costs $0. Anyone
+with the link can play whenever they like; nobody's computer has to be on.
 
-Prices below are from memory and change. Check https://fly.io/docs/about/pricing/ before you sign up.
+The step-by-step commands are in section 9 of `README.md`. This page explains the choice and the limits.
+
+Free allowances change. Check https://cloud.google.com/run/pricing and
+https://cloud.google.com/free before relying on the numbers below.
+
+## Why Cloud Run
+
+| Option | Why not (or why) |
+|---|---|
+| **Cloud Run** (chosen) | Free at this use. Wakes in a few seconds. Full CPU while people play, so CPU opponents think at normal speed. |
+| Render free tier | Its 750 free hours a month are shared by the whole account, and the mah-jongg app (kept awake by UptimeRobot) already uses nearly all of them. Wakes in about a minute, with 0.1 CPU. A second account to get more free hours is a gray area under Render's acceptable-use policy. |
+| Fly.io | About $3 a month; no free tier any more. |
+| Your own computer + a tunnel | Free, but only works while that computer is on. |
 
 ## What the server needs
 
-- **One instance only.** Rooms live in server memory, so two servers would split players across rooms.
-- **WebSockets** (SignalR). Most hosts allow them.
-- **Nothing else.** No database, no storage, no other services. A restart ends games in progress.
+- **One instance only.** Rooms live in server memory, so a second copy would split players across rooms.
+  The deploy command sets `--max-instances 1`.
+- **WebSockets** (SignalR). Cloud Run supports them.
+- **Nothing else.** No database, no storage.
 
-## Options
+## What "free" means here
 
-| Option | Cost | Always on? | Notes |
-|---|---|---|---|
-| **Fly.io** (recommended) | About $3/mo always-on; pennies if you stop it between games | Yes, or on demand | Config is ready (`fly.toml`, `Dockerfile`). Needs a credit card. |
-| **Render, free tier** | $0 | No: sleeps after ~15 min idle, ~30–60 s to wake | Works with the Dockerfile. See "Render and your mahjong app" below. |
-| **Your computer + Cloudflare Tunnel** | $0 | Only while your computer is on | No sign-up for hosting; you run `dotnet run`. |
-| **Google Cloud Run** | Free tier, billing account required | Scales to zero | Set max instances to 1. More setup than Fly. |
+Cloud Run bills an instance only while it has a request or an open connection. Every phone and TV in a
+game keeps a connection open, so **the server runs (and counts against the allowance) while anyone has
+the game open**, and shuts down about 15 minutes after the last one leaves.
 
-## Fly.io: the plan
+The free allowance is roughly **180,000 CPU-seconds a month: about 50 hours of play** with the
+1-CPU, 512 MB setup used here. A few game nights use a small part of it.
 
-1. Do the "First deploy (once)" steps in `README.md` (account, `fly auth login`, pick an app name in
-   `fly.toml`, `fly launch --copy-config --no-deploy`, `fly deploy`).
-2. Your game is at `https://<app-name>.fly.dev`. Share that link; room codes and the TV's QR code work
-   from whatever address people opened.
+The one way to run past it is a tab left open for days (a TV on the lobby, a forgotten browser tab). Two
+guards stop that:
 
-### What it costs
+- The server closes any room after 4 hours, and the app then disconnects.
+- A tab that isn't in a room disconnects after Cloud Run's hourly connection cut-off instead of
+  reconnecting. It reconnects by itself when someone starts or joins a game.
 
-`fly.toml` asks for one `shared-cpu-1x` machine with 512 MB, kept running. That is about $3 a month at
-the time of writing. 256 MB would be cheaper (about $2) but the .NET server may run short on memory with
-several rooms going, so 512 MB is the safe default.
+So a forgotten tab costs at most a few hours. As a last line of defence, set the **$1 budget alert**
+(README section 9): Google emails you if anything is ever charged.
 
-### Pay only when you play
+Small extras that also fit in the free tiers: building the image (Cloud Build), storing it (Artifact
+Registry, 0.5 GB free; the cleanup policy in `deploy/artifact-cleanup.json` keeps only the latest few) and
+the uploaded source (Cloud Storage).
 
-A stopped Fly machine isn't billed for CPU and memory, only a few cents of disk. So:
+## What you give up
 
-```bash
-fly machine list
-```
-
-Copy the machine ID from that list, then:
-
-```bash
-fly machine stop <machine-id>
-```
-
-Before game night:
-
-```bash
-fly machine start <machine-id>
-```
-
-Starting takes a few seconds. Do it a few minutes ahead and open the link once to check it loads.
-`fly.toml` has `auto_start_machines = true`, so a visit to the link may also wake it, but don't count on
-that for the first visit of the night.
-
-If you play a few hours a month this costs well under a dollar.
-
-### Updating
-
-```bash
-git checkout main && git pull && fly deploy
-```
-
-This restarts the server and ends games in progress, so deploy between game nights. Note that
-`fly deploy` may leave the machine running; stop it again afterwards if you want.
-
-### If something is wrong
-
-```bash
-fly status
-```
-
-```bash
-fly logs
-```
-
-## Render and your mahjong app
-
-You shouldn't need to upgrade just to add a second free web service: as far as I know, Render's free
-tier is limited by total free instance hours per workspace (about 750 a month), not by a fixed number of
-services, and free services sleep when idle so two rarely add up to that. Confirm on Render's pricing page
-and in your workspace's usage before relying on it. If you do use it, the cost is the sleep and wake-up
-delay described above, and the tier's limits could change under you.
-
-If you'd rather keep the games on separate accounts or workspaces, use Fly for this one.
-
-## Not yet decided
-
-- A custom domain (optional, about $10–15 a year; Fly can serve it with a free certificate).
-- Whether the leaderboard should survive deploys. See "Keeping the leaderboard between deploys" in
-  `README.md` (a small Fly volume, which costs a few cents a month).
+- **First visit after a quiet spell waits a few seconds** while the server starts.
+- **A brief "Reconnecting…" once an hour per player.** Cloud Run ends each connection after at most 60
+  minutes. The app reconnects and rejoins the room by itself.
+- **The Solitaire leaderboard resets** whenever the server shuts down (after ~15 idle minutes) or you
+  deploy. Cloud Run has no lasting disk. Keeping it would need storage hooked up: a possible later step.
+- **A deploy ends games in progress.** Deploy when nobody is playing.
