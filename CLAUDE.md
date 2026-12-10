@@ -381,7 +381,13 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     user): a script that drafts lists from WordNet and Wiktionary categories for review. Vector similarity
     and AI-written custom themes were discussed and set aside for now.
 
-54. **Design pass** (user request, 2026-12-10): no emoji in the UI; the kit's `Icon` gained cpu, phone, tv,
+54. **Bug pass** (user request, 2026-12-10): the VIP is the first *connected* human player (the first human
+    while nobody is connected), so a VIP who closes the tab no longer locks the room; it returns to them on
+    reconnect. New `PoolChanged` event (pool count changed with no Draw/Swap, e.g. Co-op refills). Co-op also
+    tops racks up on each tick, so a leaver's returned tiles reach a player whose rack is already empty.
+    JoinRoom again on the same connection returns the same member. CPUs that are out of the round stop
+    thinking. Phones show "You're out of this round" after a Strict elimination or a long disconnect.
+55. **Design pass** (user request, 2026-12-10): no emoji in the UI; the kit's `Icon` gained cpu, phone, tv,
     trophy and sparkle (DESIGN-SYSTEM.md §7). "Single player" is titled "Play solo" to match home. Quitting
     mid-round asks first (`QuitDialog`). In game, toasts land at the top of the grid instead of over the
     opponents; on the TV they drop at the bottom instead of over panel names. `TileGrid` letters scale with

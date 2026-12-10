@@ -16,6 +16,8 @@ public sealed partial class Room
     private readonly TvGridThrottle _tvGrids = new();
     /// <summary>Signature of the last PlayersChanged sent, so it only goes out on a change.</summary>
     private string? _sentPlayers;
+    /// <summary>The pool count clients last heard (snapshots, Draw / Swap events, PoolChanged).</summary>
+    private int _sentPool;
     /// <summary>Theme Race: last round's theme, so Surprise picks a different one.</summary>
     private string? _lastThemeId;
 
@@ -43,6 +45,7 @@ public sealed partial class Room
 
         ulong seed = Settings.TestSeed is { } testSeed && _options.AllowTestTiles ? (ulong)testSeed : _seedSource();
         _game = Game.Start(mode, players, settings, words, seed, _time.GetUtcNow());
+        _sentPool = _game.State.Pool.Count;
         _round++;
         _results = null;
         _tvGrids.Reset();
@@ -110,6 +113,7 @@ public sealed partial class Room
     {
         if (_game is null) return;
         foreach (var e in _game.DrainEvents()) Publish(e);
+        SyncPool();
         SyncTvGrids(force: false);
         SyncPlayers();
         SyncRacksAndGrids();
@@ -119,8 +123,8 @@ public sealed partial class Room
     {
         switch (e)
         {
-            case DrawHappened d: ToRoom(ClientEvents.DrawHappened, new PoolEventDto(d.By.Value, d.PoolCount)); break;
-            case SwapHappened s: ToRoom(ClientEvents.SwapHappened, new PoolEventDto(s.By.Value, s.PoolCount)); break;
+            case DrawHappened d: ToRoom(ClientEvents.DrawHappened, new PoolEventDto(d.By.Value, d.PoolCount)); _sentPool = d.PoolCount; break;
+            case SwapHappened s: ToRoom(ClientEvents.SwapHappened, new PoolEventDto(s.By.Value, s.PoolCount)); _sentPool = s.PoolCount; break;
             case PlayerFrozen f: ToRoom(ClientEvents.PlayerFrozen, new PlayerFrozenDto(f.Player.Value, f.Until, f.InvalidWords)); break;
             case PlayerUnfrozen u: ToRoom(ClientEvents.PlayerUnfrozen, u.Player.Value); break;
             case PlayerEliminated or PlayerRemoved: BroadcastSnapshots(); break;
@@ -140,6 +144,14 @@ public sealed partial class Room
             ToRoom(ClientEvents.Scoreboard, _scoreboard.ToDto(_members, Settings.PointsToWin));
         }
         BroadcastSnapshots();
+    }
+
+    /// <summary>The pool count, when it changed without a Draw or Swap saying so (Co-op refills, leavers' tiles).</summary>
+    private void SyncPool()
+    {
+        if (_game is null || _game.State.Pool.Count == _sentPool) return;
+        _sentPool = _game.State.Pool.Count;
+        ToRoom(ClientEvents.PoolChanged, _sentPool);
     }
 
     /// <summary>Live rack / grid counts and statuses for everyone, when any of them changed.</summary>

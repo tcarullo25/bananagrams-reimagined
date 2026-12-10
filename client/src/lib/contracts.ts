@@ -193,4 +193,6 @@ export interface ServerEvents {
   TvGrid: OwnerGridDto
   Scoreboard: ScoreboardDto
   TeamPing: TeamPingDto
+  /** The pool count changed without a Draw or Swap (Co-op refills). */
+  PoolChanged: number
 }

@@ -45,6 +45,25 @@ public class CoopModeTests
     }
 
     [Fact]
+    public void An_empty_rack_refills_when_a_leaver_puts_tiles_back_in_the_pool()
+    {
+        // Bug pass: refills only happened after a placement, so a player with an empty rack had nothing
+        // to place and could never get the tiles a leaver returned (stuck until the timer).
+        var g = Coop(players: 2, total: 14);
+        Assert.Equal(0, g.State.Pool.Count);
+        int x = 0;
+        foreach (var t in Player(g, P(1)).Rack.Tiles.ToList()) g.PlaceTile(P(1), t.Id, new Cell(x++, 0), T0);
+        Assert.True(Player(g, P(1)).Rack.IsEmpty);
+
+        g.RemovePlayer(P(2), T0);
+        Assert.Equal(7, g.State.Pool.Count);
+        g.Tick(T0);
+
+        Assert.Equal(7, Player(g, P(1)).Rack.Count);
+        Assert.Equal(0, g.State.Pool.Count);
+    }
+
+    [Fact]
     public void Multi_tile_moves_from_the_rack_refill_too()
     {
         var g = Coop();

@@ -23,10 +23,13 @@ function ConfirmDialog({ title, confirm, onConfirm, onCancel, children }: {
   )
 }
 
-export function SwapDialog({ letter, onSwap, onCancel }: { letter: string; onSwap: () => void; onCancel: () => void }) {
+/** @param oneForOne Co-op swaps 1 tile for 1 (the total stays fixed); everywhere else it's 1 for 3. */
+export function SwapDialog({ letter, oneForOne = false, onSwap, onCancel }: {
+  letter: string; oneForOne?: boolean; onSwap: () => void; onCancel: () => void
+}) {
   return (
-    <ConfirmDialog title={`Swap ${letter}?`} confirm="Swap for 3" onConfirm={onSwap} onCancel={onCancel}>
-      It goes back in the pool and you get 3 random tiles.
+    <ConfirmDialog title={`Swap ${letter}?`} confirm={oneForOne ? 'Swap for 1' : 'Swap for 3'} onConfirm={onSwap} onCancel={onCancel}>
+      It goes back in the pool and you get {oneForOne ? 'a random tile' : '3 random tiles'}.
     </ConfirmDialog>
   )
 }

@@ -46,9 +46,11 @@ export function GameScreen({ room, onQuit, resultsActions }: {
 
   const playing = phase === 'Playing'
   const me = snapshot.you.playerId
-  const { onePlayer, isCoop, primary, myTeam, teammatesLeft } = playRules(snapshot, state.poolCount)
+  const { onePlayer, isCoop, primary, myTeam, teammatesLeft, out } = playRules(snapshot, state.poolCount)
   const frozenFor = useFrozenSeconds(state.frozenUntilUtc, state.clockOffsetMs)
   const frozen = frozenFor > 0
+  // Out of the round (Strict invalid DONE, or away too long): watch until it ends.
+  const canPlay = playing && !frozen && !out
   const [lookMode, setLookMode] = useState(false)
   const lookHere = useFlash(state.lookHere, 5000)
 
@@ -57,9 +59,15 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const onAssistError = useCallback(() => showToast("Couldn't load the word list for Assist.", 'info'), [showToast])
   const badCells = useAssist(snapshot.settings, board.grid, onAssistError)
 
+  // Teams and Co-op swap only from your own rack (the grid is shared); say so instead of a confusing refusal.
+  const askSwap = (tileId: number) => {
+    if ((isCoop || myTeam !== null) && !board.rack.some((t) => t.id === tileId)) room.showToast('Swap a tile from your rack.', 'info')
+    else setSwapTile(tileId)
+  }
+
   const interaction = useTileInteraction({
-    grid, board, act: room.act, enabled: playing && !frozen,
-    requestSwap: (id) => setSwapTile(id),
+    grid, board, act: room.act, enabled: canPlay,
+    requestSwap: askSwap,
     onDragMove: (x, y) => ghost.current?.moveTo(x, y),
   })
 
@@ -68,10 +76,10 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     () => [...board.rack, ...board.grid].find((t) => t.id === swapTile)?.letter,
     [board, swapTile])
 
-  const onSwapTap = useCallback(() => {
-    if (interaction.selection) setSwapTile(interaction.selection.tileId)
+  const onSwapTap = () => {
+    if (interaction.selection) askSwap(interaction.selection.tileId)
     else room.showToast('Drag a tile onto SWAP, or select one first.', 'info')
-  }, [interaction.selection, room])
+  }
 
   // Theme Race: theme words on the grid, live, and whether they're what DRAW!/DONE! is waiting for.
   const theme = game?.theme ?? null
@@ -80,10 +88,10 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const themeWaits = themeBlocks(theme, progress, primary)
   const themeShort = themeWaits && theme && progress ? themeShortText(theme.name, theme.wordsNeeded - progress.count) : undefined
 
-  const primaryReady = board.rack.length === 0 && teammatesLeft === 0 && playing && !frozen && !themeWaits
+  const primaryReady = board.rack.length === 0 && teammatesLeft === 0 && canPlay && !themeWaits
   const keyboard = useKeyboardPlay({
     board, rack, act: room.act, grid,
-    enabled: playing && !frozen,
+    enabled: canPlay,
     paused: swapTile !== null || confirmReturnAll || confirmQuit,
     primaryReady,
     onPrimary: () => (primary === 'DRAW!' ? room.draw() : room.done()),
@@ -110,8 +118,8 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       clockOffsetMs={state.clockOffsetMs}
       frozenSeconds={state.results ? (state.results.coop ? state.results.coop.secondsLeft : state.results.elapsedSeconds) : null}
       endsAtUtc={game?.endsAtUtc ?? null}
-      // Mid-round with tiles in hand, quitting gives up the game: ask first.
-      onQuit={playing && game?.yourRack != null ? () => setConfirmQuit(true) : onQuit}
+      // Still in the round: quitting gives up the game, so ask first.
+      onQuit={playing && !out && game?.yourRack != null ? () => setConfirmQuit(true) : onQuit}
     />
   )
 
@@ -135,6 +143,11 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       {topBar}
       {!onePlayer && <OpponentStrip players={snapshot.players} me={me} myTeam={myTeam} together={isCoop} />}
       {theme && progress && <ThemeBar theme={theme} progress={progress} />}
+      {out && playing && (
+        <div className="flex items-center justify-center gap-2 bg-black/40 py-1.5 font-bold" role="status" data-testid="out">
+          You're out of this round: watch the others finish
+        </div>
+      )}
       {frozen && (
         <div className="flex items-center justify-center gap-2 bg-player-2 py-1.5 font-bold" role="status" data-testid="frozen">
           <Icon name="snowflake" title="Frozen" /> Frozen for {frozenFor}s: fix your grid, then try DONE again
@@ -186,7 +199,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         onAlphabetize={() => setShuffled(null)}
         onReturnAll={() => setConfirmReturnAll(true)}
         onShowKeys={keyboard.active ? () => keyboard.setShowHelp(true) : undefined}
-        emptyHint={!playing ? undefined : themeShort ? `lay ${themeShort}` : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
+        emptyHint={!playing || out ? undefined : themeShort ? `lay ${themeShort}` : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
       />
 
       {interaction.drag && (
@@ -196,6 +209,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       {swapTile !== null && swapLetter && (
         <SwapDialog
           letter={swapLetter}
+          oneForOne={isCoop}
           onCancel={() => setSwapTile(null)}
           onSwap={() => { room.act({ kind: 'swap', tileId: swapTile }); setSwapTile(null); interaction.clearSelection() }}
         />

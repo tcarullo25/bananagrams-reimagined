@@ -51,7 +51,9 @@ public sealed partial class Room
             while (!ct.IsCancellationRequested)
             {
                 await PauseAsync(brain.Profile.ThinkTime, ct);
-                var view = await RunAsync(() => IsLive(round) ? BotView.From(_game!.State, _game.Mode, bot) with { SharedGrid = SharesGridWithHuman(bot) } : null);
+                // A CPU that was removed (kicked) or put out of the round stops thinking until the next round.
+                var view = await RunAsync(() => IsLive(round) && IsInRound(bot)
+                    ? BotView.From(_game!.State, _game.Mode, bot) with { SharedGrid = SharesGridWithHuman(bot) } : null);
                 if (view is null) return;
                 await CarryOutAsync(brain.Decide(view), view, bot, brain.Profile, round, ct);
             }

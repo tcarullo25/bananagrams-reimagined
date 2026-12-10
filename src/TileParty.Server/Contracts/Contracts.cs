@@ -172,4 +172,6 @@ public static class ClientEvents
     public const string TvGrid = nameof(TvGrid);
     public const string Scoreboard = nameof(Scoreboard);
     public const string TeamPing = nameof(TeamPing);
+    /// <summary>The pool count changed without a Draw or Swap (Co-op refills): the new count.</summary>
+    public const string PoolChanged = nameof(PoolChanged);
 }
