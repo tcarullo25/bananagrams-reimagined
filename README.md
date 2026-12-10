@@ -4,7 +4,7 @@ A real-time word-tile race you play in the browser. Build a crossword from every
 
 > "Tile Party" is a working title. See [DESIGN.md](DESIGN.md) for the full plan and [CLAUDE.md](CLAUDE.md) for decisions made along the way.
 
-**Status:** Playable now: **Beat the clock** (Solo), **Race the CPU** (1–3 computer opponents, Easy / Medium / Hard), **Play with friends** online (2–8 players, each on their own device, CPUs optional), **Party mode** (a TV shows everyone's grid, phones are the racks, points across rounds), **Teams** and **Co-op**. All seven milestones are built; what's left is real-device testing and hosting it somewhere.
+**Status:** Playable now: **Beat the clock** (Solo), **Race the CPU** (1–3 computer opponents, Easy / Medium / Hard), **Play with friends** online (2–8 players, each on their own device, CPUs optional), **Party mode** (a TV shows everyone's grid, phones are the racks, points across rounds), **Teams**, **Co-op**, **Theme Race** and **Solitaire** with a leaderboard. All seven milestones are built; what's left is real-device testing. To put it online for free, see [HOSTING.md](HOSTING.md).
 
 The look and feel is specified in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); preview its components at `/styleguide` while the server is running.
 
@@ -181,7 +181,7 @@ npm --prefix client run e2e
 
 ## 6. How to play
 
-Pick **Play Solo** (beat the clock), **Race the CPU**, **Solitaire**, or **Play with friends** on the home screen.
+On the home screen pick **Play solo** (Beat the clock, Race the CPU, Theme Race, Solitaire) or **Play with friends** (join or start a room, Host on a TV, Theme Race).
 
 **Solitaire (with a leaderboard):** start with 21 tiles; empty your rack with a valid grid to **DRAW!** one more, until all 144 are down, then press **DONE!**. The rules are fixed (144 tiles, 3-letter minimum, no Assist) so every score compares. The server works out one number, and the leaderboard (home screen → **Leaderboard**, this week or all time) ranks by it:
 
@@ -193,9 +193,32 @@ word multiplier = 1 + 0.25 × (average word length − 3)  avg 3 letters → ×1
 
 The average counts every word on your finished grid, across and down. The results screen shows each part.
 
-**Getting it on the TV:** any browser showing on the TV works: a laptop on HDMI (most reliable), the TV's own browser, or a cast tab. In Chrome, with a Chromecast or Google TV on the same network, a **Show on a TV** button appears in the room lobby (and a cast icon on the host screen): it sends the room's TV screen straight to the TV. It needs the game on https (or localhost), so it shows once the game is hosted, not on a plain home-network address.
+### Party mode and the TV
 
-**Party mode (TV):** on a laptop plugged into the TV (or a smart-TV browser), open the game and pick **Host on a TV**. The TV shows a room code and a QR code; everyone joins on their phone. The first phone in is the VIP and runs the game; the TV just shows everyone's grid live, who drew, who's frozen, and the scoreboard (winner +3, anyone with 5 or fewer tiles left +1, first to 10 wins). Tap the speaker icon on the TV for sound. Phones must reach the server over your network (section 4).
+The TV is just a web page that shows every grid live; nobody plays on it. Everyone plays on their own phone.
+The first phone to join is the **VIP** and runs the game (settings, GO!). Between rounds the TV shows the
+results and the scoreboard (winner +3, anyone with 5 or fewer tiles left +1, first to 10 wins). Tap the
+speaker icon on the TV for sound.
+
+**Getting the game onto the TV.** Use whichever of these you have:
+
+| Way | How | Notes |
+|---|---|---|
+| **Show on a TV** button | Create a room on your phone (or open **Host on a TV** on a laptop), then press **Show on a TV** in the lobby (on the host screen it's the cast icon, top right). Pick your TV from Chrome's list. | Chrome only, with a Chromecast or Google TV on the same Wi-Fi. Needs the game on https (hosted, see [HOSTING.md](HOSTING.md)), so it doesn't appear on a plain `http://192.168…` home-network address. Most likely Chrome on a computer; Chrome on Android may not offer it. |
+| Laptop plugged into the TV (HDMI) | On the laptop open the game and pick **Play with friends → Host on a TV**. | The most reliable. The screen is kept awake during the game. |
+| The TV's own browser | Open the game's address in the smart TV's (or game console's) browser and pick **Host on a TV**. | Older TV browsers can be slow with many players; try it once first. |
+| Cast or mirror a laptop tab | Chrome's **Cast → Cast tab**, or AirPlay mirroring from a Mac, while showing **Host on a TV**. | A second of lag doesn't matter: the TV only displays. |
+
+Then everyone joins on their phone with the 4-letter code or the QR code on the TV. Two things to get right:
+
+- **The TV must reach the server**: the same Wi-Fi as the computer running it (section 4), or the hosted
+  address.
+- **Open the game on the TV by the address the phones will use.** The QR code and "go to…" line copy the
+  TV's own address, so a TV that opened `localhost` would send phones to `localhost`.
+
+Any room can have a TV, not only Party rooms: **Show on a TV** works from every lobby. Party rooms (made
+with **Host on a TV**) add the points and the scoreboard. Friends who just want to watch can tick **Just
+watch** when they join and see the TV view on their own phone.
 
 **Co-op:** in the lobby the VIP switches **Game** to **Co-op** and picks Chill, Normal or Spicy. Everyone builds one grid together from a shared pool before the clock runs out; racks hold 7 and refill as you play, and SWAP trades 1 for 1. When the pool and every rack are empty, press DONE! together. Up to 3 stars: half the tiles used, everything placed in a valid grid, and a minute or more to spare.
 
@@ -205,8 +228,10 @@ The average counts every word on your finished grid, across and down. The result
 
 - Press **GO!** to get your tiles (21 by default; in Solo pick 11–30 on the start screen).
 - **Tap** a rack tile, then **tap** a spot on the grid to place it. Or **drag** it there.
+- **Tap-to-type (phones):** tap an empty spot on the grid, then tap rack tiles one after another to spell a word in. Tap the same spot again to go down instead of across. Dragging a tile or tapping the rack's empty space stops it.
 - Tap or drag a placed tile to move it. Tap a placed tile, then tap the rack, to take it back. Drag it onto the rack works too.
-- **Pan** by dragging empty space, **zoom** with a pinch or the mouse wheel, **double-tap** empty space to recenter.
+- **Undo** (the curved-arrow button on the rack) takes back the last tile you placed.
+- **Pan** by dragging empty space. **Zoom** with a pinch, the mouse wheel or the **+ / − buttons** in the grid's corner; the **fit** button (or a double-tap on empty space) brings the whole grid back into view.
 - Stuck with a Q? Drag it onto **SWAP** to trade it for 3 random tiles.
 - **Starting tiles and pool** (start screen): how many tiles everyone starts with (7–30), and in CPU races how many sit in the shared pool you DRAW from. Games use the standard 144-tile mix (A×13, E×18, two each of J, K, Q, X, Z…) and never more than those 144 tiles; smaller games scale every letter down.
 - **Shortest word** (start screen): 3 letters by default, or 2. It applies to every word on the grid, crossings included, and to the CPUs.
@@ -220,7 +245,7 @@ The average counts every word on your finished grid, across and down. The result
 - An invalid DONE freezes you for 15 seconds, and you must change your grid before trying again.
 - Difficulty: **Easy** sticks to short words and takes about 3½ minutes for its first 21 tiles; **Medium** about 2 minutes; **Hard** about 1 minute, with long words.
 
-**On a PC you can play with just the keyboard.** A blue cursor sits on the grid:
+**On a PC you can play with just the keyboard.** A marigold (yellow) cursor sits on the grid:
 
 | Key | Does |
 |---|---|
@@ -239,6 +264,8 @@ The average counts every word on your finished grid, across and down. The result
 - **Assist** (start screen or lobby) underlines words that aren't in the dictionary as you build.
 - **House words** (online lobby): the VIP can allow up to 50 extra words, like names or in-jokes.
 - **Settings** (home screen): sound, vibration and your name, for this device.
+- **Screen stays on** during a round (and on the TV), so a phone doesn't lock while you think. Supported in Chrome and in Safari on iOS 16.4 or later.
+- **How to play** (home screen): a seven-step walk-through of the rules and controls.
 - **Install it:** on a phone, use the browser's *Add to Home Screen* (iPhone: Share → Add to Home Screen) to get a full-screen app icon.
 
 Words come from the public-domain ENABLE word list (`data/enable1.txt`). It reads left-to-right and top-to-bottom only.
@@ -297,3 +324,5 @@ To try the image locally (needs Docker): `docker build -t tile-party .` then
 | Phone can't open the Network URL | Same Wi-Fi? Started with `dev:lan`? Check the firewall (section 4). |
 | `dotnet: command not found` | Install the .NET 10 SDK, then open a new terminal so `PATH` updates. |
 | Playwright says the browser is missing | Run `npx --prefix client playwright install chromium`. |
+| No **Show on a TV** button | It needs Chrome, a Chromecast or Google TV on the same Wi-Fi, and the game on https (hosted). Otherwise use a laptop on HDMI, the TV's browser, or Chrome's own Cast menu (section 6). |
+| The TV tells phones to go to `localhost` | The TV opened the game as `localhost`. Open it by the address the phones use (the Network URL from section 4, or the hosted link). |

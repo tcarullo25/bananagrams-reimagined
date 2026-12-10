@@ -128,7 +128,7 @@ A grid is **valid** when all of these are true:
 
 **Setup flow**
 
-1. On a laptop, smart TV browser or a cast tab, someone opens `/host` and gets a big screen showing the room code, a QR code and the join URL.
+1. On a laptop, smart TV browser or a cast tab, someone opens `/host` and gets a big screen showing the room code, a QR code and the join URL. Or, in Chrome with a Chromecast nearby, anyone presses **Show on a TV** in a lobby: it casts `/host?room=CODE` (that room's TV screen) with the Presentation API (CLAUDE.md decision 58).
 2. Players open the URL on their phones and enter the code and a name. They appear on the TV with a join animation.
 3. The first player to join is the **VIP**: they start the game and change settings from their phone. The TV has no controls.
 

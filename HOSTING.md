@@ -46,5 +46,7 @@ players up.
 - Players may see a brief "Reconnecting…" once an hour (Cloud Run's connection limit); the app rejoins
   by itself.
 - The Solitaire leaderboard resets whenever the server sleeps.
+- Being on https also turns on **Show on a TV**: in Chrome, with a Chromecast or Google TV on the same
+  Wi-Fi, the lobby's button sends the TV screen straight to the TV (README section 6).
 - Logs, if something's wrong: `gcloud run services logs read tile-party --region us-central1`
 - To take it down: `gcloud run services delete tile-party --region us-central1`
