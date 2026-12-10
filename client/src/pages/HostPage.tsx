@@ -3,12 +3,14 @@ import { Link, useSearchParams } from 'react-router'
 import { TvView } from '../components/TvView'
 import { TableSurface } from '../design'
 import { useGameRoom } from '../hooks/useGameRoom'
+import { roomFromHostQuery } from '../lib/cast'
 import { session } from '../lib/session'
 import { DEFAULT_THEME } from '../lib/setupSettings'
 
 /**
  * /host: open on a laptop, smart TV browser or cast tab. Creates a Party room and shows the shared
  * screen. Refreshing keeps the same room. The TV has no controls (DESIGN.md §4.3).
+ * /host?room=CODE (what "Show on a TV" casts) shows that existing room instead of creating one.
  */
 export function HostPage() {
   const room = useGameRoom()
@@ -21,6 +23,8 @@ export function HostPage() {
     started.current = true
     void (async () => {
       try {
+        const cast = roomFromHostQuery(params.get('room'))
+        if (cast) { await room.join(cast, 'TV', 'Host'); return }
         const existing = session.hostRoom()
         if (existing) {
           try { await room.join(existing, 'TV', 'Host'); return } catch { session.clearHostRoom() }

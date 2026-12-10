@@ -8,6 +8,7 @@ import { useNow } from '../hooks/useNow'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { formatClock } from '../lib/board'
 import type { PlayerDto, ScoreboardDto } from '../lib/contracts'
+import { CastButton } from './CastButton'
 import { ConnectionBanner } from './ConnectionBanner'
 import { ThemeResults, THEME_MARK } from './Theme'
 import { Clock } from './TopBar'
@@ -69,6 +70,7 @@ function TvHeader({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
       <span className={`opacity-80 ${snapshot.phase === 'Lobby' ? 'sr-only' : 'max-[699px]:sr-only'}`}>
         Join at <b>{location.host}/join</b> · code <b className="tracking-widest" data-testid="tv-code">{snapshot.code}</b>
       </span>
+      <CastButton code={snapshot.code} onError={room.showToast} round />
       <button
         type="button"
         aria-label={soundOn ? 'Mute sound' : 'Turn sound on'}

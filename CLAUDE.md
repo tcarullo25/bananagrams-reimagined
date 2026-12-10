@@ -104,6 +104,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 | `hooks/useTileInteraction.ts` | tap-to-place and drag/drop |
 | `hooks/useTapTyping.ts`, `hooks/useUndo.ts` | phones: tap a square then tap tiles to type them in; Undo (last placed tile, `lastPlaced` in `lib/board.ts`) |
 | `hooks/useWakeLock.ts` | keeps the screen on during a round and on the TV |
+| `components/CastButton.tsx`, `hooks/useCastToTv.ts`, `lib/cast.ts` | "Show on a TV": casts `/host?room=CODE` to a Chromecast (Presentation API) |
 | `components/ZoomControls.tsx`, `lib/layout.ts` | zoom in / out / fit buttons on the grid; rack tile size (7 a row on a 390 px phone) |
 | `lib/keyboard.ts`, `hooks/useKeyboardPlay.ts` | keyboard play: cursor logic (unit tested) and key wiring |
 | `components/GridSurface.tsx` | pan / pinch / wheel zoom / double-tap recenter |
@@ -411,6 +412,14 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     are 44 px where that fits 7 a row (never smaller), so 21 tiles take 3 rows, not 4. **Wake lock** keeps the
     screen on during a round and on the TV. Error toasts stay 4.5 s. The "Keys" tray button is hidden on
     touch screens. How to play is seven one-idea steps: goal, grid rule, placing, fixing, DRAW, SWAP, DONE (each fits a phone screen; the other modes and keyboard note show on the last step only).
+
+57. **Show on a TV** (user request): Chrome's Presentation API (`PresentationRequest`, the API behind the Cast
+    menu) casts `/host?room=CODE` to a Chromecast or Google TV. Chrome renders the page itself and streams
+    it ("1-UA"), so there is no Cast SDK or registered receiver app. `/host?room=CODE` joins that room as the TV
+    instead of creating one. The button shows in the phone lobby (any room) and as an icon in the TV header,
+    only when Chrome reports a device (or can't tell) and on https/localhost; never on the cast page itself
+    (`navigator.presentation.receiver`). Closing Chrome's picker is silent. Tested with a stand-in API
+    (`e2e/cast.spec.ts`) and real headless Chrome (no devices → hidden); not yet on a real Chromecast.
 
 ## Open questions (for the user)
 

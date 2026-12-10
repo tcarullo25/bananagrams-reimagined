@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Page, RoomOverlays } from './Page'
+import { CastButton } from './CastButton'
 import { SettingsForm } from './SettingsForm'
 import { ActionToken, Button, Icon, PlayerMarker, Tile } from '../design'
 import type { GameRoom } from '../hooks/useGameRoom'
@@ -24,6 +25,7 @@ export function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }
       {snapshot.mode === 'Party' && <p className="mb-4 flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2 font-semibold"><Icon name="tv" className="shrink-0" /> Look at the TV! Everyone's grid shows there.</p>}
       <RoomCode code={snapshot.code} />
       <ShareButton code={snapshot.code} />
+      <CastButton code={snapshot.code} onError={room.showToast} className="mt-2" />
 
       <section className="mt-8 w-full max-w-xs">
         <h2 className="font-semibold">Players <span className="opacity-70">({snapshot.players.length}/8)</span></h2>

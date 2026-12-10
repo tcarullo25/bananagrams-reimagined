@@ -193,6 +193,8 @@ word multiplier = 1 + 0.25 × (average word length − 3)  avg 3 letters → ×1
 
 The average counts every word on your finished grid, across and down. The results screen shows each part.
 
+**Getting it on the TV:** any browser showing on the TV works: a laptop on HDMI (most reliable), the TV's own browser, or a cast tab. In Chrome, with a Chromecast or Google TV on the same network, a **Show on a TV** button appears in the room lobby (and a cast icon on the host screen): it sends the room's TV screen straight to the TV. It needs the game on https (or localhost), so it shows once the game is hosted, not on a plain home-network address.
+
 **Party mode (TV):** on a laptop plugged into the TV (or a smart-TV browser), open the game and pick **Host on a TV**. The TV shows a room code and a QR code; everyone joins on their phone. The first phone in is the VIP and runs the game; the TV just shows everyone's grid live, who drew, who's frozen, and the scoreboard (winner +3, anyone with 5 or fewer tiles left +1, first to 10 wins). Tap the speaker icon on the TV for sound. Phones must reach the server over your network (section 4).
 
 **Co-op:** in the lobby the VIP switches **Game** to **Co-op** and picks Chill, Normal or Spicy. Everyone builds one grid together from a shared pool before the clock runs out; racks hold 7 and refill as you play, and SWAP trades 1 for 1. When the pool and every rack are empty, press DONE! together. Up to 3 stars: half the tiles used, everything placed in a valid grid, and a minute or more to spare.
