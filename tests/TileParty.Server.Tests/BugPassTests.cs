@@ -93,4 +93,63 @@ public class BugPassTests
         Assert.Equal(first.PlayerId, second.PlayerId);
         Assert.Single(pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoomSnapshot).Players);
     }
+
+    [Fact]
+    public async Task Away_players_leave_the_lobby_after_the_grace()
+    {
+        var (room, pub, time) = NewRoom(GameModeKind.Classic);
+        await using var _r = room;
+        await room.JoinAsync("tv", "TV", RoomRole.Host, null);
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+        await room.JoinAsync("c2", "Leo", RoomRole.Player, null);
+        await room.DisconnectAsync("c1");
+        await room.DisconnectAsync("tv");
+
+        time.Advance(TimeSpan.FromSeconds(59));
+        await room.TickAsync();
+        Assert.Equal(2, pub.Last<RoomSnapshotDto>("c2", ClientEvents.RoomSnapshot).Players.Count);
+
+        time.Advance(TimeSpan.FromSeconds(2));
+        await room.TickAsync();
+        var snap = pub.Last<RoomSnapshotDto>("c2", ClientEvents.RoomSnapshot);
+        Assert.Equal("Leo", Assert.Single(snap.Players).Name);
+        Assert.True(snap.You.IsVip);
+
+        // The TV holds no seat: it stays and can come back.
+        var tv = await room.JoinAsync("tv2", "TV", RoomRole.Host, null);
+        Assert.Equal(RoomRole.Host, pub.Last<RoomSnapshotDto>("tv2", ClientEvents.RoomSnapshot).You.Role);
+        Assert.Null(tv.PlayerId);
+    }
+
+    [Fact]
+    public async Task Away_players_are_dropped_while_cpus_stay()
+    {
+        var (room, pub, time) = NewRoom(GameModeKind.Classic, new RoomSettingsDto { CpuOpponents = 1 });
+        await using var _r = room;
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+        await room.JoinAsync("c2", "Leo", RoomRole.Player, null);
+        await room.DisconnectAsync("c2");
+        time.Advance(TimeSpan.FromSeconds(61));
+        await room.TickAsync();
+        var players = pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoomSnapshot).Players;
+        Assert.DoesNotContain(players, p => p.Name == "Leo");
+        Assert.Single(players, p => p.IsBot);
+    }
+
+    [Fact]
+    public async Task Closing_rooms_tell_whoever_is_still_there()
+    {
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);
+        var pub = new RecordingPublisher();
+        var manager = new RoomManager(pub, time, SharedWordList, Microsoft.Extensions.Options.Options.Create(Options()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<RoomManager>.Instance);
+        var room = manager.Create(GameModeKind.Classic, new RoomSettingsDto());
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+
+        time.Advance(TimeSpan.FromHours(5));
+        await manager.SweepAsync();
+
+        Assert.Contains(pub.Messages, m => m.Target == $"room:{room.Code}" && m.Method == ClientEvents.RoomClosed);
+        Assert.Null(manager.Get(room.Code));
+    }
 }

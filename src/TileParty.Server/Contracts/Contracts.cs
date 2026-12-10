@@ -174,4 +174,6 @@ public static class ClientEvents
     public const string TeamPing = nameof(TeamPing);
     /// <summary>The pool count changed without a Draw or Swap (Co-op refills): the new count.</summary>
     public const string PoolChanged = nameof(PoolChanged);
+    /// <summary>The room is closing (it reached its maximum age or sat empty): a message for people.</summary>
+    public const string RoomClosed = nameof(RoomClosed);
 }

@@ -195,4 +195,6 @@ export interface ServerEvents {
   TeamPing: TeamPingDto
   /** The pool count changed without a Draw or Swap (Co-op refills). */
   PoolChanged: number
+  /** The room is closing (too old, or sat empty): a message for people. */
+  RoomClosed: string
 }

@@ -51,11 +51,21 @@ public sealed partial class Room
             while (!ct.IsCancellationRequested)
             {
                 await PauseAsync(brain.Profile.ThinkTime, ct);
-                // A CPU that was removed (kicked) or put out of the round stops thinking until the next round.
-                var view = await RunAsync(() => IsLive(round) && IsInRound(bot)
-                    ? BotView.From(_game!.State, _game.Mode, bot) with { SharedGrid = SharesGridWithHuman(bot) } : null);
-                if (view is null) return;
-                await CarryOutAsync(brain.Decide(view), view, bot, brain.Profile, round, ct);
+                try
+                {
+                    // A CPU that was removed (kicked) or put out of the round stops thinking until the next round.
+                    var view = await RunAsync(() => IsLive(round) && IsInRound(bot)
+                        ? BotView.From(_game!.State, _game.Mode, bot) with { SharedGrid = SharesGridWithHuman(bot) } : null);
+                    if (view is null) return;
+                    await CarryOutAsync(brain.Decide(view), view, bot, brain.Profile, round, ct);
+                }
+                catch (Exception ex) when (ex is not (OperationCanceledException or RoomException))
+                {
+                    // A bug in one decision mustn't silence this CPU for the rest of the round: log it,
+                    // wait a moment (so a repeating failure can't spin), and think again.
+                    _logger?.LogError(ex, "CPU {Bot} in room {Code} failed to move; trying again", bot.Value, Code);
+                    await Task.Delay(TimeSpan.FromSeconds(1), _time, ct);
+                }
             }
         }
         catch (OperationCanceledException) { }

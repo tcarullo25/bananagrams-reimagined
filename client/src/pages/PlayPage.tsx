@@ -44,6 +44,7 @@ function PlayRoom({ code }: { code: string }) {
   }
 
   if (room.kicked) return <Message title="You were removed" text={room.kicked} />
+  if (room.closed) return <Message title="Room closed" text={room.closed} />
   if (error) return <Message title="Couldn't join" text={error} />
   if (!snapshot) return <Message title="Joining…" text={`Room ${code}`} />
 
