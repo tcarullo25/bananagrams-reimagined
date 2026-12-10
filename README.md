@@ -134,20 +134,36 @@ npm --prefix client run build
 
 Then start the server again. Rebuild the client after every pull, or you'll be playing the previous build.
 
-## 4. Play on your phone
+## 4. Play on your phones and TV
 
-Your phone and computer must be on the same Wi-Fi.
+Your phones, TV and computer must be on the same Wi-Fi. One terminal is enough.
 
-1. Start the server (Terminal 1 above).
-2. Start the client so it listens on your network, not just your computer:
+1. Build the client (once after each pull), as in Option B:
 
    ```bash
-   npm --prefix client run dev:lan
+   npm --prefix client run build
    ```
 
-3. Vite prints a **Network** address such as `http://192.168.1.23:5173`. Open that on your phone.
+2. Start the server so other devices can reach it. Plain `dotnet run` only answers your own computer
+   (`localhost`); `--urls http://0.0.0.0:5080` opens it to your Wi-Fi:
 
-If the phone can't connect, your computer's firewall is probably blocking port 5173. Allow Node through the firewall, or on macOS allow incoming connections for `node` when prompted.
+   ```bash
+   dotnet run --project src/TileParty.Server --urls http://0.0.0.0:5080
+   ```
+
+   If Windows asks about the firewall, click **Allow** (private networks).
+
+3. Find your computer's address. On Windows run `ipconfig` and look for **IPv4 Address**; on macOS run
+   `ipconfig getifaddr en0`. It looks like `192.168.1.23`.
+4. On the phones (and the TV's browser), open `http://192.168.1.23:5080` with your number.
+   For Party mode, open it on the TV first and pick **Play with friends → Host on a TV**; phones then join
+   with the code or the QR code.
+
+Use that `192.168…` address on the TV, not `localhost`: the QR code copies the TV's address.
+
+**While changing code** you can use hot reload instead: run the server normally in one terminal and
+`npm --prefix client run dev:lan` in a second; Vite prints a **Network** address (port 5173) to open on the
+phone. If the phone can't connect, allow Node through the firewall.
 
 ## 5. Run the tests
 
@@ -321,8 +337,8 @@ To try the image locally (needs Docker): `docker build -t tile-party .` then
 | `Can't reach the game server` in the browser | The .NET server isn't running, or isn't on port 5080. Start it (step 3). |
 | `Address already in use` | Something else is on port 5080 or 5173. Stop it, or change the port (section 8). |
 | Blank page at http://localhost:5080 | You haven't built the client yet: `npm --prefix client run build`. Or use development mode. |
-| Phone can't open the Network URL | Same Wi-Fi? Started with `dev:lan`? Check the firewall (section 4). |
+| Phone or TV can't open `http://192.168…:5080` | Same Wi-Fi? Started the server with `--urls http://0.0.0.0:5080`? Allowed it through the firewall? (section 4) |
 | `dotnet: command not found` | Install the .NET 10 SDK, then open a new terminal so `PATH` updates. |
 | Playwright says the browser is missing | Run `npx --prefix client playwright install chromium`. |
 | No **Show on a TV** button | It needs Chrome, a Chromecast or Google TV on the same Wi-Fi, and the game on https (hosted). Otherwise use a laptop on HDMI, the TV's browser, or Chrome's own Cast menu (section 6). |
-| The TV tells phones to go to `localhost` | The TV opened the game as `localhost`. Open it by the address the phones use (the Network URL from section 4, or the hosted link). |
+| The TV tells phones to go to `localhost` | The TV opened the game as `localhost`. Open it by the address the phones use (the `192.168…` address from section 4, or the hosted link). |
