@@ -4,6 +4,7 @@ import { applyAction } from './board'
 import {
   arrowKey, backspace, clickCell, deleteAt, inferDirection, moveCursor, startCursor, toggleDirection, typeLetter, type Cursor,
 } from './keyboard'
+import { enterBlockedMessage, keyHelp } from './keyboard'
 
 const board: Board = {
   rack: [{ id: 1, letter: 'C' }, { id: 2, letter: 'A' }, { id: 3, letter: 'T' }, { id: 4, letter: 'A' }],
@@ -114,4 +115,21 @@ describe('inferDirection', () => {
   })
   it('clicking a letter of an across word points the cursor down', () =>
     expect(clickCell(g, startCursor, 1, 0)).toEqual({ x: 1, y: 0, dir: 'down' }))
+})
+
+describe('enterBlockedMessage', () => {
+  it('says what DRAW!/DONE! is waiting for', () => {
+    expect(enterBlockedMessage({ rackLeft: 2, teammatesLeft: 0, together: false })).toBe('Place all your tiles first.')
+    expect(enterBlockedMessage({ rackLeft: 0, themeShort: '2 more Food words', teammatesLeft: 3, together: false })).toBe('Lay 2 more Food words first.')
+    expect(enterBlockedMessage({ rackLeft: 0, teammatesLeft: 3, together: false })).toMatch(/your team.*3 left/)
+    expect(enterBlockedMessage({ rackLeft: 0, teammatesLeft: 3, together: true })).toMatch(/everyone/)
+    expect(enterBlockedMessage({ rackLeft: 0, teammatesLeft: 0, together: false })).toBeNull()
+  })
+})
+
+describe('keyHelp', () => {
+  it('says 1 for 1 in Co-op', () => {
+    expect(keyHelp(true).find(([k]) => k === 'Shift + letter')?.[1]).toMatch(/1 new tile/)
+    expect(keyHelp().find(([k]) => k === 'Shift + letter')?.[1]).toMatch(/3 new tiles/)
+  })
 })

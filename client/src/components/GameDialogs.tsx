@@ -1,5 +1,5 @@
 import { Dialog, DialogButton } from './Dialog'
-import { KEY_HELP } from '../lib/keyboard'
+import { keyHelp } from '../lib/keyboard'
 
 /** One cancel + one confirm: the shape of every in-game confirmation. */
 function ConfirmDialog({ title, confirm, onConfirm, onCancel, children }: {
@@ -51,7 +51,7 @@ export function QuitDialog({ onePlayer, onQuit, onCancel }: { onePlayer: boolean
   )
 }
 
-export function KeyHelpDialog({ onClose }: { onClose: () => void }) {
+export function KeyHelpDialog({ oneForOne = false, onClose }: { oneForOne?: boolean; onClose: () => void }) {
   return (
     <Dialog
       title="Keyboard shortcuts"
@@ -60,7 +60,7 @@ export function KeyHelpDialog({ onClose }: { onClose: () => void }) {
     >
       <table className="w-full text-sm" data-testid="key-help">
         <tbody>
-          {KEY_HELP.map(([k, what]) => (
+          {keyHelp(oneForOne).map(([k, what]) => (
             <tr key={k} className="border-t border-current/15">
               <td className="whitespace-nowrap py-1.5 pr-3 font-bold">{k}</td>
               <td className="py-1.5 opacity-80">{what}</td>

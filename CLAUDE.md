@@ -387,6 +387,10 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     tops racks up on each tick, so a leaver's returned tiles reach a player whose rack is already empty.
     JoinRoom again on the same connection returns the same member. CPUs that are out of the round stop
     thinking. Phones show "You're out of this round" after a Strict elimination or a long disconnect.
+    Follow-up (user's choice): between rounds, human players away longer than `ReconnectGrace` (60 s) leave
+    the room (the TV and spectators stay: no seat), so the room ticks in the lobby too. A CPU whose decision
+    throws logs it and keeps playing. The sweeper sends `RoomClosed` before closing a room; phones and the
+    TV say so. Enter explains what DRAW!/DONE! waits for; the lobby's GO! counts only connected players.
 55. **Design pass** (user request, 2026-12-10): no emoji in the UI; the kit's `Icon` gained cpu, phone, tv,
     trophy and sparkle (DESIGN-SYSTEM.md §7). "Single player" is titled "Play solo" to match home. Quitting
     mid-round asks first (`QuitDialog`). In game, toasts land at the top of the grid instead of over the

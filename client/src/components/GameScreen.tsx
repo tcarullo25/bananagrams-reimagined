@@ -17,6 +17,7 @@ import { useKeyboardPlay } from '../hooks/useKeyboardPlay'
 import { useNow } from '../hooks/useNow'
 import { useTileInteraction } from '../hooks/useTileInteraction'
 import { displayRack, shuffledOrder } from '../lib/board'
+import { enterBlockedMessage } from '../lib/keyboard'
 import { playRules } from '../lib/playRules'
 import { themeBlocks, themeProgress, themeShortText } from '../lib/theme'
 
@@ -94,6 +95,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     enabled: canPlay,
     paused: swapTile !== null || confirmReturnAll || confirmQuit,
     primaryReady,
+    primaryBlocked: enterBlockedMessage({ rackLeft: board.rack.length, themeShort, teammatesLeft, together: isCoop }),
     onPrimary: () => (primary === 'DRAW!' ? room.draw() : room.done()),
     onSwapRequest: (id) => setSwapTile(id),
     onError: (text) => room.showToast(text),
@@ -216,7 +218,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       )}
       {confirmReturnAll && <ReturnAllDialog onReturnAll={returnAll} onCancel={() => setConfirmReturnAll(false)} />}
       {confirmQuit && <QuitDialog onePlayer={onePlayer} onQuit={onQuit} onCancel={() => setConfirmQuit(false)} />}
-      {keyboard.showHelp && <KeyHelpDialog onClose={() => keyboard.setShowHelp(false)} />}
+      {keyboard.showHelp && <KeyHelpDialog oneForOne={isCoop} onClose={() => keyboard.setShowHelp(false)} />}
 
       {phase === 'Ended' && state.results && (
         <ResultsView results={state.results} me={me} myTeam={myTeam} solo={onePlayer} actions={resultsActions} scoreboard={state.scoreboard} />

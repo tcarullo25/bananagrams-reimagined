@@ -92,8 +92,12 @@ public sealed partial class Room
     /// <summary>Timers (freezes, the Co-op clock) and dropping players who stayed away too long.</summary>
     private void Tick()
     {
-        if (_game is null || _game.State.Phase != GamePhase.Playing) return;
         var now = _time.GetUtcNow();
+        if (_game is null || _game.State.Phase != GamePhase.Playing)
+        {
+            DropAwayPlayers(now);
+            return;
+        }
         _game.Tick(now);
         foreach (var m in _members.All)
         {
@@ -104,6 +108,20 @@ public sealed partial class Room
                 BroadcastSnapshots();
             }
         }
+    }
+
+    /// <summary>
+    /// Between rounds, human players away longer than the reconnect grace leave the room, so they stop
+    /// holding a seat (and the VIP role). They can rejoin with the code as a new player. The TV and
+    /// spectators stay: they hold no seat.
+    /// </summary>
+    private void DropAwayPlayers(DateTimeOffset now)
+    {
+        var away = _members.Players.Where(m => !m.IsBot && m.DisconnectedAt is { } at && now - at >= _options.ReconnectGrace).ToList();
+        if (away.Count == 0) return;
+        foreach (var m in away) _members.Remove(m);
+        UpdateEmptySince();
+        BroadcastSnapshots();
     }
 
     // ---- State sync -------------------------------------------------------------------------------

@@ -61,6 +61,14 @@ export function SoloPage() {
       .finally(() => setResuming(false))
   }, [room.ready])
 
+  // The server closed the room (rooms last up to 4 hours): back to setup, saying why.
+  const { closed, showToast } = room
+  useEffect(() => {
+    if (!closed) return
+    session.clearSoloRoom()
+    showToast(closed, 'info')
+  }, [closed, showToast])
+
   const start = async () => {
     setBusy(true)
     try {
