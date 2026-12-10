@@ -346,7 +346,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 
 49. **Deploy:** multi-stage `Dockerfile` (node builds the client into the server's wwwroot → dotnet
     publish → aspnet runtime, port 8080, non-root `app` user; data files publish via
-    `CopyToPublishDirectory`). (Superseded by decision 55: `fly.toml` was removed.) `fly.toml`: one always-on machine (`auto_stop_machines = "off"`,
+    `CopyToPublishDirectory`). (Superseded by decision 57: `fly.toml` was removed.) `fly.toml`: one always-on machine (`auto_stop_machines = "off"`,
     `min_machines_running = 1`) because rooms are in memory; health check `/healthz`. Image tested here by
     building, running and playing a CPU game against it. In this cloud sandbox `docker build` needs the
     proxy and CA added (a scratch copy of the Dockerfile did that); the committed one needs nothing.
@@ -413,7 +413,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     screen on during a round and on the TV. Error toasts stay 4.5 s. The "Keys" tray button is hidden on
     touch screens. How to play is seven one-idea steps: goal, grid rule, placing, fixing, DRAW, SWAP, DONE (each fits a phone screen; the other modes and keyboard note show on the last step only).
 
-55. **Hosting: Google Cloud Run** (user's decision, 2026-12-10; resolves DESIGN.md §13 item 4). The user wants $0:
+57. **Hosting: Google Cloud Run** (user's decision, 2026-12-10; resolves DESIGN.md §13 item 4). The user wants $0:
     Fly.io (~$3/mo) was rejected, and Render's free hours are taken by their mah-jongg app. Deploy is
     `gcloud run deploy --source .` with `--max-instances 1` (rooms in memory), `--min-instances 0` (sleeps when
     idle: free), `--concurrency 1000`, `--timeout 3600` (Cloud Run's max; SignalR reconnects and rejoins).
@@ -425,4 +425,4 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 ## Open questions (for the user)
 
 - DESIGN.md §13 items (name, peeking, Party scoring tuning, hosting, sharing the engine with the client)
-  are all still open except hosting (decision 55: Cloud Run). Peeking: still no (default).
+  are all still open except hosting (decision 57: Cloud Run). Peeking: still no (default).
