@@ -36,6 +36,7 @@ public sealed partial class Room : IAsyncDisposable
     private readonly TilePartyOptions _options;
     private readonly Func<ulong> _seedSource;
     private readonly LeaderboardStore? _leaderboard;
+    private readonly ILogger? _logger;
 
     private readonly RoomMembers _members = new();
     private readonly List<Func<Task>> _outbox = new();
@@ -46,8 +47,9 @@ public sealed partial class Room : IAsyncDisposable
 
     public Room(string code, GameModeKind mode, RoomSettingsDto settings, IRoomPublisher publisher,
         TimeProvider time, WordListProvider words, TilePartyOptions options, Func<ulong> seedSource,
-        LeaderboardStore? leaderboard = null)
+        LeaderboardStore? leaderboard = null, ILogger? logger = null)
     {
+        _logger = logger;
         Code = code;
         Mode = mode;
         Settings = RoomRules.Normalize(mode, settings);
@@ -109,6 +111,10 @@ public sealed partial class Room : IAsyncDisposable
 
     public void OnKicked(Action<string> handler) => _onKicked = handler;
 
+    /// <summary>Tells everyone still connected that the room is closing (call before disposing it).</summary>
+    public Task NotifyClosingAsync() =>
+        RunAsync(() => ToRoom(ClientEvents.RoomClosed, "This room has closed. Start a new one to keep playing."));
+
     // ---- Queue plumbing ---------------------------------------------------------------------------
 
     private Task RunAsync(Action work) => RunAsync(() => { work(); return true; });
@@ -159,7 +165,7 @@ public sealed partial class Room : IAsyncDisposable
             while (!_cts.IsCancellationRequested)
             {
                 await Task.Delay(_options.TickInterval, _time, _cts.Token);
-                if (_game?.State.Phase == GamePhase.Playing) await TickAsync();
+                await TickAsync(); // between rounds too: away players leave after the grace
             }
         }
         catch (OperationCanceledException) { }

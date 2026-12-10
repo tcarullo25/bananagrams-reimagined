@@ -28,7 +28,7 @@ public sealed class RoomManager(
             lock (_codeLock) code = RoomCodes.Generate(_codeRng);
             if (_rooms.ContainsKey(code)) continue;
             var room = new Room(code, mode, settings, publisher, time, words, options.Value,
-                () => (ulong)Random.Shared.NextInt64(), leaderboard);
+                () => (ulong)Random.Shared.NextInt64(), leaderboard, logger);
             room.OnKicked(Untrack);
             if (_rooms.TryAdd(code, room))
             {
@@ -60,6 +60,7 @@ public sealed class RoomManager(
             if (!expired || !_rooms.TryRemove(code, out _)) continue;
             foreach (var (conn, c) in _connectionRooms)
                 if (c == code) _connectionRooms.TryRemove(conn, out _);
+            try { await room.NotifyClosingAsync(); } catch (RoomException) { }
             await room.DisposeAsync();
             logger.LogInformation("Removed room {Code}", code);
         }

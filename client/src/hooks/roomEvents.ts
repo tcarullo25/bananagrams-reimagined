@@ -12,6 +12,7 @@ export interface RoomEventContext {
   showToast: (text: string, tone?: 'error' | 'info') => void
   clearToast: () => void
   onKicked: (message: string) => void
+  onClosed: (message: string) => void
 }
 
 /**
@@ -71,6 +72,7 @@ export function subscribeToRoomEvents(conn: GameConnection, ctx: RoomEventContex
       haptics.play('draw')
     }),
     conn.on('Kicked', (message) => ctx.onKicked(message)),
+    conn.on('RoomClosed', (message) => ctx.onClosed(message)),
   ]
   return () => offs.forEach((off) => off())
 }

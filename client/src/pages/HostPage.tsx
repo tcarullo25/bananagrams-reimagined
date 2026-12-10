@@ -37,11 +37,15 @@ export function HostPage() {
     })()
   }, [room.ready])
 
-  if (error || !room.state.snapshot) {
+  // The server closed the room (rooms last up to 4 hours): a refresh sets up a new one.
+  useEffect(() => { if (room.closed) session.clearHostRoom() }, [room.closed])
+  const problem = error ?? (room.closed ? `${room.closed} Refresh to set up a new room.` : null)
+
+  if (problem || !room.state.snapshot) {
     return (
       <TableSurface tone="tv" className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center text-2xl">
-        <h1 className="tp-display text-5xl">{error ? "Couldn't set up the TV" : 'Setting up the TV…'}</h1>
-        {error && <p className="opacity-80">{error}</p>}
+        <h1 className="tp-display text-5xl">{problem ? (room.closed ? 'Room closed' : "Couldn't set up the TV") : 'Setting up the TV…'}</h1>
+        {problem && <p className="opacity-80">{problem}</p>}
         <Link to="/" className="tp-button">Home</Link>
       </TableSurface>
     )

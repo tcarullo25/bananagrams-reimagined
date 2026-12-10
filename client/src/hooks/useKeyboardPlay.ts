@@ -22,6 +22,8 @@ export function useKeyboardPlay(opts: {
   /** A dialog is open: let it handle Enter / Esc. */
   paused: boolean
   primaryReady: boolean
+  /** Why DRAW!/DONE! is waiting, said when Enter is pressed (null: say nothing). */
+  primaryBlocked: string | null
   onPrimary: () => void
   onSwapRequest: (tileId: number) => void
   onError: (text: string) => void
@@ -107,6 +109,7 @@ export function useKeyboardPlay(opts: {
       } else if (e.key === 'Enter') {
         if (o.primaryReady) o.onPrimary()
         else if (board.current.rack.length > 0) o.onError('Place all your tiles first.')
+        else if (o.primaryBlocked) o.onError(o.primaryBlocked)
       } else {
         handled = false
       }

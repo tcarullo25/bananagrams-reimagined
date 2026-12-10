@@ -104,6 +104,21 @@ export function clickCell(board: Board, cursor: Cursor, x: number, y: number): C
   return { x, y, dir: inferDirection(board, x, y, cursor.dir) }
 }
 
+/**
+ * What Enter says when DRAW!/DONE! isn't ready, or null when there's nothing to explain (the button
+ * itself is off for another reason, e.g. frozen).
+ */
+export function enterBlockedMessage(o: { rackLeft: number; themeShort?: string; teammatesLeft: number; together: boolean }): string | null {
+  if (o.rackLeft > 0) return 'Place all your tiles first.'
+  if (o.themeShort) return `Lay ${o.themeShort} first.`
+  if (o.teammatesLeft > 0) return `Waiting for ${o.together ? 'everyone' : 'your team'} to place their tiles (${o.teammatesLeft} left).`
+  return null
+}
+
+/** The shortcuts list; Co-op swaps 1 tile for 1 instead of 3. */
+export const keyHelp = (oneForOne = false): [string, string][] =>
+  KEY_HELP.map(([k, what]) => [k, k === 'Shift + letter' && oneForOne ? 'Swap that letter for 1 new tile' : what])
+
 export const KEY_HELP: [string, string][] = [
   ['A–Z', 'Place that letter at the cursor and move on'],
   ['Backspace', 'Delete: takes back the tile under the cursor, or the one before it'],

@@ -15,7 +15,8 @@ export function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }
   const me = snapshot.you
   const humans = snapshot.players.filter((p) => !p.isBot).length
   const vip = snapshot.players.find((p) => p.isVip)
-  const enoughPlayers = snapshot.players.length >= 2
+  // Away players sit the round out, so only connected ones (and CPUs) count toward starting.
+  const enoughPlayers = snapshot.players.filter((p) => p.connected).length >= 2
   const teamCount = snapshot.settings.teamCount ?? 0
 
   return (

@@ -29,6 +29,8 @@ export function useGameRoom() {
   const [status, setStatus] = useState<ConnectionStatus>('connecting')
   const [toast, setToast] = useState<Toast | null>(null)
   const [kicked, setKicked] = useState<string | null>(null)
+  /** The server closed the room (it got too old): a message to show instead of the game. */
+  const [closed, setClosed] = useState<string | null>(null)
   const joined = useRef<{ code: string; name: string; role: RoomRole } | null>(null)
 
   const showToast = useCallback((text: string, tone: Toast['tone'] = 'error') => {
@@ -51,6 +53,11 @@ export function useGameRoom() {
         joined.current = null
         dispatch({ type: 'reset' })
         setKicked(message)
+      },
+      onClosed: (message) => {
+        joined.current = null
+        dispatch({ type: 'reset' })
+        setClosed(message)
       },
     })
 
@@ -155,6 +162,6 @@ export function useGameRoom() {
 
   return {
     ready: conn !== null, status, state, board, toast, showToast, clearToast,
-    createRoom, join, leave, startRound, act, done, draw, updateSettings, kick, kicked, setTeam, balanceTeams, ping,
+    createRoom, join, leave, startRound, act, done, draw, updateSettings, kick, kicked, closed, setTeam, balanceTeams, ping,
   }
 }
