@@ -13,9 +13,9 @@ test('installable: manifest and icons are served', async ({ page, request }) => 
 test('how to play walks through the rules', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: 'How to play' }).click()
-  await expect(page.getByTestId('how-title')).toHaveText('Everyone gets tiles')
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByTestId('how-title')).toHaveText('Pool runs dry? DONE!')
+  await expect(page.getByTestId('how-title')).toHaveText('Use every tile')
+  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByTestId('how-title')).toHaveText('Pool low? DONE!')
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByTestId('how-title')).toHaveText('Stuck? SWAP')
   await page.getByRole('button', { name: 'Next' }).click()

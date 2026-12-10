@@ -410,7 +410,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     while tap-typing). **Zoom buttons** (in, out, fit) on the grid for players who can't pinch. Rack tiles
     are 44 px where that fits 7 a row (never smaller), so 21 tiles take 3 rows, not 4. **Wake lock** keeps the
     screen on during a round and on the TV. Error toasts stay 4.5 s. The "Keys" tray button is hidden on
-    touch screens. How to play gained a "Drag, or just tap" step.
+    touch screens. How to play is seven one-idea steps: goal, grid rule, placing, fixing, DRAW, SWAP, DONE (each fits a phone screen; the other modes and keyboard note show on the last step only).
 
 ## Open questions (for the user)
 
