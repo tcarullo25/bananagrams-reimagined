@@ -1,5 +1,6 @@
 import { Rack as Tray, Tile, TrayButton } from '../design'
 import type { TileDto } from '../lib/contracts'
+import { rackTileSize } from '../lib/layout'
 
 interface Props {
   tiles: TileDto[]
@@ -13,6 +14,9 @@ interface Props {
   onShuffle: () => void
   onAlphabetize: () => void
   onReturnAll: () => void
+  /** Take back the last tile placed. */
+  onUndo: () => void
+  canUndo: boolean
   /** Shows the keyboard-shortcuts button (devices with a keyboard). */
   onShowKeys?: () => void
   /** Shown when the rack is empty, e.g. "press DRAW!". */
@@ -25,6 +29,7 @@ interface Props {
  */
 export function Rack(p: Props) {
   const n = p.tiles.length
+  const size = rackTileSize(typeof window === 'undefined' ? 0 : window.innerWidth)
   return (
     <Tray
       data-drop="rack"
@@ -50,6 +55,7 @@ export function Rack(p: Props) {
         {/* Nothing to order in an empty rack: hiding these leaves the "All placed" hint room for one line. */}
         {n > 0 && <TrayButton icon="shuffle" aria-label="Shuffle rack" onClick={p.onShuffle} />}
         {n > 0 && <TrayButton icon="sort" aria-label="Sort rack A to Z" onClick={p.onAlphabetize} />}
+        <TrayButton icon="undo" aria-label="Undo last tile" title="Undo last tile" disabled={!p.canUndo} onClick={p.onUndo} />
         <TrayButton icon="returnAll" aria-label="Return all tiles to rack" disabled={!p.canReturnAll} onClick={p.onReturnAll}>All</TrayButton>
       </>}
     >
@@ -57,7 +63,7 @@ export function Rack(p: Props) {
         <Tile
           key={t.id}
           letter={t.letter}
-          size={46}
+          size={size}
           state={t.id === p.selectedId ? 'selected' : 'resting'}
           imprint={t.id === p.draggingId}
           shakeKey={p.shake?.tileId === t.id ? p.shake.n : undefined}

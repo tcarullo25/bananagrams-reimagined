@@ -25,6 +25,19 @@ const STEPS: Step[] = [
     show: () => <TileGrid tiles={[...row('STAIN'), ...row('E', 1, 4), ...row('A', 2, 4), ...row('T', 3, 4)]} width={300} height={220} maxCell={44} />,
   },
   {
+    title: 'Drag, or just tap',
+    text: 'Drag a tile onto the grid, or tap it and then a square. Quickest: tap an empty square, then tap tiles to type a word in. Undo takes the last one back.',
+    // Tap-to-type: two tiles typed in, the cursor waiting on the next square.
+    show: () => (
+      <div className="flex items-center gap-1">
+        {[...'CA'].map((c) => <Tile key={c} letter={c} size={44} settleOnMount />)}
+        <span className="relative ml-0.5 h-11 w-11 rounded-lg border-[3px] border-action shadow-[0_0_14px_rgba(255,182,39,0.65)]">
+          <span className="absolute -right-3.5 top-3 text-sm font-black text-action">▶</span>
+        </span>
+      </div>
+    ),
+  },
+  {
     title: 'Rack empty? DRAW!',
     text: 'When your rack is empty and your grid is valid, press DRAW! Everyone, you included, takes one more tile.',
     show: () => <ActionToken variant="draw" state="available" className="w-56" tabIndex={-1} />,

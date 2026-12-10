@@ -5,6 +5,7 @@ import {
 } from '../design'
 import type { GameRoom } from '../hooks/useGameRoom'
 import { useNow } from '../hooks/useNow'
+import { useWakeLock } from '../hooks/useWakeLock'
 import { formatClock } from '../lib/board'
 import type { PlayerDto, ScoreboardDto } from '../lib/contracts'
 import { ConnectionBanner } from './ConnectionBanner'
@@ -21,6 +22,8 @@ export function TvView({ room, onLeave }: { room: GameRoom; onLeave?: () => void
   const { state } = room
   const snapshot = state.snapshot!
   const joinPath = `${location.host}/join`
+  // The shared screen stays on all evening (a laptop or TV browser would otherwise sleep mid-party).
+  useWakeLock(true)
 
   return (
     <TableSurface tone="tv" className="flex min-h-dvh flex-col text-[clamp(16px,1.6vw,32px)]" data-testid="tv">

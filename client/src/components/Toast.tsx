@@ -9,7 +9,8 @@ import type { Toast as ToastData } from '../hooks/useGameRoom'
 export function Toast({ toast, onClear, onTable = false }: { toast: ToastData | null; onClear: () => void; onTable?: boolean }) {
   useEffect(() => {
     if (!toast) return
-    const id = setTimeout(onClear, 2800)
+    // Errors stay longer: they usually say what to fix.
+    const id = setTimeout(onClear, toast.tone === 'error' ? 4500 : 2800)
     return () => clearTimeout(id)
   }, [toast, onClear])
 

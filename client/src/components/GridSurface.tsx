@@ -1,6 +1,7 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { DotGrid, TableSurface, Tile } from '../design'
 import type { PlacedTileDto } from '../lib/contracts'
+import { ZoomControls } from './ZoomControls'
 
 export const CELL = 48
 const MIN_SCALE = 0.4
@@ -60,8 +61,8 @@ type Gesture =
   | { kind: 'pinch'; dist: number; midX: number; midY: number; view: View }
 
 /**
- * Pannable, zoomable grid (DESIGN.md §7.2): one-finger pan on empty space, pinch or wheel to zoom,
- * double-tap empty space to recenter. Tiles are DOM elements in a transformed layer.
+ * Pannable, zoomable grid (DESIGN.md §7.2): one-finger pan on empty space, pinch, wheel or the zoom
+ * buttons to zoom, double-tap empty space (or the fit button) to recenter. Tiles are DOM elements in a transformed layer.
  */
 export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function GridSurface(
   { tiles, selectedIds, draggingId, hasSelection, fitKey, cursor, shake, marker, invalidCells, themeCells, onCellTap, onTilePointerDown }, ref,
@@ -125,6 +126,14 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
     const wy = (clientY - r.top - from.y) / from.scale
     return { scale: s, x: clientX - r.left - wx * s, y: clientY - r.top - wy * s }
   }, [])
+
+  // Zoom buttons: zoom around the middle of the surface.
+  const zoomBy = useCallback((factor: number) => {
+    const r = surface.current?.getBoundingClientRect()
+    if (!r) return
+    const v = viewRef.current
+    setView(zoomAt(r.left + r.width / 2, r.top + r.height / 2, v, v.scale * factor))
+  }, [zoomAt])
 
   useEffect(() => {
     const el = surface.current
@@ -269,6 +278,7 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
           </div>
         ))}
       </div>
+      <ZoomControls onZoom={zoomBy} onFit={recenter} />
     </TableSurface>
   )
 }))

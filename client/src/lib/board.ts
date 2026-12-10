@@ -157,3 +157,14 @@ export function formatClock(totalSeconds: number): string {
   const m = Math.floor(s / 60)
   return `${m}:${String(s % 60).padStart(2, '0')}`
 }
+
+/**
+ * Undo (phones): the most recently placed tile that is still on the grid, or null. `placed` lists tile ids
+ * in the order they were placed this round; tiles since returned, swapped or moved back are skipped.
+ */
+export function lastPlaced(placed: readonly number[], grid: readonly PlacedTileDto[]): number | null {
+  for (let i = placed.length - 1; i >= 0; i--) {
+    if (grid.some((t) => t.id === placed[i])) return placed[i]
+  }
+  return null
+}

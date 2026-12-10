@@ -26,6 +26,10 @@ export function useTileInteraction(opts: {
   enabled: boolean
   /** Called on every pointer move during a drag (move the ghost here; no re-render). */
   onDragMove?: (x: number, y: number) => void
+  /** A drag began (phones leave tap-to-type). */
+  onDragStart?: () => void
+  /** A tap on a rack tile with nothing selected; return true if it was handled (tap-to-type placed it). */
+  onRackTileTap?: (tile: { id: number; letter: string }) => boolean
 }) {
   const [selection, setSelection] = useState<Selection | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
@@ -102,6 +106,7 @@ export function useTileInteraction(opts: {
         clearTimeout(timer)
         if (!word) setSelection(null)
         setDrag({ tileId: tile.id, letter: tile.letter, from, x: ev.clientX, y: ev.clientY })
+        latest.current.onDragStart?.()
       }
       if (dragging) {
         latest.current.onDragMove?.(ev.clientX, ev.clientY)
@@ -121,7 +126,8 @@ export function useTileInteraction(opts: {
         if (word) setSelection(null)
         if (ev.type === 'pointerup') dropAt(ev.clientX, ev.clientY, tile.id, from, word)
       } else if (ev.type === 'pointerup' && !word) {
-        tapTile(tile.id, from)
+        const typed = from === 'rack' && !selectionRef.current && latest.current.onRackTileTap?.(tile)
+        if (!typed) tapTile(tile.id, from)
       }
     }
     window.addEventListener('pointermove', move)
