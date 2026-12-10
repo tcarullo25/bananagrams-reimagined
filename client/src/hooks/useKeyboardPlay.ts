@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { applyAction, type Board, type BoardAction } from '../lib/board'
 import type { TileDto } from '../lib/contracts'
 import {
-  arrowKey, backspace, clickCell as clickCellLogic, deleteAt, startCursor, toggleDirection, typeLetter, type Cursor,
+  arrowKey, backspace, clickCell as clickCellLogic, continueAfter, deleteAt, startCursor, toggleDirection, typeLetter, type Cursor,
 } from '../lib/keyboard'
 import type { GridSurfaceHandle } from '../components/GridSurface'
 
@@ -45,11 +45,11 @@ export function useKeyboardPlay(opts: {
   board.current = opts.board
   rack.current = opts.rack
 
-  const setCursor = useCallback((c: Cursor, jumped = false) => {
+  const setCursor = useCallback((c: Cursor, jumped = false, pan = true) => {
     cursorRef.current = c
     setCursorState(c)
     if (jumped) typed.current = []
-    latest.current.grid.current?.ensureVisible(c)
+    if (pan) latest.current.grid.current?.ensureVisible(c)
   }, [])
 
   useEffect(() => {
@@ -68,12 +68,14 @@ export function useKeyboardPlay(opts: {
   }, [])
 
   // Typing and Backspace, shared by the keyboard and by tap-to-type on phones (tap a rack tile = type it).
-  const type = useCallback((letter: string) => {
+  // Returns the id of the tile it placed, if any. `pan: false` leaves the view still (see useTapTyping).
+  const type = useCallback((letter: string, pan = true) => {
     const r = typeLetter(board.current, rack.current, cursorRef.current, letter, typed.current)
     if (r.error) latest.current.onError(r.error)
     send(r.action)
     typed.current = r.typed
-    setCursor(r.cursor)
+    setCursor(r.cursor, false, pan)
+    return r.action?.kind === 'place' ? r.action.tileId : undefined
   }, [send, setCursor])
 
   const erase = useCallback(() => {
@@ -136,8 +138,17 @@ export function useKeyboardPlay(opts: {
     setCursor(clickCellLogic(board.current, cursorRef.current, cell.x, cell.y), true)
   }, [setCursor])
 
+  /**
+   * A tile was just placed at `cell` by hand: put the cursor after it, along the word it joins. The view
+   * stays still: the player's finger is right there, and the grid moving would throw off their next tap.
+   */
+  const continueFrom = useCallback((cell: { x: number; y: number }) => {
+    setActive(true)
+    setCursor(continueAfter(board.current, cell.x, cell.y, cursorRef.current.dir), true, false)
+  }, [setCursor])
+
   /** Hides the cursor until the next key press or cell click (phones leaving tap-to-type). */
   const deactivate = useCallback(() => setActive(false), [])
 
-  return { cursor, active, showHelp, setShowHelp, clickCell, type, erase, deactivate }
+  return { cursor, active, showHelp, setShowHelp, clickCell, continueFrom, type, erase, deactivate }
 }

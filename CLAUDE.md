@@ -103,7 +103,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 | `components/Page.tsx` | `Page` layout, `TextField`, `RoomOverlays` (banner + toast); `Segmented` radio group |
 | `components/Lobby.tsx`, `GameDialogs.tsx`, `TeamPings.tsx` | online lobby; swap / return-all / keys dialogs; team pings |
 | `hooks/useTileInteraction.ts` | tap-to-place and drag/drop |
-| `hooks/useTapTyping.ts`, `hooks/useUndo.ts` | phones: tap a square then tap tiles to type them in; Undo (last placed tile, `lastPlaced` in `lib/board.ts`) |
+| `hooks/useTapTyping.ts`, `hooks/useUndo.ts` | phones: after a placement (or a tap on a square) tap tiles to type them in, pending-tile rule; Undo (last placed tile, `lastPlaced` in `lib/board.ts`) |
 | `hooks/useWakeLock.ts` | keeps the screen on during a round and on the TV |
 | `components/CastButton.tsx`, `hooks/useCastToTv.ts`, `lib/cast.ts` | "Show on a TV": casts `/host?room=CODE` to a Chromecast (Presentation API) |
 | `components/ZoomControls.tsx`, `lib/layout.ts` | zoom in / out / fit buttons on the grid; rack tile size (7 a row on a 390 px phone) |
@@ -429,6 +429,15 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     only when Chrome reports a device (or can't tell) and on https/localhost; never on the cast page itself
     (`navigator.presentation.receiver`). Closing Chrome's picker is silent. Tested with a stand-in API
     (`e2e/cast.spec.ts`) and real headless Chrome (no devices → hidden); not yet on a real Chromecast.
+59. **Tap-to-type starts itself** (user feedback: "how do people know about it without reading the
+    instructions"). Placing a rack tile by tap (tile, then square) puts the cursor after it, along the word it
+    joins (`continueAfter`: beside a tile → across, above/below → down, else the cursor's direction, across at
+    first), so the next rack taps spell on. On PC a click-placement moves the keyboard cursor the same way.
+    The old habit (tile, square, tile, square) must still land each tile where aimed: the first tile typed
+    after a placement is *pending*; tapping an empty square moves it there, tapping its own square keeps it,
+    tapping the rack takes it back, SWAP swaps it; a second tile typed in a row commits. The grid doesn't pan
+    for the cursor until then (panning moved the board under the next tap). Hint: "Tap tiles to keep spelling.
+    Tap the yellow square to turn."
 
 ## Open questions (for the user)
 

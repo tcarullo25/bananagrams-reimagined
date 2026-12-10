@@ -91,6 +91,21 @@ export function inferDirection(board: Board, x: number, y: number, fallback: Dir
   return fallback
 }
 
+/**
+ * Where to keep typing after a tile is placed at (x, y) by hand (tap or click): along the word it joins,
+ * so the next tile goes after it. Beside a tile only → across; above/below one only → down; otherwise
+ * `fallback`. The cursor lands on the first empty cell after (x, y), stepping over letters already there.
+ */
+export function continueAfter(board: Board, x: number, y: number, fallback: Direction): Cursor {
+  const has = (cx: number, cy: number) => tileAt(board, cx, cy) !== undefined
+  const horizontal = has(x - 1, y) || has(x + 1, y)
+  const vertical = has(x, y - 1) || has(x, y + 1)
+  const dir = horizontal && !vertical ? 'across' : vertical && !horizontal ? 'down' : fallback
+  let c = step({ x, y, dir }, 1)
+  while (has(c.x, c.y)) c = step(c, 1)
+  return c
+}
+
 export function toggleDirection(cursor: Cursor): Cursor {
   return { ...cursor, dir: cursor.dir === 'across' ? 'down' : 'across' }
 }

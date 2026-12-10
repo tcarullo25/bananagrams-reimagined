@@ -228,7 +228,7 @@ watch** when they join and see the TV view on their own phone.
 
 - Press **GO!** to get your tiles (21 by default; in Solo pick 11–30 on the start screen).
 - **Tap** a rack tile, then **tap** a spot on the grid to place it. Or **drag** it there.
-- **Tap-to-type (phones):** tap an empty spot on the grid, then tap rack tiles one after another to spell a word in. Tap the same spot again to go down instead of across. Dragging a tile or tapping the rack's empty space stops it.
+- **Tap-to-type (phones):** after you place a tile (tap it, then a spot), a yellow cursor waits on the next spot, so just keep tapping rack tiles to spell the word. It follows the word the tile joined (across by default); tap the yellow spot to go down instead. Tapping an empty spot first starts it too. Rather place each tile yourself? Tap a tile, then the spot you want: it goes there. Dragging a tile or tapping the rack's empty space stops it. On a computer, clicking a tile into place moves the keyboard cursor after it, so you can type the rest.
 - Tap or drag a placed tile to move it. Tap a placed tile, then tap the rack, to take it back. Drag it onto the rack works too.
 - **Undo** (the curved-arrow button on the rack) takes back the last tile you placed.
 - **Pan** by dragging empty space. **Zoom** with a pinch, the mouse wheel or the **+ / − buttons** in the grid's corner; the **fit** button (or a double-tap on empty space) brings the whole grid back into view.

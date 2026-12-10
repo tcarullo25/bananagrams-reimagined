@@ -87,7 +87,9 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     [board, swapTile])
 
   const onSwapTap = () => {
-    if (interaction.selection) askSwap(interaction.selection.tileId)
+    const pendingTile = tapTyping.takePending()
+    if (pendingTile !== null) setSwapTile(pendingTile)
+    else if (interaction.selection) askSwap(interaction.selection.tileId)
     else room.showToast('Drag a tile onto SWAP, or select one first.', 'info')
   }
 
@@ -111,16 +113,26 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     resetKey: game?.round,
   })
 
-  const onTypingHint = useCallback(() => showToast('Tap tiles to type them in. Tap the square again to turn.', 'info'), [showToast])
-  const tapTyping = useTapTyping(keyboard, game?.round, canPlay, onTypingHint)
+  const onTypingHint = useCallback(() => showToast('Tap tiles to keep spelling. Tap the yellow square to turn.', 'info'), [showToast])
+  const tapTyping = useTapTyping(keyboard, { round: game?.round, enabled: canPlay, board, act, onFirstUse: onTypingHint })
 
   const onCellTap = useCallback((cell: { x: number; y: number }) => {
     if (lookMode) { room.ping('LookHere', cell); setLookMode(false); return }
-    if (interaction.selection) interaction.tapCell(cell)
-    else if (tapTyping.available) tapTyping.start(cell)
+    const sel = interaction.selection
+    if (sel) {
+      // A rack tile placed by tap: the cursor waits after it so the next tiles can be tapped straight in.
+      const empty = !board.grid.some((t) => t.x === cell.x && t.y === cell.y)
+      interaction.tapCell(cell)
+      if (sel.from === 'rack' && empty) {
+        if (tapTyping.available) tapTyping.placed(cell)
+        else if (keyboard.active) keyboard.continueFrom(cell)
+      }
+    } else if (tapTyping.tapCell(cell)) {
+      // moved the pending tile (see useTapTyping)
+    } else if (tapTyping.available) tapTyping.start(cell)
     else if (keyboard.active) keyboard.clickCell(cell)
     else interaction.tapCell(cell)
-  }, [interaction, keyboard, lookMode, room, tapTyping])
+  }, [board.grid, interaction, keyboard, lookMode, room, tapTyping])
 
   const returnAll = () => {
     for (const t of board.grid) act({ kind: 'return', tileId: t.id })
@@ -210,13 +222,13 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         canReturnAll={board.grid.length > 0 && playing}
         shake={state.shake}
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'rack')}
-        onRackTap={() => { interaction.tapRack(); tapTyping.stop() }}
+        onRackTap={() => { interaction.tapRack(); tapTyping.stop(true) }}
         onShuffle={() => setShuffled({ round: game?.round, order: shuffledOrder(rack) })}
         onAlphabetize={() => setShuffled(null)}
         onReturnAll={() => setConfirmReturnAll(true)}
         // While tap-typing, Undo works like Backspace (the cursor steps back with it).
         canUndo={canPlay && (tapTyping.typing ? board.grid.length > 0 : canUndo)}
-        onUndo={tapTyping.typing ? keyboard.erase : undo}
+        onUndo={tapTyping.typing ? tapTyping.undo : undo}
         onShowKeys={keyboard.active && !tapTyping.available ? () => keyboard.setShowHelp(true) : undefined}
         emptyHint={!playing || out ? undefined : themeShort ? `lay ${themeShort}` : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
       />

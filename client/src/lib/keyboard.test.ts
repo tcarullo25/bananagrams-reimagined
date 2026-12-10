@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Board } from './board'
 import { applyAction } from './board'
 import {
-  arrowKey, backspace, clickCell, deleteAt, inferDirection, moveCursor, startCursor, toggleDirection, typeLetter, type Cursor,
+  arrowKey, backspace, clickCell, continueAfter, deleteAt, inferDirection, moveCursor, startCursor, toggleDirection, typeLetter, type Cursor,
 } from './keyboard'
 import { enterBlockedMessage, keyHelp } from './keyboard'
 
@@ -115,6 +115,25 @@ describe('inferDirection', () => {
   })
   it('clicking a letter of an across word points the cursor down', () =>
     expect(clickCell(g, startCursor, 1, 0)).toEqual({ x: 1, y: 0, dir: 'down' }))
+})
+
+describe('continueAfter', () => {
+  // CAT across at y=0, with O under the T (TO down).
+  const g: typeof board = {
+    rack: [],
+    grid: [
+      { id: 1, letter: 'C', x: 0, y: 0 }, { id: 2, letter: 'A', x: 1, y: 0 }, { id: 3, letter: 'T', x: 2, y: 0 },
+      { id: 4, letter: 'O', x: 2, y: 1 },
+    ],
+  }
+  it('keeps going across after a tile laid on the end of an across word', () =>
+    expect(continueAfter(g, 3, 0, 'down')).toEqual({ x: 4, y: 0, dir: 'across' }))
+  it('keeps going down after a tile laid under a down word', () =>
+    expect(continueAfter(g, 2, 2, 'across')).toEqual({ x: 2, y: 3, dir: 'down' }))
+  it('steps over letters already there (a tile laid in front of a word)', () =>
+    expect(continueAfter(g, -1, 0, 'down')).toEqual({ x: 3, y: 0, dir: 'across' }))
+  it('uses the fallback for a lone tile', () =>
+    expect(continueAfter(g, 9, 9, 'across')).toEqual({ x: 10, y: 9, dir: 'across' }))
 })
 
 describe('enterBlockedMessage', () => {
