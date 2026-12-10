@@ -1,96 +1,50 @@
-# Hosting Tile Party for friends (cheap and painless)
+# Putting Tile Party online (free, on Google Cloud Run)
 
-Short version: **deploy to Fly.io with the config already in this repo, then stop the machine when you
-aren't playing.** Expect roughly $0–3 a month. The full command-by-command walkthrough is in the
-"Deploying" section of `README.md`; this page is the decision guide and the money-saving tricks.
+Cloud Run starts the server when someone opens the link and shuts it down about 15 minutes after
+everyone leaves. At a few game nights a month that stays inside Google's free allowance (about 50 hours
+of play a month), so it costs $0. Check https://cloud.google.com/run/pricing once when you sign up.
 
-Prices below are from memory and change. Check https://fly.io/docs/about/pricing/ before you sign up.
+## Set it up (once, about 15 minutes)
 
-## What the server needs
+1. Sign up at https://console.cloud.google.com and create a **project**. It asks for a card; nothing is
+   charged at this use. Note the **project ID**.
+2. Install the `gcloud` tool (https://cloud.google.com/sdk/docs/install), then:
 
-- **One instance only.** Rooms live in server memory, so two servers would split players across rooms.
-- **WebSockets** (SignalR). Most hosts allow them.
-- **Nothing else.** No database, no storage, no other services. A restart ends games in progress.
+   ```bash
+   gcloud auth login
+   gcloud config set project <project-id>
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+   ```
 
-## Options
+3. From the repo folder, deploy (say yes if it offers to create a repository):
 
-| Option | Cost | Always on? | Notes |
-|---|---|---|---|
-| **Fly.io** (recommended) | About $3/mo always-on; pennies if you stop it between games | Yes, or on demand | Config is ready (`fly.toml`, `Dockerfile`). Needs a credit card. |
-| **Render, free tier** | $0 | No: sleeps after ~15 min idle, ~30–60 s to wake | Works with the Dockerfile. See "Render and your mahjong app" below. |
-| **Your computer + Cloudflare Tunnel** | $0 | Only while your computer is on | No sign-up for hosting; you run `dotnet run`. |
-| **Google Cloud Run** | Free tier, billing account required | Scales to zero | Set max instances to 1. More setup than Fly. |
+   ```bash
+   gcloud run deploy tile-party --source . --region us-central1 --allow-unauthenticated --max-instances 1 --min-instances 0 --concurrency 1000 --timeout 3600 --cpu 1 --memory 512Mi
+   ```
 
-## Fly.io: the plan
+   It takes a few minutes and ends by printing your link. Share that link; that's the game.
 
-1. Do the "First deploy (once)" steps in `README.md` (account, `fly auth login`, pick an app name in
-   `fly.toml`, `fly launch --copy-config --no-deploy`, `fly deploy`).
-2. Your game is at `https://<app-name>.fly.dev`. Share that link; room codes and the TV's QR code work
-   from whatever address people opened.
+4. Keep old builds from filling the free storage:
 
-### What it costs
+   ```bash
+   gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy --location us-central1 --policy deploy/artifact-cleanup.json --no-dry-run
+   ```
 
-`fly.toml` asks for one `shared-cpu-1x` machine with 512 MB, kept running. That is about $3 a month at
-the time of writing. 256 MB would be cheaper (about $2) but the .NET server may run short on memory with
-several rooms going, so 512 MB is the safe default.
+5. In the console: **Billing → Budgets & alerts → Create budget**, $1, default alerts. Google then emails
+   you if anything is ever charged.
 
-### Pay only when you play
+**Don't change `--max-instances 1`.** Games live in the server's memory, so a second server would split
+players up.
 
-A stopped Fly machine isn't billed for CPU and memory, only a few cents of disk. So:
+## Updating it
 
-```bash
-fly machine list
-```
+`git pull` on `main`, then run the step 3 command again. This ends any games in progress.
 
-Copy the machine ID from that list, then:
+## Good to know
 
-```bash
-fly machine stop <machine-id>
-```
-
-Before game night:
-
-```bash
-fly machine start <machine-id>
-```
-
-Starting takes a few seconds. Do it a few minutes ahead and open the link once to check it loads.
-`fly.toml` has `auto_start_machines = true`, so a visit to the link may also wake it, but don't count on
-that for the first visit of the night.
-
-If you play a few hours a month this costs well under a dollar.
-
-### Updating
-
-```bash
-git checkout main && git pull && fly deploy
-```
-
-This restarts the server and ends games in progress, so deploy between game nights. Note that
-`fly deploy` may leave the machine running; stop it again afterwards if you want.
-
-### If something is wrong
-
-```bash
-fly status
-```
-
-```bash
-fly logs
-```
-
-## Render and your mahjong app
-
-You shouldn't need to upgrade just to add a second free web service: as far as I know, Render's free
-tier is limited by total free instance hours per workspace (about 750 a month), not by a fixed number of
-services, and free services sleep when idle so two rarely add up to that. Confirm on Render's pricing page
-and in your workspace's usage before relying on it. If you do use it, the cost is the sleep and wake-up
-delay described above, and the tier's limits could change under you.
-
-If you'd rather keep the games on separate accounts or workspaces, use Fly for this one.
-
-## Not yet decided
-
-- A custom domain (optional, about $10–15 a year; Fly can serve it with a free certificate).
-- Whether the leaderboard should survive deploys. See "Keeping the leaderboard between deploys" in
-  `README.md` (a small Fly volume, which costs a few cents a month).
+- The first visit after a quiet spell takes a few seconds while the server wakes.
+- Players may see a brief "Reconnecting…" once an hour (Cloud Run's connection limit); the app rejoins
+  by itself.
+- The Solitaire leaderboard resets whenever the server sleeps.
+- Logs, if something's wrong: `gcloud run services logs read tile-party --region us-central1`
+- To take it down: `gcloud run services delete tile-party --region us-central1`

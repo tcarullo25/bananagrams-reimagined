@@ -7,7 +7,8 @@ import { initialRoomState, roomReducer } from '../lib/roomState'
 import { session } from '../lib/session'
 import { subscribeToRoomEvents } from './roomEvents'
 
-export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected'
+/** `idle`: we closed the connection on purpose (no room to stay in); the next join or create reopens it. */
+export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'idle'
 
 export interface Toast { id: number; text: string; tone: 'error' | 'info' }
 
@@ -32,6 +33,8 @@ export function useGameRoom() {
   /** The server closed the room (it got too old): a message to show instead of the game. */
   const [closed, setClosed] = useState<string | null>(null)
   const joined = useRef<{ code: string; name: string; role: RoomRole } | null>(null)
+  /** True while the connection is closed on purpose, so an idle tab doesn't hold the server awake. */
+  const parked = useRef(false)
 
   const showToast = useCallback((text: string, tone: Toast['tone'] = 'error') => {
     setToast({ id: Date.now(), text, tone })
@@ -44,6 +47,8 @@ export function useGameRoom() {
     let alive = true
     const set = (st: ConnectionStatus) => { if (alive) setStatus(st) }
     setConn(conn)
+    // A host that scales to zero (Cloud Run) bills while any socket is open: let go when there's no room.
+    const park = () => { parked.current = true; void conn.stop() }
     const unsubscribe = subscribeToRoomEvents(conn, {
       dispatch,
       snapshot: () => stateRef.current.snapshot,
@@ -58,6 +63,7 @@ export function useGameRoom() {
         joined.current = null
         dispatch({ type: 'reset' })
         setClosed(message)
+        park()
       },
     })
 
@@ -65,12 +71,11 @@ export function useGameRoom() {
     conn.hub.onreconnected(async () => {
       set('connected')
       const j = joined.current
-      if (j) {
-        try { await conn.joinRoom(j.code, j.name, j.role, session.token(j.code)) }
-        catch (e) { showToast((e as Error).message) }
-      }
+      if (!j) { park(); return }
+      try { await conn.joinRoom(j.code, j.name, j.role, session.token(j.code)) }
+      catch (e) { showToast((e as Error).message) }
     })
-    conn.hub.onclose(() => set('disconnected'))
+    conn.hub.onclose(() => set(parked.current ? 'idle' : 'disconnected'))
 
     conn.start().then(() => set('connected'), () => set('disconnected'))
     return () => {
@@ -82,6 +87,7 @@ export function useGameRoom() {
 
   const ensureStarted = useCallback(async () => {
     if (!conn) throw new Error('Still connecting…')
+    parked.current = false
     await conn.start()
     setStatus('connected')
     return conn

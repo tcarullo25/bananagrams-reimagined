@@ -26,7 +26,7 @@ COPY --from=server /app ./
 # The aspnet base image already listens on port 8080 (ASPNETCORE_HTTP_PORTS). Health: GET /healthz.
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1
 EXPOSE 8080
-# Solitaire leaderboard file (mount a volume at /data to keep it across deploys; see README).
+# Solitaire leaderboard file. On Cloud Run it lasts only while the server runs (see HOSTING.md).
 RUN mkdir -p /data && chown app /data
 ENV TileParty__LeaderboardPath=/data/leaderboard.json
 USER app

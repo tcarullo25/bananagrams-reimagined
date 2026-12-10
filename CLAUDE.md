@@ -67,6 +67,7 @@ client/                       React + TS + Vite + Tailwind; src/lib is the teste
 client/src/design/            design system: tokens, primitives (Tile, Rack, Table, ActionToken, PlayerPanel…),
                               motion, sound, haptics, fonts. Spec: DESIGN-SYSTEM.md; adoption guide: MIGRATION.md;
                               live preview at /styleguide
+deploy/artifact-cleanup.json  Artifact Registry cleanup policy for Cloud Run deploys (keeps the latest 3 images)
 data/enable1.txt              word list (public domain ENABLE)
 data/blocklist.txt            family-filter blocklist (placeholder, empty)
 data/themes.json              Theme Race themes: id, name, blurb, examples, hand-picked words (checked by a test)
@@ -173,7 +174,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 - **Theme Race: done** (user request, 2026-12-09; decision 53). Engine tests show CPUs win themed races;
   `e2e/theme.spec.ts` covers the picker, an on-theme win, an off-theme wait and the online lobby.
 - **Still needs the user:** real-device checks (M1: an iPhone and an Android phone; M3: a real party with
-  4+ phones and a TV), and a decision on hosting (DESIGN.md §13) to play beyond the home network.
+  4+ phones and a TV), and the first Cloud Run deploy (HOSTING.md; needs their Google account).
 
 ### Deferred (not forgotten)
 
@@ -346,7 +347,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 
 49. **Deploy:** multi-stage `Dockerfile` (node builds the client into the server's wwwroot → dotnet
     publish → aspnet runtime, port 8080, non-root `app` user; data files publish via
-    `CopyToPublishDirectory`). `fly.toml`: one always-on machine (`auto_stop_machines = "off"`,
+    `CopyToPublishDirectory`). (Superseded by decision 57: `fly.toml` was removed.) `fly.toml`: one always-on machine (`auto_stop_machines = "off"`,
     `min_machines_running = 1`) because rooms are in memory; health check `/healthz`. Image tested here by
     building, running and playing a CPU game against it. In this cloud sandbox `docker build` needs the
     proxy and CA added (a scratch copy of the Dockerfile did that); the committed one needs nothing.
@@ -413,7 +414,15 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     screen on during a round and on the TV. Error toasts stay 4.5 s. The "Keys" tray button is hidden on
     touch screens. How to play is seven one-idea steps: goal, grid rule, placing, fixing, DRAW, SWAP, DONE (each fits a phone screen; the other modes and keyboard note show on the last step only).
 
-57. **Show on a TV** (user request): Chrome's Presentation API (`PresentationRequest`, the API behind the Cast
+57. **Hosting: Google Cloud Run** (user's decision, 2026-12-10; resolves DESIGN.md §13 item 4). The user wants $0:
+    Fly.io (~$3/mo) was rejected, and Render's free hours are taken by their mah-jongg app. Deploy is
+    `gcloud run deploy --source .` with `--max-instances 1` (rooms in memory), `--min-instances 0` (sleeps when
+    idle: free), `--concurrency 1000`, `--timeout 3600` (Cloud Run's max; SignalR reconnects and rejoins).
+    `fly.toml` removed. Because Cloud Run bills while any socket is open, the client lets go of idle
+    connections (`useGameRoom`'s `park`, status `idle`): on `RoomClosed`, and after an automatic reconnect when
+    the tab isn't in a room. A forgotten tab therefore costs at most the 4 h room limit. The leaderboard file
+    resets when the instance shuts down (no disk); persisting it is a possible follow-up. See HOSTING.md.
+58. **Show on a TV** (user request): Chrome's Presentation API (`PresentationRequest`, the API behind the Cast
     menu) casts `/host?room=CODE` to a Chromecast or Google TV. Chrome renders the page itself and streams
     it ("1-UA"), so there is no Cast SDK or registered receiver app. `/host?room=CODE` joins that room as the TV
     instead of creating one. The button shows in the phone lobby (any room) and as an icon in the TV header,
@@ -424,4 +433,4 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 ## Open questions (for the user)
 
 - DESIGN.md §13 items (name, peeking, Party scoring tuning, hosting, sharing the engine with the client)
-  are all still open. Peeking: still no (default). Hosting: deploy files are ready for Fly.io (see README).
+  are all still open except hosting (decision 57: Cloud Run). Peeking: still no (default).
