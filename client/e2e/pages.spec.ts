@@ -58,5 +58,5 @@ test('home starts with two choices, each opening its ways to play', async ({ pag
   await expect(page).toHaveURL(/\/join$/)
   // The join screen's Back returns to the friends menu.
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('link', { name: /Host on a TV/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Use this screen as the TV/ })).toBeVisible()
 })

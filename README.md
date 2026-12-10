@@ -156,7 +156,7 @@ Your phones, TV and computer must be on the same Wi-Fi. One terminal is enough.
 3. Find your computer's address. On Windows run `ipconfig` and look for **IPv4 Address**; on macOS run
    `ipconfig getifaddr en0`. It looks like `192.168.1.23`.
 4. On the phones (and the TV's browser), open `http://192.168.1.23:5080` with your number.
-   For Party mode, open it on the TV first and pick **Play with friends → Host on a TV**; phones then join
+   For Party mode, open it on the TV first and pick **Play with friends → Use this screen as the TV**; phones then join
    with the code or the QR code.
 
 Use that `192.168…` address on the TV, not `localhost`: the QR code copies the TV's address.
@@ -197,7 +197,7 @@ npm --prefix client run e2e
 
 ## 6. How to play
 
-On the home screen pick **Play solo** (Beat the clock, Race the CPU, Theme Race, Solitaire) or **Play with friends** (join or start a room, Host on a TV, Theme Race).
+On the home screen pick **Play solo** (Beat the clock, Race the CPU, Theme Race, Solitaire) or **Play with friends** (join or start a room, Use this screen as the TV, Theme Race).
 
 **Solitaire (with a leaderboard):** start with 21 tiles; empty your rack with a valid grid to **DRAW!** one more, until all 144 are down, then press **DONE!**. The rules are fixed (144 tiles, 3-letter minimum, no Assist) so every score compares. The server works out one number, and the leaderboard (home screen → **Leaderboard**, this week or all time) ranks by it:
 
@@ -220,10 +220,10 @@ speaker icon on the TV for sound.
 
 | Way | How | Notes |
 |---|---|---|
-| **Show on a TV** button | Create a room on your phone (or open **Host on a TV** on a laptop), then press **Show on a TV** in the lobby (on the host screen it's the cast icon, top right). Pick your TV from Chrome's list. | Chrome only, with a Chromecast or Google TV on the same Wi-Fi. Needs the game on https (hosted, see [HOSTING.md](HOSTING.md)), so it doesn't appear on a plain `http://192.168…` home-network address. Most likely Chrome on a computer; Chrome on Android may not offer it. |
-| Laptop plugged into the TV (HDMI) | On the laptop open the game and pick **Play with friends → Host on a TV**. | The most reliable. The screen is kept awake during the game. |
-| The TV's own browser | Open the game's address in the smart TV's (or game console's) browser and pick **Host on a TV**. | Older TV browsers can be slow with many players; try it once first. |
-| Cast or mirror a laptop tab | Chrome's **Cast → Cast tab**, or AirPlay mirroring from a Mac, while showing **Host on a TV**. | A second of lag doesn't matter: the TV only displays. |
+| **Show on a TV** button | Create a room on your phone (or open **Use this screen as the TV** on a laptop), then press **Show on a TV** in the lobby (on the host screen it's the cast icon, top right). Pick your TV from Chrome's list. | Chrome only, with a Chromecast or Google TV on the same Wi-Fi. Needs the game on https (hosted, see [HOSTING.md](HOSTING.md)), so it doesn't appear on a plain `http://192.168…` home-network address. Most likely Chrome on a computer; Chrome on Android may not offer it. |
+| Laptop plugged into the TV (HDMI) | On the laptop open the game and pick **Play with friends → Use this screen as the TV**. | The most reliable. The screen is kept awake during the game. |
+| The TV's own browser | Open the game's address in the smart TV's (or game console's) browser and pick **Use this screen as the TV**. | Older TV browsers can be slow with many players; try it once first. |
+| Cast or mirror a laptop tab | Chrome's **Cast → Cast tab**, or AirPlay mirroring from a Mac, after picking **Use this screen as the TV** on the laptop. | A second of lag doesn't matter: the TV only displays. |
 
 Then everyone joins on their phone with the 4-letter code or the QR code on the TV. Two things to get right:
 
@@ -233,7 +233,7 @@ Then everyone joins on their phone with the 4-letter code or the QR code on the 
   TV's own address, so a TV that opened `localhost` would send phones to `localhost`.
 
 Any room can have a TV, not only Party rooms: **Show on a TV** works from every lobby. Party rooms (made
-with **Host on a TV**) add the points and the scoreboard. Friends who just want to watch can tick **Just
+with **Use this screen as the TV**) add the points and the scoreboard. Friends who just want to watch can tick **Just
 watch** when they join and see the TV view on their own phone.
 
 **Co-op:** in the lobby the VIP switches **Game** to **Co-op** and picks Chill, Normal or Spicy. Everyone builds one grid together from a shared pool before the clock runs out; racks hold 7 and refill as you play, and SWAP trades 1 for 1. When the pool and every rack are empty, press DONE! together. Up to 3 stars: half the tiles used, everything placed in a valid grid, and a minute or more to spare.

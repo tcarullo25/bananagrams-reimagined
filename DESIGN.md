@@ -239,7 +239,7 @@ DESIGN.md
 
 | Route | Purpose |
 |---|---|
-| `/` | Landing page: Play Solo, Create Room, Join, Host on TV |
+| `/` | Landing page: Play Solo, Create Room, Join, Use this screen as the TV |
 | `/join/:code?` | Name entry plus code (prefilled from the link or QR code) |
 | `/play/:code` | Player game screen (all multiplayer modes) |
 | `/host` → `/host/:code` | TV screen |
