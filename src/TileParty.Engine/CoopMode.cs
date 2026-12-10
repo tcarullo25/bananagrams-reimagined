@@ -71,6 +71,10 @@ public sealed class CoopMode : ClassicMode
     public override void Tick(GameState state, DateTimeOffset now)
     {
         base.Tick(state, now);
+        // Racks only refill after a placement, so tiles a leaver put back would never reach someone
+        // whose rack is already empty (nothing left to place). Top every rack up here too.
+        if (state.Phase == GamePhase.Playing)
+            foreach (var p in state.ActivePlayers) Refill(state, p);
         if (state.Settings.TimeLimit is { } limit && now - state.StartedAt >= limit && state.Phase == GamePhase.Playing)
         {
             state.CoopOutcome = Score(state, now, completed: false);

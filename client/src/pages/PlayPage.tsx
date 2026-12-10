@@ -10,8 +10,13 @@ import { session } from '../lib/session'
 
 /** /play/:code: an online room. Lobby → round → results → next round. */
 export function PlayPage() {
-  const navigate = useNavigate()
   const code = (useParams().code ?? '').toUpperCase()
+  // A fresh connection per code: Back from /play/B to /play/A must not stay in room B.
+  return <PlayRoom key={code} code={code} />
+}
+
+function PlayRoom({ code }: { code: string }) {
+  const navigate = useNavigate()
   const room = useGameRoom()
   const snapshot = room.state.snapshot
   const [error, setError] = useState<string | null>(null)

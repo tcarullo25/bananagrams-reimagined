@@ -21,6 +21,13 @@ describe('playRules', () => {
     expect(playRules(snapshot({ players: [player(1), player(2, { status: 'Eliminated' })] }), 1).primary).toBe('DRAW!')
   })
 
+  it('knows when I am out of the round', () => {
+    expect(playRules(snapshot(), 2).out).toBe(false)
+    expect(playRules(snapshot({ players: [player(1, { status: 'Eliminated' }), player(2)] }), 2).out).toBe(true)
+    expect(playRules(snapshot({ players: [player(1, { status: 'Removed' }), player(2)] }), 2).out).toBe(true)
+    expect(playRules(snapshot({ players: [player(1, { status: 'Waiting' }), player(2)] }), 2).out).toBe(false)
+  })
+
   it('is always DONE! in Solo and Co-op', () => {
     expect(playRules(snapshot({ mode: 'Solo' }), 100).primary).toBe('DONE!')
     expect(playRules(snapshot({ settings: { coop: true } }), 100).primary).toBe('DONE!')

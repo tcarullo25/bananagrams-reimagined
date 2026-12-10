@@ -23,6 +23,7 @@ export function rejectionMessage(r: ActionRejectedDto, minWordLength = 2, themeN
     case 'WrongPhase': return "The round isn't running."
     case 'ThemeWordsShort': return `Needs more ${themeName ?? 'theme'} words first.`
     case 'NotSupportedInMode': return "That isn't part of this mode."
+    case 'NotActive': return "You're out of this round."
     case 'TileNotInRack':
     case 'TileNotOnGrid': return 'That tile moved. Try again.'
     default: return "That move didn't work."

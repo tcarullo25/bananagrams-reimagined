@@ -170,7 +170,9 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
 /** Up to 50 extra words for this room: names, slang, in-jokes. Saved when the field loses focus. */
 function HouseWords({ words, readOnly, onChange }: { words: string[]; readOnly?: boolean; onChange: (w: string[]) => void }) {
   const [text, setText] = useState(words.join(', '))
-  useEffect(() => setText(words.join(', ')), [words])
+  // Only when the saved words change: a snapshot (someone joining) must not wipe what the VIP is typing.
+  const saved = words.join(', ')
+  useEffect(() => setText(saved), [saved])
   const parse = (t: string) => [...new Set(t.split(/[\s,]+/).map((w) => w.trim().toUpperCase()).filter((w) => /^[A-Z]{2,15}$/.test(w)))].slice(0, 50)
   return (
     <label className="grid gap-1.5">

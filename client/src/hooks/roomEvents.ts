@@ -33,6 +33,7 @@ export function subscribeToRoomEvents(conn: GameConnection, ctx: RoomEventContex
     conn.on('PlayersChanged', (players) => dispatch({ type: 'players', players })),
     conn.on('PlayerUnfrozen', (playerId) => dispatch({ type: 'frozen', playerId, untilUtc: null })),
     conn.on('ActionAck', (id) => dispatch({ type: 'ack', id })),
+    conn.on('PoolChanged', (poolCount) => dispatch({ type: 'pool', poolCount })),
 
     conn.on('SwapHappened', (e) => {
       dispatch({ type: 'pool', poolCount: e.poolCount })

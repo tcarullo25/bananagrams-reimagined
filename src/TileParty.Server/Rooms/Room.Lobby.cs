@@ -10,9 +10,10 @@ public sealed partial class Room
 
     private JoinRoomResult Join(string connectionId, string name, RoomRole role, string? playerToken)
     {
+        // Joining again on the same connection (no token, or this member's token) is the same member.
         var member = _members.WithToken(playerToken) is { } existing
             ? Rejoin(existing, connectionId)
-            : AddMember(connectionId, name, role);
+            : _members.WithConnection(connectionId) ?? AddMember(connectionId, name, role);
 
         EmptySince = null;
         AddToGroups(connectionId, member);

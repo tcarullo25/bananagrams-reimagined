@@ -18,8 +18,12 @@ public sealed class RoomMembers
     public IEnumerable<RoomMember> Bots => _members.Where(m => m.IsBot);
     public IEnumerable<RoomMember> Connected => _members.Where(m => m.IsConnected);
 
-    /// <summary>The first human player to join starts rounds and picks settings; passes on when they leave.</summary>
-    public RoomMember? Vip => _members.FirstOrDefault(m => m.IsHumanPlayer);
+    /// <summary>
+    /// The first human player to join starts rounds and picks settings; passes on when they leave. While
+    /// they're disconnected the next connected human stands in (else a closed tab would lock the room),
+    /// and it comes back to them when they reconnect.
+    /// </summary>
+    public RoomMember? Vip => _members.FirstOrDefault(m => m.IsHumanPlayer && m.IsConnected) ?? _members.FirstOrDefault(m => m.IsHumanPlayer);
 
     public int HumanPlayerCount => _members.Count(m => m.IsHumanPlayer);
     public int BotCount => _members.Count(m => m.IsBot);
