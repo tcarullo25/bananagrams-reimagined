@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { ActionBar } from './ActionBar'
-import { KeyHelpDialog, ReturnAllDialog, SwapDialog } from './GameDialogs'
+import { KeyHelpDialog, QuitDialog, ReturnAllDialog, SwapDialog } from './GameDialogs'
 import { GridSurface, type GridSurfaceHandle } from './GridSurface'
 import { OpponentStrip } from './OpponentStrip'
 import { RoomOverlays } from './Page'
@@ -37,6 +37,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
 
   const [swapTile, setSwapTile] = useState<number | null>(null)
   const [confirmReturnAll, setConfirmReturnAll] = useState(false)
+  const [confirmQuit, setConfirmQuit] = useState(false)
   // No custom order = A→Z (the default); otherwise the order from the last Shuffle, for this round only.
   const [shuffled, setShuffled] = useState<{ round: number | undefined; order: number[] } | null>(null)
   const rackOrder = shuffled && shuffled.round === game?.round ? shuffled.order : null
@@ -83,7 +84,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const keyboard = useKeyboardPlay({
     board, rack, act: room.act, grid,
     enabled: playing && !frozen,
-    paused: swapTile !== null || confirmReturnAll,
+    paused: swapTile !== null || confirmReturnAll || confirmQuit,
     primaryReady,
     onPrimary: () => (primary === 'DRAW!' ? room.draw() : room.done()),
     onSwapRequest: (id) => setSwapTile(id),
@@ -109,7 +110,8 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       clockOffsetMs={state.clockOffsetMs}
       frozenSeconds={state.results ? (state.results.coop ? state.results.coop.secondsLeft : state.results.elapsedSeconds) : null}
       endsAtUtc={game?.endsAtUtc ?? null}
-      onQuit={onQuit}
+      // Mid-round with tiles in hand, quitting gives up the game: ask first.
+      onQuit={playing && game?.yourRack != null ? () => setConfirmQuit(true) : onQuit}
     />
   )
 
@@ -138,21 +140,25 @@ export function GameScreen({ room, onQuit, resultsActions }: {
           <Icon name="snowflake" title="Frozen" /> Frozen for {frozenFor}s: fix your grid, then try DONE again
         </div>
       )}
-      <GridSurface
-        ref={grid}
-        tiles={board.grid}
-        selectedIds={interaction.selection?.from === 'grid' ? (interaction.selection.word ?? [interaction.selection.tileId]) : []}
-        draggingId={interaction.drag?.from === 'grid' ? interaction.drag.tileId : null}
-        hasSelection={interaction.selection !== null}
-        fitKey={game?.round}
-        cursor={keyboard.active && playing ? keyboard.cursor : null}
-        shake={state.shake}
-        marker={lookHere}
-        invalidCells={badCells}
-        themeCells={progress?.cells}
-        onCellTap={onCellTap}
-        onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
-      />
+      {/* The grid's wrapper anchors the toast slip, so it lands on the table below the opponents. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <GridSurface
+          ref={grid}
+          tiles={board.grid}
+          selectedIds={interaction.selection?.from === 'grid' ? (interaction.selection.word ?? [interaction.selection.tileId]) : []}
+          draggingId={interaction.drag?.from === 'grid' ? interaction.drag.tileId : null}
+          hasSelection={interaction.selection !== null}
+          fitKey={game?.round}
+          cursor={keyboard.active && playing ? keyboard.cursor : null}
+          shake={state.shake}
+          marker={lookHere}
+          invalidCells={badCells}
+          themeCells={progress?.cells}
+          onCellTap={onCellTap}
+          onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
+        />
+        <RoomOverlays room={room} toastOnTable />
+      </div>
       {myTeam !== null && playing && (
         <TeamPings onPing={(kind) => room.ping(kind)} lookMode={lookMode} onToggleLook={() => setLookMode((v) => !v)} />
       )}
@@ -195,13 +201,13 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         />
       )}
       {confirmReturnAll && <ReturnAllDialog onReturnAll={returnAll} onCancel={() => setConfirmReturnAll(false)} />}
+      {confirmQuit && <QuitDialog onePlayer={onePlayer} onQuit={onQuit} onCancel={() => setConfirmQuit(false)} />}
       {keyboard.showHelp && <KeyHelpDialog onClose={() => keyboard.setShowHelp(false)} />}
 
       {phase === 'Ended' && state.results && (
         <ResultsView results={state.results} me={me} myTeam={myTeam} solo={onePlayer} actions={resultsActions} scoreboard={state.scoreboard} />
       )}
 
-      <RoomOverlays room={room} />
     </main>
   )
 }

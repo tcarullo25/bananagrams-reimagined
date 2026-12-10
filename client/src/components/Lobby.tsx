@@ -20,7 +20,7 @@ export function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }
 
   return (
     <Page align="top" className="pt-10">
-      {snapshot.mode === 'Party' && <p className="mb-4 rounded-lg bg-black/25 px-3 py-2 text-center font-semibold">📺 Look at the TV! Everyone's grid shows there.</p>}
+      {snapshot.mode === 'Party' && <p className="mb-4 flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2 font-semibold"><Icon name="tv" className="shrink-0" /> Look at the TV! Everyone's grid shows there.</p>}
       <RoomCode code={snapshot.code} />
       <ShareButton code={snapshot.code} />
 
@@ -34,6 +34,13 @@ export function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }
           onKick={(id) => void room.kick(id)} />
       </section>
 
+      {/* Guests: the one thing to know goes above the (read-only) settings, not under them. */}
+      {!me.isVip && (
+        <p className="mt-6 w-full max-w-xs rounded-lg bg-black/25 px-3 py-2.5 text-center text-lg font-semibold" data-testid="waiting-vip">
+          Waiting for {vip?.name ?? 'the VIP'} to start…
+        </p>
+      )}
+
       <section className="mt-8 w-full max-w-xs">
         <h2 className="mb-3 font-semibold">Settings {me.isVip ? '' : <span className="text-sm font-normal opacity-70">(the VIP picks)</span>}</h2>
         <SettingsForm
@@ -46,14 +53,12 @@ export function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }
         />
       </section>
 
-      {me.isVip ? (
+      {me.isVip && (
         <>
           <ActionToken variant="go" aria-label="GO!" onClick={() => void room.startRound()}
             state={enoughPlayers ? 'available' : 'disabled'} className="mt-8 w-full max-w-xs" />
           {!enoughPlayers && <p className="mt-2 text-sm opacity-70">Share the code, or add a CPU player, to start.</p>}
         </>
-      ) : (
-        <p className="mt-8 text-center text-lg opacity-90" data-testid="waiting-vip">Waiting for {vip?.name ?? 'the VIP'} to start…</p>
       )}
       <Button variant="ghost" onClick={onLeave} className="mt-3">Leave room</Button>
       <RoomOverlays room={room} />
@@ -130,6 +135,7 @@ function TeamList({ players, teamCount, me, vipView, onMove, onShuffle }: {
             {players.filter((p) => p.team === team).map((p) => (
               <TeamRow key={p.id} p={p} me={me} vipView={vipView} teamCount={teamCount} onMove={(t) => onMove(p.id, t)} />
             ))}
+            {!players.some((p) => p.team === team) && <li className="px-3 py-1.5 text-sm opacity-60">Nobody yet</li>}
           </ul>
         </div>
       ))}
@@ -150,7 +156,7 @@ function TeamRow({ p, me, vipView, teamCount, onMove }: {
         <span className="ml-auto flex gap-1">
           {Array.from({ length: teamCount }, (_, i) => i + 1).filter((t) => t !== p.team).map((t) => (
             <button key={t} type="button" onClick={() => onMove(t)} aria-label={`Move ${p.name} to team ${t}`}
-              className="rounded bg-black/30 px-2 text-xs font-bold active:bg-black/50">→{t}</button>
+              className="flex min-h-9 min-w-9 items-center justify-center rounded-md bg-black/30 px-2 text-sm font-bold active:bg-black/50">→ {t}</button>
           ))}
         </span>
       )}

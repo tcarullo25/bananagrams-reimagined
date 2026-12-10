@@ -86,7 +86,7 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
 
       {cpus && (
         <Choices legend={kind === 'cpu' ? 'Opponents' : 'CPU players'} cols={cpuChoices.length} {...field}
-          options={cpuChoices.map((n) => ({ value: n, label: n === 0 ? 'None' : '🤖'.repeat(n), ariaLabel: `${n} CPU${n === 1 ? '' : 's'}` }))}
+          options={cpuChoices.map((n) => ({ value: n, label: n === 0 ? 'None' : `${n} CPU${n === 1 ? '' : 's'}`, ariaLabel: `${n} CPU${n === 1 ? '' : 's'}` }))}
           picked={value.cpuCount} onPick={(n) => set({ cpuCount: n })} />
       )}
 

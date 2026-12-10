@@ -381,6 +381,14 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     user): a script that drafts lists from WordNet and Wiktionary categories for review. Vector similarity
     and AI-written custom themes were discussed and set aside for now.
 
+54. **Design pass** (user request, 2026-12-10): no emoji in the UI; the kit's `Icon` gained cpu, phone, tv,
+    trophy and sparkle (DESIGN-SYSTEM.md §7). "Single player" is titled "Play solo" to match home. Quitting
+    mid-round asks first (`QuitDialog`). In game, toasts land at the top of the grid instead of over the
+    opponents; on the TV they drop at the bottom instead of over panel names. `TileGrid` letters scale with
+    the tile (grid art, not the 20 px floor, which spilled past small tiles). The TV lobby, panels and
+    slips scale down below 700 px for phone spectators; the TV lobby groups players by team. Guests see
+    "Waiting for the VIP" above the read-only settings. The action tokens stop at 42 rem on wide screens.
+
 ## Open questions (for the user)
 
 - DESIGN.md §13 items (name, peeking, Party scoring tuning, hosting, sharing the engine with the client)

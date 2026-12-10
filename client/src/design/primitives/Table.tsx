@@ -93,7 +93,10 @@ export const TileGrid = memo(function TileGrid({ tiles, width, height, maxCell =
           size={cell - gap * 2}
           state={t.state}
           word={t.word}
-          style={{ position: 'absolute', left: (t.x - minX) * cell + gap, top: (t.y - minY) * cell + gap }}
+          // Grid art, not a piece to read and grab: the letter scales with the tile instead of keeping
+          // the 20 px floor, which would spill past small tiles (DESIGN-SYSTEM.md §10).
+          style={{ position: 'absolute', left: (t.x - minX) * cell + gap, top: (t.y - minY) * cell + gap,
+            '--fs': `${Math.round((cell - gap * 2) * 0.58)}px` } as React.CSSProperties}
         />
       ))}
     </div>

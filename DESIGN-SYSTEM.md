@@ -195,7 +195,7 @@ All presentational: props in, visuals out. No game logic, no SignalR, no app sta
 | `PlayerMarker` | The player's shape in their color. |
 | `Toast` | A paper slip dropped on the table. Tones: info, success, error, each with its own glyph. |
 | `LobbyCode` | The room code as four giant tiles, with join URL and a QR slot. |
-| `Icon` | The handful of SVG icons the kit needs (no emoji). |
+| `Icon` | The handful of SVG icons the kit needs, including the ways-to-play icons (clock, cpu, sparkle, trophy, phone, tv). No emoji anywhere in the UI. |
 
 ---
 
@@ -324,7 +324,8 @@ Regular buttons (Play again, Cancel) use the UI face.
 
 ## 10. Quality floor, and how the kit meets it
 
-- Tile letters ≥ 20 px on phones: `Tile` clamps letter size to 20 px minimum. TV text ≥ 32 px:
+- Tile letters ≥ 20 px on phones: `Tile` clamps letter size to 20 px minimum. `TileGrid` (results, TV
+  panels) is a picture of a grid, so its letters scale with the tile instead. TV text ≥ 32 px:
   `PlayerPanel` and `LobbyCode` type is fixed at ≥ 32 px (letters inside grids on TV panels are grid
   art auto-fitted to the panel, and are 28 px or larger at 6 players on 1080p).
 - Never color alone: valid word = ink stamp bar; invalid = dashed underline + shake; selection =

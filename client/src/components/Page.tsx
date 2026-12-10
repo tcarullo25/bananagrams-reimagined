@@ -37,11 +37,11 @@ export function TextField({ label, hint, inputClassName, ...input }: React.Input
 }
 
 /** The connection banner and toast slip every screen with a room connection shows. */
-export function RoomOverlays({ room }: { room: Pick<GameRoom, 'status' | 'toast' | 'clearToast'> }) {
+export function RoomOverlays({ room, toastOnTable }: { room: Pick<GameRoom, 'status' | 'toast' | 'clearToast'>; toastOnTable?: boolean }) {
   return (
     <>
       <ConnectionBanner status={room.status} />
-      <Toast toast={room.toast} onClear={room.clearToast} />
+      <Toast toast={room.toast} onClear={room.clearToast} onTable={toastOnTable} />
     </>
   )
 }

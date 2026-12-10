@@ -47,8 +47,9 @@ export function Rack(p: Props) {
       }
       tools={<>
         {p.onShowKeys && <TrayButton aria-label="Keyboard shortcuts" onClick={p.onShowKeys}>Keys</TrayButton>}
-        <TrayButton icon="shuffle" aria-label="Shuffle rack" onClick={p.onShuffle} />
-        <TrayButton icon="sort" aria-label="Sort rack A to Z" onClick={p.onAlphabetize} />
+        {/* Nothing to order in an empty rack: hiding these leaves the "All placed" hint room for one line. */}
+        {n > 0 && <TrayButton icon="shuffle" aria-label="Shuffle rack" onClick={p.onShuffle} />}
+        {n > 0 && <TrayButton icon="sort" aria-label="Sort rack A to Z" onClick={p.onAlphabetize} />}
         <TrayButton icon="returnAll" aria-label="Return all tiles to rack" disabled={!p.canReturnAll} onClick={p.onReturnAll}>All</TrayButton>
       </>}
     >

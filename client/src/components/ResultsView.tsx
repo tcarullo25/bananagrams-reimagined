@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { Button, TableSurface, TileGrid } from '../design'
+import { Button, Icon, TableSurface, TileGrid } from '../design'
 import type { RoundResultsDto, ScoreboardDto, SolitaireResultDto } from '../lib/contracts'
 import { ThemeResults, THEME_MARK } from './Theme'
 import { Scoreboard } from './TvView'
@@ -54,7 +54,7 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
         {results.solitaire && <SolitaireScore score={results.solitaire} />}
         {results.winningGrid.length > 0 && (
           <div className="mt-5 flex justify-center">
-            <TileGrid tiles={results.winningGrid} width={340} height={300} maxCell={36}
+            <TileGrid tiles={results.winningGrid} width={Math.min(window.innerWidth - 32, 448)} height={340} maxCell={40}
               label={solo || iWon ? 'Your finished grid' : `${results.winnerName}'s winning grid`} />
           </div>
         )}
@@ -125,7 +125,7 @@ function SolitaireScore({ score }: { score: SolitaireResultDto }) {
       <p className="tp-display text-6xl tabular-nums text-action" data-testid="score-total">{score.score.toLocaleString('en-US')}</p>
       {score.weekRank > 0 && (
         <p className="mt-1 font-bold" data-testid="score-rank">
-          {score.weekRank === 1 ? '🏆 Best this week!' : `#${score.weekRank} this week`} · #{score.allTimeRank} all time
+          {score.weekRank === 1 ? <><Icon name="trophy" size={20} className="inline align-[-4px] text-action" /> Best this week!</> : `#${score.weekRank} this week`} · #{score.allTimeRank} all time
         </p>
       )}
       <dl className="mx-auto mt-3 grid max-w-72 grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-left text-sm" data-testid="score-breakdown">

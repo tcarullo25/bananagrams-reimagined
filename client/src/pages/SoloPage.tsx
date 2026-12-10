@@ -6,16 +6,17 @@ import { ResultsButton } from '../components/ResultsView'
 import { Segmented } from '../components/Segmented'
 import { SettingsForm } from '../components/SettingsForm'
 import { defaultSetup, themedSetup, toRoomSettings, type SetupSettings } from '../lib/setupSettings'
-import { ActionToken, Button } from '../design'
+import { ActionToken, Button, Icon, type IconName } from '../design'
 import { useGameRoom } from '../hooks/useGameRoom'
 import { session } from '../lib/session'
 
 const PLAYER_NAME = 'You'
 
 type Kind = 'clock' | 'cpu' | 'theme' | 'solitaire'
-const KINDS: readonly (readonly [Kind, string])[] = [
-  ['clock', '⏱ Beat the clock'], ['cpu', '🤖 Race the CPU'], ['theme', '✦ Theme Race'], ['solitaire', '🏆 Solitaire'],
+const KIND_LABELS: readonly (readonly [Kind, IconName, string])[] = [
+  ['clock', 'clock', 'Beat the clock'], ['cpu', 'cpu', 'Race the CPU'], ['theme', 'sparkle', 'Theme Race'], ['solitaire', 'trophy', 'Solitaire'],
 ]
+const KINDS = KIND_LABELS.map(([k, icon, text]) => [k, <><Icon name={icon} size={20} className="mx-auto mb-0.5" />{text}</>] as const)
 const VS: readonly string[] = ['cpu', 'theme', 'solitaire']
 
 /**
@@ -109,7 +110,7 @@ export function SoloPage() {
 
   return (
     <Page>
-      <h1 className="tp-display text-4xl">Single player</h1>
+      <h1 className="tp-display text-4xl">Play solo</h1>
       <Segmented label="Opponent" className="mt-6 w-full max-w-xs" itemClassName="px-1 py-2 text-sm leading-tight"
         options={KINDS} value={kind} onChange={setKind} />
 
@@ -156,7 +157,7 @@ function SolitaireSetup({ name, onName }: { name: string; onName: (v: string) =>
           <li><b>Swap:</b> −100 each · <b>Bad DONE:</b> −50 each</li>
         </ul>
       </div>
-      <Link to="/leaderboard" className="tp-button" data-variant="ghost">🏆 Leaderboard</Link>
+      <Link to="/leaderboard" className="tp-button gap-2" data-variant="ghost"><Icon name="trophy" size={20} /> Leaderboard</Link>
     </div>
   )
 }
