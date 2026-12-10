@@ -42,6 +42,15 @@ export function ReturnAllDialog({ onReturnAll, onCancel }: { onReturnAll: () => 
   )
 }
 
+/** Quitting mid-round gives up the game, so it asks first. */
+export function QuitDialog({ onePlayer, onQuit, onCancel }: { onePlayer: boolean; onQuit: () => void; onCancel: () => void }) {
+  return (
+    <ConfirmDialog title="Leave this game?" confirm="Leave" onConfirm={onQuit} onCancel={onCancel}>
+      {onePlayer ? 'Your grid and time are lost.' : 'You give up this round; everyone else plays on.'}
+    </ConfirmDialog>
+  )
+}
+
 export function KeyHelpDialog({ oneForOne = false, onClose }: { oneForOne?: boolean; onClose: () => void }) {
   return (
     <Dialog

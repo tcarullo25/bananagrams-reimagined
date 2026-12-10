@@ -21,7 +21,7 @@ interface Props {
 export function ActionBar({ poolCount, primary, ready, checking, dragging, overSwap, swapOneForOne, onSwapTap, onPrimary, primarySub }: Props) {
   const swapMin = swapOneForOne ? 1 : 3
   return (
-    <div className="flex gap-3 px-3.5 pt-1.5 pb-3">
+    <div className="mx-auto flex w-full max-w-2xl gap-3 px-3.5 pt-1.5 pb-3">
       <ActionToken
         variant="swap"
         data-drop="swap"

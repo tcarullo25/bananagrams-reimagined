@@ -23,7 +23,7 @@ export function ThemeSettings({ value, onChange, readOnly }: {
         <p className="text-sm opacity-70" data-testid="themes-loading">Loading themes…</p>
       ) : (
         <Choices legend="Theme" cols={2} {...field}
-          options={[...themes.map((t) => ({ value: t.id, label: t.name })), { value: SURPRISE_THEME, label: '🎲 Surprise me' }]}
+          options={[...themes.map((t) => ({ value: t.id, label: t.name })), { value: SURPRISE_THEME, label: 'Surprise me' }]}
           picked={value.theme ?? ''} onPick={(theme) => onChange({ theme })}
           note={<span data-testid="theme-note">
             {picked ? <>{picked.blurb} <span className="whitespace-nowrap">{THEME_MARK} {picked.examples.join(', ')}…</span></>

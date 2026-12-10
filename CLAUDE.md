@@ -103,6 +103,9 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 | `components/Page.tsx` | `Page` layout, `TextField`, `RoomOverlays` (banner + toast); `Segmented` radio group |
 | `components/Lobby.tsx`, `GameDialogs.tsx`, `TeamPings.tsx` | online lobby; swap / return-all / keys dialogs; team pings |
 | `hooks/useTileInteraction.ts` | tap-to-place and drag/drop |
+| `hooks/useTapTyping.ts`, `hooks/useUndo.ts` | phones: tap a square then tap tiles to type them in; Undo (last placed tile, `lastPlaced` in `lib/board.ts`) |
+| `hooks/useWakeLock.ts` | keeps the screen on during a round and on the TV |
+| `components/ZoomControls.tsx`, `lib/layout.ts` | zoom in / out / fit buttons on the grid; rack tile size (7 a row on a 390 px phone) |
 | `lib/keyboard.ts`, `hooks/useKeyboardPlay.ts` | keyboard play: cursor logic (unit tested) and key wiring |
 | `components/GridSurface.tsx` | pan / pinch / wheel zoom / double-tap recenter |
 | `components/GameScreen.tsx` | the in-game screen shared by single player and online (results actions passed in) |
@@ -392,6 +395,23 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     the room (the TV and spectators stay: no seat), so the room ticks in the lobby too. A CPU whose decision
     throws logs it and keeps playing. The sweeper sends `RoomClosed` before closing a room; phones and the
     TV say so. Enter explains what DRAW!/DONE! waits for; the lobby's GO! counts only connected players.
+55. **Design pass** (user request, 2026-12-10): no emoji in the UI; the kit's `Icon` gained cpu, phone, tv,
+    trophy and sparkle (DESIGN-SYSTEM.md §7). "Single player" is titled "Play solo" to match home. Quitting
+    mid-round asks first (`QuitDialog`). In game, toasts land at the top of the grid instead of over the
+    opponents; on the TV they drop at the bottom instead of over panel names. `TileGrid` letters scale with
+    the tile (grid art, not the 20 px floor, which spilled past small tiles). The TV lobby, panels and
+    slips scale down below 700 px for phone spectators; the TV lobby groups players by team. Guests see
+    "Waiting for the VIP" above the read-only settings. The action tokens stop at 42 rem on wide screens.
+
+56. **Easier on phones** (user request, 2026-12-10: "keep in mind mobile users"). **Tap-to-type:** on touch
+    screens, tapping an empty square with nothing selected puts the crossword cursor there (the keyboard
+    cursor, decision 29); tapping rack tiles then types them in and advances. Tap the square again to turn;
+    dragging or tapping the rack's empty space ends it. Select-then-place and drag work as before, and mouse
+    users are unchanged. **Undo** tray button: returns the newest placed tile still on the grid (Backspace
+    while tap-typing). **Zoom buttons** (in, out, fit) on the grid for players who can't pinch. Rack tiles
+    are 44 px where that fits 7 a row (never smaller), so 21 tiles take 3 rows, not 4. **Wake lock** keeps the
+    screen on during a round and on the TV. Error toasts stay 4.5 s. The "Keys" tray button is hidden on
+    touch screens. How to play is seven one-idea steps: goal, grid rule, placing, fixing, DRAW, SWAP, DONE (each fits a phone screen; the other modes and keyboard note show on the last step only).
 
 55. **Hosting: Google Cloud Run** (user's decision, 2026-12-10; resolves DESIGN.md §13 item 4). The user wants $0:
     Fly.io (~$3/mo) was rejected, and Render's free hours are taken by their mah-jongg app. Deploy is

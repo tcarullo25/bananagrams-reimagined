@@ -5,6 +5,7 @@ import {
 } from '../design'
 import type { GameRoom } from '../hooks/useGameRoom'
 import { useNow } from '../hooks/useNow'
+import { useWakeLock } from '../hooks/useWakeLock'
 import { formatClock } from '../lib/board'
 import type { PlayerDto, ScoreboardDto } from '../lib/contracts'
 import { ConnectionBanner } from './ConnectionBanner'
@@ -21,6 +22,8 @@ export function TvView({ room, onLeave }: { room: GameRoom; onLeave?: () => void
   const { state } = room
   const snapshot = state.snapshot!
   const joinPath = `${location.host}/join`
+  // The shared screen stays on all evening (a laptop or TV browser would otherwise sleep mid-party).
+  useWakeLock(true)
 
   return (
     <TableSurface tone="tv" className="flex min-h-dvh flex-col text-[clamp(16px,1.6vw,32px)]" data-testid="tv">
@@ -40,7 +43,7 @@ function TvHeader({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
   const [soundOn, setSoundOn] = useState(sound.enabled())
   const game = snapshot.game
   return (
-    <header className="flex items-center gap-[1.2em] px-[1.2em] py-[0.6em]">
+    <header className="flex flex-wrap items-center gap-x-[1.2em] gap-y-1 px-[1.2em] py-[0.6em]">
       {onLeave && (
         <button type="button" onClick={onLeave} aria-label="Leave room" className="flex h-11 w-11 items-center justify-center rounded-full active:bg-black/20">
           <Icon name="close" />
@@ -61,7 +64,9 @@ function TvHeader({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
           )}
         </>
       )}
-      <span className="ml-auto opacity-80">
+      {/* The lobby shows the code in giant tiles already; during a round late joiners still need it. */}
+      <span className="flex-1" />
+      <span className={`opacity-80 ${snapshot.phase === 'Lobby' ? 'sr-only' : 'max-[699px]:sr-only'}`}>
         Join at <b>{location.host}/join</b> · code <b className="tracking-widest" data-testid="tv-code">{snapshot.code}</b>
       </span>
       <button
@@ -81,14 +86,25 @@ function TvLobby({ room, joinPath }: { room: GameRoom; joinPath: string }) {
   const snapshot = room.state.snapshot!
   const vip = snapshot.players.find((p) => p.isVip)
   const url = `${location.origin}/join/${snapshot.code}`
+  const teamCount = snapshot.settings.teamCount ?? 0
   return (
     <main className="flex flex-1 flex-col items-center justify-center-safe gap-[1.5em] p-[1em]">
-      <LobbyCode code={snapshot.code} joinUrl={joinPath} qr={<Qr text={url} />} tileSize={Math.min(200, Math.round(window.innerWidth / 10))} />
+      <LobbyCode code={snapshot.code} joinUrl={joinPath} qr={<Qr text={url} />} tileSize={Math.min(200, Math.round(window.innerWidth / (window.innerWidth < 700 ? 6 : 10)))} />
       <div className="flex flex-wrap justify-center gap-[0.6em]" data-testid="tv-lobby-players">
         {snapshot.players.length === 0 && <p className="opacity-80">Waiting for players to join…</p>}
-        {snapshot.players.map((p, seat) => (
-          <PlayerPanel key={p.id} seat={seat} name={p.name} vip={p.isVip} className="min-w-[8em]" style={{ minHeight: 0 }} />
-        ))}
+        {teamCount >= 2
+          // Teams: one column per team, every mat in the team's color (as in the round's panels).
+          ? Array.from({ length: teamCount }, (_, i) => i + 1).map((team) => (
+            <div key={team} className="flex min-w-[8em] flex-col items-stretch gap-[0.4em]">
+              <p className="text-center font-bold opacity-90">Team {team}</p>
+              {snapshot.players.filter((p) => p.team === team).map((p) => (
+                <PlayerPanel key={p.id} seat={team - 1} name={p.name} vip={p.isVip} style={{ minHeight: 0 }} />
+              ))}
+            </div>
+          ))
+          : snapshot.players.map((p, seat) => (
+            <PlayerPanel key={p.id} seat={seat} name={p.name} vip={p.isVip} className="min-w-[8em]" style={{ minHeight: 0 }} />
+          ))}
       </div>
       <p className="text-center text-[1.1em] opacity-90">
         {vip ? <><b>{vip.name}</b> is the VIP and starts the game from their phone.</> : 'The first player to join is the VIP and starts the game.'}
@@ -232,7 +248,7 @@ export function Scoreboard({ board, me }: { board: ScoreboardDto; me?: number | 
   )
 }
 
-/** The event ticker: the room's toasts as large slips across the top. */
+/** The event ticker: the room's toasts as large slips. They drop at the bottom, over the emptiest part of the panels, never over a name. */
 function TvTicker({ room }: { room: GameRoom }) {
   const { toast, clearToast } = room
   useEffect(() => {
@@ -241,7 +257,7 @@ function TvTicker({ room }: { room: GameRoom }) {
     return () => clearTimeout(id)
   }, [toast, clearToast])
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[4.5em] z-50 flex justify-center px-4">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[1em] z-50 flex justify-center px-4">
       {toast && <Slip key={toast.id} id={toast.id} size="tv" tone={toast.tone === 'error' ? 'error' : 'info'}>{toast.text}</Slip>}
     </div>
   )
@@ -253,7 +269,7 @@ function Qr({ text }: { text: string }) {
     QRCode.toString(text, { type: 'svg', margin: 0, color: { dark: '#24170E', light: '#F4E7C8' } }).then(setSvg, () => setSvg(''))
   }, [text])
   // The SVG is generated locally from our own join URL.
-  return <div className="h-[min(22vw,240px)] w-[min(22vw,240px)] [&>svg]:h-full [&>svg]:w-full" aria-label={`QR code for ${text}`} role="img" data-testid="tv-qr"
+  return <div className="h-[clamp(120px,22vw,240px)] w-[clamp(120px,22vw,240px)] [&>svg]:h-full [&>svg]:w-full" aria-label={`QR code for ${text}`} role="img" data-testid="tv-qr"
     dangerouslySetInnerHTML={{ __html: svg }} />
 }
 

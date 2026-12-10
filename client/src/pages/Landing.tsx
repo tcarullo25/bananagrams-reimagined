@@ -1,27 +1,27 @@
 import { Link, useSearchParams } from 'react-router'
 import { Page } from '../components/Page'
-import { Button, Tile } from '../design'
+import { Button, Icon, Tile, type IconName } from '../design'
 
 type Menu = 'solo' | 'friends'
 
-interface Choice { to: string; icon: string; title: string; text: string }
+interface Choice { to: string; icon: IconName; title: string; text: string }
 
 const CHOICES: Record<Menu, { heading: string; choices: Choice[] }> = {
   solo: {
     heading: 'Play solo',
     choices: [
-      { to: '/solo', icon: '⏱', title: 'Beat the clock', text: 'Use every tile in one crossword, fast.' },
-      { to: '/solo?vs=cpu', icon: '🤖', title: 'Race the CPU', text: 'Same pool, same rules, 1–3 computer players.' },
-      { to: '/solo?vs=theme', icon: '✦', title: 'Theme Race', text: 'Beat the CPU with words on a theme: Holidays, Spooky…' },
-      { to: '/solo?vs=solitaire', icon: '🏆', title: 'Solitaire', text: 'All 144 tiles, scored for the leaderboard.' },
+      { to: '/solo', icon: 'clock', title: 'Beat the clock', text: 'Use every tile in one crossword, fast.' },
+      { to: '/solo?vs=cpu', icon: 'cpu', title: 'Race the CPU', text: 'Same pool, same rules, 1–3 computer players.' },
+      { to: '/solo?vs=theme', icon: 'sparkle', title: 'Theme Race', text: 'Beat the CPU with words on a theme: Holidays, Spooky…' },
+      { to: '/solo?vs=solitaire', icon: 'trophy', title: 'Solitaire', text: 'All 144 tiles, scored for the leaderboard.' },
     ],
   },
   friends: {
     heading: 'Play with friends',
     choices: [
-      { to: '/join', icon: '📱', title: 'Join or start a room', text: 'Everyone on their own phone. Up to 8 players.' },
-      { to: '/host', icon: '📺', title: 'Host on a TV', text: 'Every grid on the big screen; phones join with a code.' },
-      { to: '/join?theme=1', icon: '✦', title: 'Theme Race', text: 'Pick a theme: Holidays, Spooky, Food… Grids need its words.' },
+      { to: '/join', icon: 'phone', title: 'Join or start a room', text: 'Everyone on their own phone. Up to 8 players.' },
+      { to: '/host', icon: 'tv', title: 'Host on a TV', text: 'Every grid on the big screen; phones join with a code.' },
+      { to: '/join?theme=1', icon: 'sparkle', title: 'Theme Race', text: 'Pick a theme: Holidays, Spooky, Food… Grids need its words.' },
     ],
   },
 }
@@ -64,10 +64,10 @@ export function Landing() {
         </>
       )}
 
-      <nav className="mt-8 flex flex-wrap justify-center gap-x-1 gap-y-2 whitespace-nowrap" aria-label="More">
-        <Link to="/how-to-play" className="tp-button px-3" data-variant="ghost">How to play</Link>
-        <Link to="/leaderboard" className="tp-button px-3" data-variant="ghost">Leaderboard</Link>
-        <Link to="/settings" className="tp-button px-3" data-variant="ghost">Settings</Link>
+      <nav className="mt-8 flex flex-wrap justify-center whitespace-nowrap" aria-label="More">
+        <Link to="/how-to-play" className="tp-button px-2.5" data-variant="ghost">How to play</Link>
+        <Link to="/leaderboard" className="tp-button px-2.5" data-variant="ghost">Leaderboard</Link>
+        <Link to="/settings" className="tp-button px-2.5" data-variant="ghost">Settings</Link>
       </nav>
     </Page>
   )
@@ -77,7 +77,7 @@ export function Landing() {
 function ChoiceLink({ choice, primary }: { choice: Choice; primary: boolean }) {
   return (
     <Link to={choice.to} className="tp-button justify-start gap-3 py-3 text-left" data-variant={primary ? 'primary' : undefined}>
-      <span aria-hidden className="w-8 shrink-0 text-center text-2xl">{choice.icon}</span>
+      <Icon name={choice.icon} size={26} className="w-8 shrink-0" />
       <span className="grid gap-0.5">
         <span>{choice.title}</span>
         <span className="text-sm font-normal opacity-80">{choice.text}</span>

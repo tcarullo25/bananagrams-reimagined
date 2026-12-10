@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { ActionBar } from './ActionBar'
-import { KeyHelpDialog, ReturnAllDialog, SwapDialog } from './GameDialogs'
+import { KeyHelpDialog, QuitDialog, ReturnAllDialog, SwapDialog } from './GameDialogs'
 import { GridSurface, type GridSurfaceHandle } from './GridSurface'
 import { OpponentStrip } from './OpponentStrip'
 import { RoomOverlays } from './Page'
@@ -15,7 +15,10 @@ import { useFlash } from '../hooks/useFlash'
 import type { GameRoom } from '../hooks/useGameRoom'
 import { useKeyboardPlay } from '../hooks/useKeyboardPlay'
 import { useNow } from '../hooks/useNow'
+import { useTapTyping } from '../hooks/useTapTyping'
 import { useTileInteraction } from '../hooks/useTileInteraction'
+import { useUndo } from '../hooks/useUndo'
+import { useWakeLock } from '../hooks/useWakeLock'
 import { displayRack, shuffledOrder } from '../lib/board'
 import { enterBlockedMessage } from '../lib/keyboard'
 import { playRules } from '../lib/playRules'
@@ -38,6 +41,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
 
   const [swapTile, setSwapTile] = useState<number | null>(null)
   const [confirmReturnAll, setConfirmReturnAll] = useState(false)
+  const [confirmQuit, setConfirmQuit] = useState(false)
   // No custom order = A→Z (the default); otherwise the order from the last Shuffle, for this round only.
   const [shuffled, setShuffled] = useState<{ round: number | undefined; order: number[] } | null>(null)
   const rackOrder = shuffled && shuffled.round === game?.round ? shuffled.order : null
@@ -51,6 +55,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const frozen = frozenFor > 0
   // Out of the round (Strict invalid DONE, or away too long): watch until it ends.
   const canPlay = playing && !frozen && !out
+  useWakeLock(playing)
   const [lookMode, setLookMode] = useState(false)
   const lookHere = useFlash(state.lookHere, 5000)
 
@@ -65,10 +70,15 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     else setSwapTile(tileId)
   }
 
+  // Every placement goes through `act` so Undo knows the last one.
+  const { act, canUndo, undo } = useUndo(room.act, game?.round, board.grid)
+
   const interaction = useTileInteraction({
-    grid, board, act: room.act, enabled: canPlay,
+    grid, board, act, enabled: canPlay,
     requestSwap: askSwap,
     onDragMove: (x, y) => ghost.current?.moveTo(x, y),
+    onDragStart: () => tapTyping.stop(),
+    onRackTileTap: (tile) => tapTyping.tapTile(tile.letter),
   })
 
   const rack = useMemo(() => displayRack(board.rack, rackOrder), [board.rack, rackOrder])
@@ -90,9 +100,9 @@ export function GameScreen({ room, onQuit, resultsActions }: {
 
   const primaryReady = board.rack.length === 0 && teammatesLeft === 0 && canPlay && !themeWaits
   const keyboard = useKeyboardPlay({
-    board, rack, act: room.act, grid,
+    board, rack, act, grid,
     enabled: canPlay,
-    paused: swapTile !== null || confirmReturnAll,
+    paused: swapTile !== null || confirmReturnAll || confirmQuit,
     primaryReady,
     primaryBlocked: enterBlockedMessage({ rackLeft: board.rack.length, themeShort, teammatesLeft, together: isCoop }),
     onPrimary: () => (primary === 'DRAW!' ? room.draw() : room.done()),
@@ -101,14 +111,19 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     resetKey: game?.round,
   })
 
+  const onTypingHint = useCallback(() => showToast('Tap tiles to type them in. Tap the square again to turn.', 'info'), [showToast])
+  const tapTyping = useTapTyping(keyboard, game?.round, canPlay, onTypingHint)
+
   const onCellTap = useCallback((cell: { x: number; y: number }) => {
     if (lookMode) { room.ping('LookHere', cell); setLookMode(false); return }
-    if (interaction.selection || !keyboard.active) interaction.tapCell(cell)
-    else keyboard.clickCell(cell)
-  }, [interaction, keyboard, lookMode, room])
+    if (interaction.selection) interaction.tapCell(cell)
+    else if (tapTyping.available) tapTyping.start(cell)
+    else if (keyboard.active) keyboard.clickCell(cell)
+    else interaction.tapCell(cell)
+  }, [interaction, keyboard, lookMode, room, tapTyping])
 
   const returnAll = () => {
-    for (const t of board.grid) room.act({ kind: 'return', tileId: t.id })
+    for (const t of board.grid) act({ kind: 'return', tileId: t.id })
     setConfirmReturnAll(false)
   }
 
@@ -119,7 +134,8 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       clockOffsetMs={state.clockOffsetMs}
       frozenSeconds={state.results ? (state.results.coop ? state.results.coop.secondsLeft : state.results.elapsedSeconds) : null}
       endsAtUtc={game?.endsAtUtc ?? null}
-      onQuit={onQuit}
+      // Still in the round: quitting gives up the game, so ask first.
+      onQuit={playing && !out && game?.yourRack != null ? () => setConfirmQuit(true) : onQuit}
     />
   )
 
@@ -153,21 +169,25 @@ export function GameScreen({ room, onQuit, resultsActions }: {
           <Icon name="snowflake" title="Frozen" /> Frozen for {frozenFor}s: fix your grid, then try DONE again
         </div>
       )}
-      <GridSurface
-        ref={grid}
-        tiles={board.grid}
-        selectedIds={interaction.selection?.from === 'grid' ? (interaction.selection.word ?? [interaction.selection.tileId]) : []}
-        draggingId={interaction.drag?.from === 'grid' ? interaction.drag.tileId : null}
-        hasSelection={interaction.selection !== null}
-        fitKey={game?.round}
-        cursor={keyboard.active && playing ? keyboard.cursor : null}
-        shake={state.shake}
-        marker={lookHere}
-        invalidCells={badCells}
-        themeCells={progress?.cells}
-        onCellTap={onCellTap}
-        onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
-      />
+      {/* The grid's wrapper anchors the toast slip, so it lands on the table below the opponents. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <GridSurface
+          ref={grid}
+          tiles={board.grid}
+          selectedIds={interaction.selection?.from === 'grid' ? (interaction.selection.word ?? [interaction.selection.tileId]) : []}
+          draggingId={interaction.drag?.from === 'grid' ? interaction.drag.tileId : null}
+          hasSelection={interaction.selection !== null}
+          fitKey={game?.round}
+          cursor={keyboard.active && playing ? keyboard.cursor : null}
+          shake={state.shake}
+          marker={lookHere}
+          invalidCells={badCells}
+          themeCells={progress?.cells}
+          onCellTap={onCellTap}
+          onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
+        />
+        <RoomOverlays room={room} toastOnTable />
+      </div>
       {myTeam !== null && playing && (
         <TeamPings onPing={(kind) => room.ping(kind)} lookMode={lookMode} onToggleLook={() => setLookMode((v) => !v)} />
       )}
@@ -190,11 +210,14 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         canReturnAll={board.grid.length > 0 && playing}
         shake={state.shake}
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'rack')}
-        onRackTap={interaction.tapRack}
+        onRackTap={() => { interaction.tapRack(); tapTyping.stop() }}
         onShuffle={() => setShuffled({ round: game?.round, order: shuffledOrder(rack) })}
         onAlphabetize={() => setShuffled(null)}
         onReturnAll={() => setConfirmReturnAll(true)}
-        onShowKeys={keyboard.active ? () => keyboard.setShowHelp(true) : undefined}
+        // While tap-typing, Undo works like Backspace (the cursor steps back with it).
+        canUndo={canPlay && (tapTyping.typing ? board.grid.length > 0 : canUndo)}
+        onUndo={tapTyping.typing ? keyboard.erase : undo}
+        onShowKeys={keyboard.active && !tapTyping.available ? () => keyboard.setShowHelp(true) : undefined}
         emptyHint={!playing || out ? undefined : themeShort ? `lay ${themeShort}` : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
       />
 
@@ -211,13 +234,13 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         />
       )}
       {confirmReturnAll && <ReturnAllDialog onReturnAll={returnAll} onCancel={() => setConfirmReturnAll(false)} />}
+      {confirmQuit && <QuitDialog onePlayer={onePlayer} onQuit={onQuit} onCancel={() => setConfirmQuit(false)} />}
       {keyboard.showHelp && <KeyHelpDialog oneForOne={isCoop} onClose={() => keyboard.setShowHelp(false)} />}
 
       {phase === 'Ended' && state.results && (
         <ResultsView results={state.results} me={me} myTeam={myTeam} solo={onePlayer} actions={resultsActions} scoreboard={state.scoreboard} />
       )}
 
-      <RoomOverlays room={room} />
     </main>
   )
 }

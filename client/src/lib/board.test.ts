@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  alphabeticalOrder, applyAction, displayRack, displayedBoard, extractWords, formatClock, orderRack, shiftMoves, shuffledOrder, wordAt, type Board,
+  alphabeticalOrder, applyAction, displayRack, displayedBoard, extractWords, formatClock, lastPlaced, orderRack, shiftMoves, shuffledOrder, wordAt, type Board,
 } from './board'
 
 const board: Board = {
@@ -121,5 +121,17 @@ describe('formatClock', () => {
     expect(formatClock(0)).toBe('0:00')
     expect(formatClock(65.9)).toBe('1:05')
     expect(formatClock(600)).toBe('10:00')
+  })
+})
+
+describe('lastPlaced', () => {
+  const grid = [{ id: 4, letter: 'S', x: 0, y: 0 }, { id: 7, letter: 'O', x: 1, y: 0 }]
+  it('picks the newest placement still on the grid', () => {
+    expect(lastPlaced([4, 7], grid)).toBe(7)
+    expect(lastPlaced([7, 4, 9], grid)).toBe(4)
+  })
+  it('is null when nothing placed is left', () => {
+    expect(lastPlaced([], grid)).toBeNull()
+    expect(lastPlaced([9], grid)).toBeNull()
   })
 })

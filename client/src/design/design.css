@@ -680,6 +680,24 @@
   .tp-panel[data-status="winner"]::before { border: 4px solid var(--tp-action); }
   .tp-panel[data-spotlight] { z-index: 2; outline: 5px solid var(--tp-action); outline-offset: 6px; }
 
+  /* Phone spectators get the TV view too: TV type (≥ 32 px, read from 3 m) would overflow a phone. */
+  @media (max-width: 700px) {
+    .tp-panel { padding: 12px 14px; border-radius: 14px; }
+    .tp-panel::before { inset: 5px; border-radius: 10px; }
+    .tp-panel__head { gap: 8px; min-height: 28px; }
+    .tp-panel__head .tp-marker { width: 18px; height: 18px; }
+    .tp-panel__name { font-size: 18px; }
+    .tp-panel__vip { padding: 1px 6px 2px; font-size: 13px; border-radius: 4px; }
+    .tp-panel__vip svg { width: 16px; height: 16px; }
+    .tp-panel__count { gap: 4px; font-size: 16px; }
+    .tp-panel__count svg { width: 16px; height: 16px; }
+    .tp-panel__body { margin-top: 6px; }
+    .tp-panel__status { gap: 8px; font-size: 20px; }
+    .tp-panel__status svg { width: 22px; height: 22px; }
+    .tp-panel[data-status="frozen"] .tp-panel__status span { padding: 4px 10px 5px; gap: 6px; }
+    .tp-panel[data-spotlight] { outline-width: 3px; outline-offset: 3px; }
+  }
+
   /* ---------------------------------------------------------------------------------------------
    * Toast: a paper slip on the table
    * ------------------------------------------------------------------------------------------- */
@@ -702,6 +720,10 @@
   }
   .tp-toast[data-tone="error"] { box-shadow: inset 5px 0 0 var(--tp-alert), 0 1px 1px rgb(0 0 0 / 0.25), 2px 8px 14px rgb(0 0 0 / 0.28); padding-left: 16px; }
   .tp-toast[data-size="tv"] { font-size: 36px; padding: 18px 28px 20px 22px; gap: 18px; max-width: 1200px; }
+  /* Phone spectators: TV slips at phone size (36 px text would run off the screen). */
+  @media (max-width: 700px) {
+    .tp-toast[data-size="tv"] { font-size: 16px; padding: 11px 16px 12px 12px; gap: 12px; max-width: min(92vw, 420px); }
+  }
 
   .tp-toast__glyph {
     flex: none;
@@ -716,6 +738,10 @@
   .tp-toast[data-tone="error"] .tp-toast__glyph { color: var(--tp-alert); }
   .tp-toast[data-size="tv"] .tp-toast__glyph { width: 48px; height: 48px; border-width: 3px; }
   .tp-toast[data-size="tv"] .tp-toast__glyph svg { width: 28px; height: 28px; }
+  @media (max-width: 700px) {
+    .tp-toast[data-size="tv"] .tp-toast__glyph { width: 26px; height: 26px; border-width: 2px; }
+    .tp-toast[data-size="tv"] .tp-toast__glyph svg { width: 16px; height: 16px; }
+  }
 
   /* ---------------------------------------------------------------------------------------------
    * Player marker
@@ -727,12 +753,13 @@
    * Lobby code
    * ------------------------------------------------------------------------------------------- */
 
-  .tp-lobbycode { display: flex; align-items: center; justify-content: center; gap: 120px; font-family: var(--tp-font-ui); color: var(--tp-chalk); }
-  .tp-lobbycode__tiles { display: flex; gap: 28px; }
-  .tp-lobbycode__how { margin-top: 44px; font-size: 44px; font-weight: 600; line-height: 1.25; color: var(--tp-chalk-soft); }
+  /* Sized for a 1080p TV, scaling down (and wrapping the QR under the code) on laptops and phone spectators. */
+  .tp-lobbycode { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(24px, 6vw, 120px); max-width: 100%; font-family: var(--tp-font-ui); color: var(--tp-chalk); }
+  .tp-lobbycode__tiles { display: flex; gap: clamp(8px, 1.5vw, 28px); }
+  .tp-lobbycode__how { margin-top: clamp(16px, 2.3vw, 44px); font-size: clamp(18px, 2.3vw, 44px); font-weight: 600; line-height: 1.25; color: var(--tp-chalk-soft); overflow-wrap: anywhere; }
   .tp-lobbycode__how b { color: var(--tp-chalk); font-weight: 800; }
-  .tp-lobbycode__qr { display: flex; flex-direction: column; align-items: center; gap: 22px; font-size: 36px; font-weight: 600; color: var(--tp-chalk-soft); }
-  .tp-lobbycode__card { padding: 22px; border-radius: 10px; background: var(--tp-tile); rotate: 1.5deg; box-shadow: 0 2px 0 rgb(0 0 0 / .25), 4px 14px 26px rgb(0 0 0 / .4); }
+  .tp-lobbycode__qr { display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 1.2vw, 22px); font-size: clamp(16px, 1.9vw, 36px); font-weight: 600; color: var(--tp-chalk-soft); }
+  .tp-lobbycode__card { padding: clamp(10px, 1.2vw, 22px); border-radius: 10px; background: var(--tp-tile); rotate: 1.5deg; box-shadow: 0 2px 0 rgb(0 0 0 / .25), 4px 14px 26px rgb(0 0 0 / .4); }
 }
 
 @media (prefers-reduced-motion: reduce) {

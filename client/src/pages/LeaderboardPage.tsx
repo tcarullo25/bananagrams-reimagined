@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Page } from '../components/Page'
 import { Segmented } from '../components/Segmented'
+import { Icon } from '../design'
 import { formatClock } from '../lib/board'
 import type { LeaderboardDto } from '../lib/contracts'
 
@@ -27,7 +28,7 @@ export function LeaderboardPage() {
 
   return (
     <Page align="top">
-      <h1 className="tp-display mt-6 text-4xl">🏆 Leaderboard</h1>
+      <h1 className="tp-display mt-6 flex items-center gap-3 text-4xl"><Icon name="trophy" size={36} strokeWidth={2.2} className="text-action" />Leaderboard</h1>
       <p className="mt-2 opacity-80">Solitaire · 144 tiles · same rules for everyone</p>
 
       <Segmented label="Period" className="mt-6 w-full max-w-xs" value={period} onChange={setPeriod}

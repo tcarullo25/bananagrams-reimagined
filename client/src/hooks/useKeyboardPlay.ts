@@ -67,6 +67,22 @@ export function useKeyboardPlay(opts: {
       : board.current.rack.filter((t) => !rack.current.some((r) => r.id === t.id)).concat(rack.current)
   }, [])
 
+  // Typing and Backspace, shared by the keyboard and by tap-to-type on phones (tap a rack tile = type it).
+  const type = useCallback((letter: string) => {
+    const r = typeLetter(board.current, rack.current, cursorRef.current, letter, typed.current)
+    if (r.error) latest.current.onError(r.error)
+    send(r.action)
+    typed.current = r.typed
+    setCursor(r.cursor)
+  }, [send, setCursor])
+
+  const erase = useCallback(() => {
+    const r = backspace(board.current, cursorRef.current, typed.current)
+    send(r.action)
+    typed.current = r.typed
+    setCursor(r.cursor)
+  }, [send, setCursor])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
@@ -86,17 +102,10 @@ export function useKeyboardPlay(opts: {
           if (tile) o.onSwapRequest(tile.id)
           else o.onError(`No ${e.key.toUpperCase()} on your rack.`)
         } else {
-          const r = typeLetter(board.current, rack.current, c, e.key, typed.current)
-          if (r.error) o.onError(r.error)
-          send(r.action)
-          typed.current = r.typed
-          setCursor(r.cursor)
+          type(e.key)
         }
       } else if (e.key === 'Backspace') {
-        const r = backspace(board.current, c, typed.current)
-        send(r.action)
-        typed.current = r.typed
-        setCursor(r.cursor)
+        erase()
       } else if (e.key === 'Delete') {
         const r = deleteAt(board.current, c, typed.current)
         send(r.action)
@@ -120,12 +129,15 @@ export function useKeyboardPlay(opts: {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [send, setCursor])
+  }, [send, setCursor, type, erase])
 
   const clickCell = useCallback((cell: { x: number; y: number }) => {
     setActive(true)
     setCursor(clickCellLogic(board.current, cursorRef.current, cell.x, cell.y), true)
   }, [setCursor])
 
-  return { cursor, active, showHelp, setShowHelp, clickCell }
+  /** Hides the cursor until the next key press or cell click (phones leaving tap-to-type). */
+  const deactivate = useCallback(() => setActive(false), [])
+
+  return { cursor, active, showHelp, setShowHelp, clickCell, type, erase, deactivate }
 }
