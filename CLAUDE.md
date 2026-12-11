@@ -65,7 +65,7 @@ tests/TileParty.Engine.Tests/ xUnit (TestKit.cs has rigging helpers)
 tests/TileParty.Server.Tests/ xUnit: Room with fake clock + SignalR end-to-end
 client/                       React + TS + Vite + Tailwind; src/lib is the tested core; e2e/ is Playwright
 client/src/design/            design system: tokens, primitives (Tile, Rack, Table, ActionToken, PlayerPanel…),
-                              motion, sound, haptics, fonts. Spec: DESIGN-SYSTEM.md; adoption guide: MIGRATION.md;
+                              motion, sound, music, haptics, fonts. Spec: DESIGN-SYSTEM.md; adoption guide: MIGRATION.md;
                               live preview at /styleguide
 deploy/artifact-cleanup.json  Artifact Registry cleanup policy for Cloud Run deploys (keeps the latest 3 images)
 data/enable1.txt              word list (public domain ENABLE)
@@ -105,6 +105,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 | `hooks/useTileInteraction.ts` | tap-to-place and drag/drop |
 | `hooks/useTapTyping.ts`, `hooks/useUndo.ts` | phones: after a placement (or a tap on a square) tap tiles to type them in, pending-tile rule; Undo (last placed tile, `lastPlaced` in `lib/board.ts`) |
 | `hooks/useWakeLock.ts` | keeps the screen on during a round and on the TV |
+| `hooks/useMusic.ts`, `components/MusicButton.tsx` | background music during a round (kit's `music`, score in `design/musicScore.ts`); the on/off button |
 | `components/CastButton.tsx`, `hooks/useCastToTv.ts`, `lib/cast.ts` | "Show on a TV": casts `/host?room=CODE` to a Chromecast (Presentation API) |
 | `components/ZoomControls.tsx`, `lib/layout.ts` | zoom in / out / fit buttons on the grid; rack tile size (7 a row on a 390 px phone) |
 | `lib/keyboard.ts`, `hooks/useKeyboardPlay.ts` | keyboard play: cursor logic (unit tested) and key wiring |
@@ -439,7 +440,12 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     for the cursor until then (panning moved the board under the next tap). Hint: "Tap tiles to keep spelling.
     Tap the yellow square to turn."
 
-60. **Holding a tile lights up where it can go** (user request, 2026-12-11: "when you're holding on to a letter
+60. **Music** (user request, 2026-12-10; "rather not make it too complex" because of hosting): synthesized in
+    the browser like the sound effects (`design/music.ts`, score in `design/musicScore.ts`), so no files and
+    no server cost. Off by default, its own switch (Settings, a note button in the game's top bar and the TV
+    header). Plays only during a round, pauses when the tab is hidden. In Party rooms only the TV plays it
+    (phones would clash with it and each other); phone spectators don't.
+61. **Holding a tile lights up where it can go** (user request, 2026-12-11: "when you're holding on to a letter
     highlight swap"). A tile picked up by a tap or a drag lights SWAP (marigold dashed ring, "Tap to swap E" /
     "Drop here to swap"), but only when SWAP would take it: one tile (not a word), pool ≥ 3 (Co-op ≥ 1), and on
     a shared grid only from your own rack. A held grid tile or word also rings the rack ("Tap here to put

@@ -36,7 +36,8 @@ export const sound = {
   },
 }
 
-function audio(): AudioContext | null {
+/** The page's one AudioContext (shared with `music.ts`), created on first use; null without Web Audio. */
+export function audio(): AudioContext | null {
   if (ctx) return ctx
   const AC = typeof window !== 'undefined' ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) : undefined
   if (!AC) return null

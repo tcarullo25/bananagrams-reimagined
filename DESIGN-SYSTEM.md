@@ -170,6 +170,12 @@ change. Meaning never depends on motion.
 `shff` (draw: band-passed noise sweep, 220 ms), `error` (two low soft blips). The audio context is
 only created on the first `play` after sound is turned on, so nothing touches audio before a gesture.
 
+`design/music.ts` + `design/musicScore.ts`: background music, also synthesized (nothing to host). The
+score is pure data (`notesAt(step)`: a 20-bar loop in C, I–vi–IV–V, 108 bpm, sections A and B plus a
+4-bar break without drums or lead); `music.ts` schedules it with a short lookahead into its own gain
+(0.16, fades in and out). **Off by default**, persisted (`tp.music`), separate from sound effects. Plays
+only while a screen asks for it (`music.want()`, `useMusic`) and the tab is visible.
+
 `design/haptics.ts`: `navigator.vibrate` where supported (Android Chrome; iOS Safari has none).
 On by default, persisted (`tp.haptics`). Patterns: `place` 8 ms, `draw` 12-40-12, `error` 30-50-30.
 

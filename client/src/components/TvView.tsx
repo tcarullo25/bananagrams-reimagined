@@ -5,11 +5,13 @@ import {
 } from '../design'
 import type { GameRoom } from '../hooks/useGameRoom'
 import { useNow } from '../hooks/useNow'
+import { useMusic } from '../hooks/useMusic'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { formatClock } from '../lib/board'
 import type { PlayerDto, ScoreboardDto } from '../lib/contracts'
 import { CastButton } from './CastButton'
 import { ConnectionBanner } from './ConnectionBanner'
+import { MusicButton } from './MusicButton'
 import { ThemeResults, THEME_MARK } from './Theme'
 import { Clock } from './TopBar'
 
@@ -25,6 +27,8 @@ export function TvView({ room, onLeave }: { room: GameRoom; onLeave?: () => void
   const joinPath = `${location.host}/join`
   // The shared screen stays on all evening (a laptop or TV browser would otherwise sleep mid-party).
   useWakeLock(true)
+  // Only the real TV plays music (a phone spectator stands next to it), and only during a round.
+  useMusic(snapshot.phase === 'Playing' && snapshot.you.role === 'Host')
 
   return (
     <TableSurface tone="tv" className="flex min-h-dvh flex-col text-[clamp(16px,1.6vw,32px)]" data-testid="tv">
@@ -71,6 +75,7 @@ function TvHeader({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
         Join at <b>{location.host}/join</b> · code <b className="tracking-widest" data-testid="tv-code">{snapshot.code}</b>
       </span>
       <CastButton code={snapshot.code} onError={room.showToast} round />
+      {snapshot.you.role === 'Host' && <MusicButton className="bg-black/25 active:bg-black/40" />}
       <button
         type="button"
         aria-label={soundOn ? 'Mute sound' : 'Turn sound on'}
