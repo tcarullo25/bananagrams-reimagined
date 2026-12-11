@@ -12,6 +12,7 @@ namespace TileParty.Engine.Bots;
 public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfile profile, SeededRandom rng)
 {
     // The rules in force for the current decision (the dictionary plus the game's shortest-word limit).
+    private readonly IWordList _dictionary = dictionary;
     private IWordList words = dictionary;
     private int _minLen = 2;
 
@@ -23,7 +24,7 @@ public sealed class BotBrain(BotLexicon lexicon, IWordList dictionary, BotProfil
     {
         _minLen = Math.Max(2, v.MinWordLength);
         _theme = v.Theme?.Theme;
-        words = WordList.WithMinLength(dictionary, _minLen);
+        words = WordList.WithMinLength(_dictionary, _minLen);
 
         var grid = new Dictionary<Cell, Tile>(v.Grid);
 
