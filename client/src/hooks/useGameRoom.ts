@@ -132,10 +132,10 @@ export function useGameRoom() {
     if (!conn) return
     const id = nextActionId()
     dispatch({ type: 'pending', action: { id, action } })
-    if (action.kind === 'place' || action.kind === 'move') {
+    if (action.kind === 'place' || action.kind === 'move' || action.kind === 'moveMany') {
       sound.play('clack')
       haptics.play('place')
-    }
+    } else if (action.kind === 'return') sound.play('lift')
     const send = (() => {
       switch (action.kind) {
         case 'place': return conn.placeTile(id, action.tileId, action.x, action.y)

@@ -165,15 +165,18 @@ change. Meaning never depends on motion.
 
 ## 6. Sound and haptics
 
-`design/sound.ts`: synthesized with Web Audio, no audio files. **Off by default**, persisted in
-`localStorage` (`tp.sound`). Sounds: `clack` (tile set down: short filtered click with a woody body),
-`shff` (draw: band-passed noise sweep, 220 ms), `error` (two low soft blips). The audio context is
+`design/sound.ts`: synthesized with Web Audio, no audio files. **On by default** (user request, was off),
+persisted in `localStorage` (`tp.sound`). Sounds: `clack` (tile set down: short filtered click with a woody body),
+`shff` (draw: band-passed noise sweep, 220 ms), `error` (two low soft blips), `lift` (tile back to the
+rack: upward tick), `swap` (two crossing glides + shff), `go` (round start: rising arpeggio), `win`
+(fanfare to a held chord), `lose` (three falling "aww" notes), `freeze` (icy chimes tumbling down), `ping`
+(two-tone bell). The same sound twice within 40 ms plays once. The audio context is
 only created on the first `play` after sound is turned on, so nothing touches audio before a gesture.
 
 `design/music.ts` + `design/musicScore.ts`: background music, also synthesized (nothing to host). The
 score is pure data (`notesAt(step)`: a 20-bar loop in C, I–vi–IV–V, 108 bpm, sections A and B plus a
 4-bar break without drums or lead); `music.ts` schedules it with a short lookahead into its own gain
-(0.16, fades in and out). **Off by default**, persisted (`tp.music`), separate from sound effects. Plays
+(0.16, fades in and out). **On by default** (user request), persisted (`tp.music`), separate from sound effects. Plays
 only while a screen asks for it (`music.want()`, `useMusic`) and the tab is visible.
 
 `design/haptics.ts`: `navigator.vibrate` where supported (Android Chrome; iOS Safari has none).

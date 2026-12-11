@@ -4,6 +4,7 @@ import type { RoundResultsDto, ScoreboardDto, SolitaireResultDto } from '../lib/
 import { ThemeResults, THEME_MARK } from './Theme'
 import { Scoreboard } from './TvView'
 import { formatClock } from '../lib/board'
+import { iWonRound } from '../lib/playRules'
 
 interface Props {
   results: RoundResultsDto
@@ -21,7 +22,7 @@ interface Props {
 export function ResultsView({ results, me, myTeam = null, solo, actions, scoreboard }: Props) {
   const won = results.winnerPlayerId != null
   const teamWin = results.winnerTeam != null
-  const iWon = won && (teamWin ? results.winnerTeam === myTeam : results.winnerPlayerId === me)
+  const iWon = iWonRound(results, me, myTeam)
   const coop = results.coop
   const title = coop ? (coop.completed ? 'Done together!' : "Time's up!")
     : solo ? (won ? 'Solved!' : 'Round over')

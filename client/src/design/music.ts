@@ -1,6 +1,6 @@
 /**
  * Background music, synthesized live from `musicScore.ts` (no audio files, nothing to host).
- * Off by default; the choice persists in localStorage. It plays only while some screen asks for it
+ * On by default; the choice persists in localStorage. It plays only while some screen asks for it
  * (`want`) *and* it is turned on, and pauses while the tab is hidden.
  */
 import { LOOP_STEPS, STEP_SECONDS, midiToHz, notesAt, type NoteEvent } from './musicScore'
@@ -11,7 +11,7 @@ const VOLUME = 0.16
 const LOOKAHEAD = 0.15
 const TICK_MS = 30
 
-let enabled = read(KEY, false)
+let enabled = read(KEY, true)
 let wanted = 0
 let timer: ReturnType<typeof setInterval> | null = null
 let master: GainNode | null = null
