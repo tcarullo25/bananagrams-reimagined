@@ -302,7 +302,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     `PointsToWin` (5–30, default 10) wins the match; the next round starts a new match. Family filter on
     by default for rooms created by `/host`. "Just watch" on /join (or joining a full room) = spectator
     with the TV view. Phones get "Look at the TV!" in the lobby and on others' Draws.
-40. **TV sound** is off until someone presses the speaker button (browsers block autoplay anyway).
+40. **TV sound** starts after someone presses a key or clicks on the TV (browsers block autoplay); the speaker button mutes it. (Sound was off by default until decision 61.)
 
 41. **Teams (M4)** is a setting, not a mode: `RoomSettingsDto.TeamCount` 0/2/3/4 in Classic or Party
     rooms. Turning it on balances players; the VIP moves players (`SetTeam`) or shuffles
@@ -331,7 +331,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 45. **Long-press** (450 ms, no movement) on a placed tile selects its word (across if it has one, else
     down); tap or drag to a cell moves the word so the pressed tile lands there (`MoveTiles`), tap or
     drag to the rack returns it. A word can't be dropped on SWAP.
-46. **Settings screen** is per device: name, sound (off by default), vibration (on by default), stored by
+46. **Settings screen** is per device: name, sound and music (on by default since decisions 60–61), vibration (on by default), stored by
     the design kit in localStorage.
 
 47. **Two-letter supplement** (resolves open question A): `data/supplement.txt` adds QI, ZA, KI, OI, FE, DA,
@@ -455,6 +455,10 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     drag highlight never showed; the token's hook is now `data-zone`. Same idea: a greyed-out DRAW!/DONE! is
     `aria-disabled` rather than `disabled`, so tapping it explains what it waits for ("Place all your tiles
     first.", the Enter key's message); it stays truly disabled while "Checking".
+61. **More sound effects, on by default** (user request, 2026-12-10, "spice it up"): sound effects default on
+    like the music. New sounds: GO! at round start, a win fanfare or a friendly "aww" at the end
+    (`roundEndSound` in `lib/playRules.ts`: you/your team/Co-op completed; the TV cheers any win), SWAP, frozen,
+    team ping, and a tick when a tile goes back to the rack. Events trigger them in `hooks/roomEvents.ts`.
 
 ## Open questions (for the user)
 

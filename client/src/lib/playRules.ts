@@ -1,4 +1,4 @@
-import type { RoomSnapshotDto } from './contracts'
+import type { RoomSnapshotDto, RoundResultsDto } from './contracts'
 
 /** What the in-game screen needs to know about the rules for this player right now. */
 export interface PlayRules {
@@ -65,4 +65,22 @@ export function heldTargets(held: Held | null, o: { poolCount: number; oneForOne
     swap: !held.word && (held.from === 'rack' || !o.sharedGrid) && o.poolCount >= (o.oneForOne ? 1 : 3),
     rack: held.from === 'grid',
   }
+}
+
+/** Did this player (or their team) win the round? Solo and Solitaire count a solved grid as a win. */
+export function iWonRound(results: RoundResultsDto, me: number | null, myTeam: number | null): boolean {
+  if (results.winnerPlayerId == null) return false
+  return results.winnerTeam != null ? results.winnerTeam === myTeam : results.winnerPlayerId === me
+}
+
+/**
+ * The jingle at the end of a round: a fanfare when you (or your team, or everyone in Co-op) win; on the
+ * TV and for spectators, whenever anybody wins; otherwise a friendly "aww".
+ */
+export function roundEndSound(results: RoundResultsDto, snapshot: RoomSnapshotDto | null): 'win' | 'lose' {
+  if (results.coop) return results.coop.completed ? 'win' : 'lose'
+  if (!snapshot || snapshot.you.role !== 'Player') return results.winnerPlayerId != null ? 'win' : 'lose'
+  const me = snapshot.you.playerId
+  const myTeam = snapshot.players.find((p) => p.id === me)?.team ?? null
+  return iWonRound(results, me, myTeam) ? 'win' : 'lose'
 }

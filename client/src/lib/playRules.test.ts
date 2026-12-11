@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { PlayerDto, RoomSnapshotDto } from './contracts'
-import { heldTargets, heldTile, playRules, type Held } from './playRules'
+import type { PlayerDto, RoomSnapshotDto, RoundResultsDto } from './contracts'
+import { heldTargets, heldTile, playRules, roundEndSound, type Held } from './playRules'
 
 const player = (id: number, over: Partial<PlayerDto> = {}): PlayerDto => ({
   id, name: `P${id}`, isVip: id === 1, isBot: false, connected: true, status: 'Active', rackCount: 0, gridCount: 0, ...over,
@@ -95,5 +95,32 @@ describe('heldTargets', () => {
   it('lights the rack only for placed tiles', () => {
     expect(heldTargets(held(), o).rack).toBe(false)
     expect(heldTargets(held({ from: 'grid' }), o).rack).toBe(true)
+  })
+})
+
+describe('roundEndSound', () => {
+  const results = (over: Partial<RoundResultsDto> = {}): RoundResultsDto => ({
+    round: 1, winnerPlayerId: 1, winnerName: 'P1', winningGrid: [], winningWords: [], tilesRemaining: [],
+    longestWord: null, fastestDraw: null, elapsedSeconds: 60, ...over,
+  })
+
+  it('cheers for the winner and says "aww" to everyone else', () => {
+    expect(roundEndSound(results(), snapshot())).toBe('win')
+    expect(roundEndSound(results({ winnerPlayerId: 2 }), snapshot())).toBe('lose')
+    expect(roundEndSound(results({ winnerPlayerId: null }), snapshot())).toBe('lose')
+  })
+
+  it('cheers for the whole winning team', () => {
+    const snap = snapshot({ players: [player(1, { team: 2 }), player(2, { team: 2 }), player(3, { team: 1 })] })
+    expect(roundEndSound(results({ winnerPlayerId: 2, winnerTeam: 2 }), snap)).toBe('win')
+    expect(roundEndSound(results({ winnerPlayerId: 3, winnerTeam: 1 }), snap)).toBe('lose')
+  })
+
+  it('Co-op wins together; the TV cheers for any winner', () => {
+    const coop = { tilesTotal: 50, tilesScored: 50, completed: true, secondsLeft: 30, stars: 3 }
+    expect(roundEndSound(results({ winnerPlayerId: null, coop }), snapshot())).toBe('win')
+    expect(roundEndSound(results({ winnerPlayerId: null, coop: { ...coop, completed: false } }), snapshot())).toBe('lose')
+    const tv = snapshot({ you: { playerId: null, role: 'Host', isVip: false } })
+    expect(roundEndSound(results({ winnerPlayerId: 2 }), tv)).toBe('win')
   })
 })
