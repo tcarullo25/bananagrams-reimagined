@@ -108,12 +108,14 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const themeShort = themeWaits && theme && progress ? themeShortText(theme.name, theme.wordsNeeded - progress.count) : undefined
 
   const primaryReady = board.rack.length === 0 && teammatesLeft === 0 && canPlay && !themeWaits
+  // Why DRAW!/DONE! is greyed out, for Enter and for a tap on the token.
+  const primaryBlocked = canPlay ? enterBlockedMessage({ rackLeft: board.rack.length, themeShort, teammatesLeft, together: isCoop }) : null
   const keyboard = useKeyboardPlay({
     board, rack, act, grid,
     enabled: canPlay,
     paused: swapTile !== null || confirmReturnAll || confirmQuit,
     primaryReady,
-    primaryBlocked: enterBlockedMessage({ rackLeft: board.rack.length, themeShort, teammatesLeft, together: isCoop }),
+    primaryBlocked,
     onPrimary: () => (primary === 'DRAW!' ? room.draw() : room.done()),
     onSwapRequest: (id) => setSwapTile(id),
     onError: (text) => room.showToast(text),
@@ -221,6 +223,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         swapOneForOne={isCoop}
         onSwapTap={onSwapTap}
         onPrimary={primary === 'DRAW!' ? room.draw : room.done}
+        onPrimaryBlocked={() => { if (primaryBlocked) room.showToast(primaryBlocked, 'info') }}
         primarySub={themeShort}
       />
       <Rack

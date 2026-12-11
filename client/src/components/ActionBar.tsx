@@ -14,6 +14,8 @@ interface Props {
   swapOneForOne?: boolean
   onSwapTap: () => void
   onPrimary: () => void
+  /** The greyed-out primary token was tapped: say what it's waiting for. */
+  onPrimaryBlocked?: () => void
   /** Why the primary token is waiting, under its label (Theme Race: "2 more Holidays words"). */
   primarySub?: string
 }
@@ -22,7 +24,7 @@ interface Props {
  * SWAP doubles as a drop zone and lights up while a tile it can take is held; the primary token pops once
  * when it becomes available.
  */
-export function ActionBar({ poolCount, primary, ready, checking, swapHeld, overSwap, swapOneForOne, onSwapTap, onPrimary, primarySub }: Props) {
+export function ActionBar({ poolCount, primary, ready, checking, swapHeld, overSwap, swapOneForOne, onSwapTap, onPrimary, onPrimaryBlocked, primarySub }: Props) {
   const swapMin = swapOneForOne ? 1 : 3
   return (
     <div className="mx-auto flex w-full max-w-2xl gap-3 px-3.5 pt-1.5 pb-3">
@@ -42,7 +44,10 @@ export function ActionBar({ poolCount, primary, ready, checking, swapHeld, overS
       <ActionToken
         variant={primary === 'DRAW!' ? 'draw' : 'done'}
         aria-label={primary}
-        onClick={onPrimary}
+        // Greyed out but still tappable (aria-disabled), so a tap can explain what it's waiting for.
+        onClick={ready ? onPrimary : onPrimaryBlocked}
+        disabled={checking}
+        aria-disabled={!ready && !checking ? true : undefined}
         state={checking ? 'busy' : ready ? 'available' : 'disabled'}
         sub={primarySub}
         className="flex-[1.4]"

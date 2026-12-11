@@ -17,7 +17,11 @@ test('race a Hard CPU from the landing page; an idle human loses', async ({ page
 
   // The CPU builds and draws; each of its Draws hands us a tile too.
   await expect.poll(() => rack.count(), { timeout: 30_000 }).toBeGreaterThan(21)
-  await expect(page.getByRole('button', { name: 'DRAW!' })).toBeDisabled() // our rack isn't empty
+  const draw = page.getByRole('button', { name: 'DRAW!' })
+  await expect(draw).toBeDisabled() // our rack isn't empty
+  // Greyed out, but a tap says what it's waiting for (force: Playwright won't click an aria-disabled button).
+  await draw.click({ force: true })
+  await expect(page.getByRole('status').filter({ hasText: 'Place all your tiles first.' })).toBeVisible()
 
   await expect(page.getByTestId('result-title')).toHaveText(/wins$/, { timeout: 100_000 })
   await expect(page.getByTestId('result-standings')).toContainText('finished')

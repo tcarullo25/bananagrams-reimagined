@@ -454,7 +454,7 @@
     opacity: 0.8;
   }
 
-  .tp-token:active:not(:disabled) .tp-token__face,
+  .tp-token:active:not(:disabled):not([aria-disabled="true"]) .tp-token__face,
   .tp-token[data-pressed] .tp-token__face { transform: translateY(calc(var(--depth) - 1px)); }
 
   .tp-token:focus-visible { outline: none; }
