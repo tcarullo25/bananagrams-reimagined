@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../design'
 import { formatClock } from '../lib/board'
+import { MusicButton } from './MusicButton'
 
 interface Props {
   poolCount: number
@@ -10,10 +11,12 @@ interface Props {
   /** Co-op: count down to this instead of counting up. */
   endsAtUtc?: string | null
   onQuit: () => void
+  /** Show the music on/off button (this screen plays music). */
+  showMusic?: boolean
 }
 
 /** Sits directly on the table: quit, pool and clock, with icons instead of uppercase labels. */
-export function TopBar({ poolCount, startedAtUtc, clockOffsetMs, frozenSeconds, endsAtUtc, onQuit }: Props) {
+export function TopBar({ poolCount, startedAtUtc, clockOffsetMs, frozenSeconds, endsAtUtc, onQuit, showMusic }: Props) {
   return (
     <div className="flex items-center gap-3 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1">
       <button type="button" onClick={onQuit} aria-label="Quit to home"
@@ -22,6 +25,7 @@ export function TopBar({ poolCount, startedAtUtc, clockOffsetMs, frozenSeconds, 
       </button>
       <Stat icon="pool" title="Pool" testId="stat-pool" value={String(poolCount)} />
       <div className="ml-auto" />
+      {showMusic && <MusicButton />}
       <Stat icon="clock" title="Time" testId="stat-time"
         value={frozenSeconds != null ? formatClock(frozenSeconds) : <Clock startedAtUtc={startedAtUtc} offset={clockOffsetMs} endsAtUtc={endsAtUtc} />} />
     </div>

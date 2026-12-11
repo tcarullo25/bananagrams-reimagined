@@ -10,6 +10,7 @@ installSpringVars()
 export * from './tokens'
 export * from './motion'
 export { sound, type SoundName } from './sound'
+export { music } from './music'
 export { haptics, type HapticName } from './haptics'
 
 export { Tile, TileGhost, type TileProps, type TileState, type TileWord, type TileGhostHandle } from './primitives/Tile'

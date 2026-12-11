@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Page, TextField } from '../components/Page'
 import { haptics, sound } from '../design'
+import { useMusicToggle } from '../hooks/useMusic'
 import { session } from '../lib/session'
 
-/** Device settings (this phone or computer only): name, sound, vibration. */
+/** Device settings (this phone or computer only): name, sound, music, vibration. */
 export function SettingsPage() {
   const [soundOn, setSoundOn] = useState(sound.enabled())
+  const [musicOn, setMusicOn] = useMusicToggle()
   const [hapticsOn, setHapticsOn] = useState(haptics.enabled())
   const [name, setName] = useState(() => session.name() ?? '')
 
@@ -20,6 +22,7 @@ export function SettingsPage() {
           hint={<span className="text-xs opacity-70">Used when you join a room.</span>} />
         <Toggle label="Sound effects" on={soundOn}
           onChange={(v) => { sound.setEnabled(v); setSoundOn(v); if (v) sound.play('clack') }} />
+        <Toggle label="Music" on={musicOn} note="Plays during a round." onChange={setMusicOn} />
         <Toggle label="Vibration" on={hapticsOn} note={haptics.supported() ? undefined : "This device can't vibrate."}
           onChange={(v) => { haptics.setEnabled(v); setHapticsOn(v); if (v) haptics.play('place') }} />
       </div>

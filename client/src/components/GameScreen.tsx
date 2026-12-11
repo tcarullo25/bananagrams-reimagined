@@ -18,6 +18,7 @@ import { useNow } from '../hooks/useNow'
 import { useTapTyping } from '../hooks/useTapTyping'
 import { useTileInteraction } from '../hooks/useTileInteraction'
 import { useUndo } from '../hooks/useUndo'
+import { useMusic } from '../hooks/useMusic'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { displayRack, shuffledOrder } from '../lib/board'
 import { enterBlockedMessage } from '../lib/keyboard'
@@ -56,6 +57,9 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   // Out of the round (Strict invalid DONE, or away too long): watch until it ends.
   const canPlay = playing && !frozen && !out
   useWakeLock(playing)
+  // At a party the TV plays the music; phones stay quiet so they don't clash with it.
+  const musicHere = snapshot.mode !== 'Party'
+  useMusic(playing && musicHere)
   const [lookMode, setLookMode] = useState(false)
   const lookHere = useFlash(state.lookHere, 5000)
 
@@ -146,6 +150,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       clockOffsetMs={state.clockOffsetMs}
       frozenSeconds={state.results ? (state.results.coop ? state.results.coop.secondsLeft : state.results.elapsedSeconds) : null}
       endsAtUtc={game?.endsAtUtc ?? null}
+      showMusic={musicHere}
       // Still in the round: quitting gives up the game, so ask first.
       onQuit={playing && !out && game?.yourRack != null ? () => setConfirmQuit(true) : onQuit}
     />
