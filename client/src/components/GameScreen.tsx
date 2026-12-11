@@ -21,7 +21,7 @@ import { useUndo } from '../hooks/useUndo'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { displayRack, shuffledOrder } from '../lib/board'
 import { enterBlockedMessage } from '../lib/keyboard'
-import { playRules } from '../lib/playRules'
+import { heldTargets, heldTile, playRules } from '../lib/playRules'
 import { themeBlocks, themeProgress, themeShortText } from '../lib/theme'
 
 /**
@@ -82,6 +82,9 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   })
 
   const rack = useMemo(() => displayRack(board.rack, rackOrder), [board.rack, rackOrder])
+  // Holding a tile lights up where else it can go: SWAP, and the rack for placed tiles.
+  const held = heldTile(interaction.selection, interaction.drag, interaction.selection?.from === 'grid' ? board.grid : board.rack)
+  const targets = heldTargets(canPlay ? held : null, { poolCount: state.poolCount, oneForOne: isCoop, sharedGrid: isCoop || myTeam !== null })
   const swapLetter = useMemo(
     () => [...board.rack, ...board.grid].find((t) => t.id === swapTile)?.letter,
     [board, swapTile])
@@ -208,7 +211,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         primary={primary}
         ready={primaryReady}
         checking={state.doneActionId !== null}
-        dragging={interaction.drag !== null}
+        swapHeld={targets.swap ? held : null}
         overSwap={interaction.overSwap}
         swapOneForOne={isCoop}
         onSwapTap={onSwapTap}
@@ -220,6 +223,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         selectedId={interaction.selection?.from === 'rack' ? interaction.selection.tileId : null}
         draggingId={interaction.drag?.from === 'rack' ? interaction.drag.tileId : null}
         canReturnAll={board.grid.length > 0 && playing}
+        takeBack={targets.rack ? held : null}
         shake={state.shake}
         onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'rack')}
         onRackTap={() => { interaction.tapRack(); tapTyping.stop(true) }}

@@ -439,6 +439,15 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     for the cursor until then (panning moved the board under the next tap). Hint: "Tap tiles to keep spelling.
     Tap the yellow square to turn."
 
+60. **Holding a tile lights up where it can go** (user request, 2026-12-11: "when you're holding on to a letter
+    highlight swap"). A tile picked up by a tap or a drag lights SWAP (marigold dashed ring, "Tap to swap E" /
+    "Drop here to swap"), but only when SWAP would take it: one tile (not a word), pool ≥ 3 (Co-op ≥ 1), and on
+    a shared grid only from your own rack. A held grid tile or word also rings the rack ("Tap here to put
+    back"). Rules are pure (`heldTile`, `heldTargets` in `lib/playRules.ts`). A tile typed in by tap-to-type
+    (decision 59) doesn't light SWAP: that would flash after nearly every placement. Bug fixed on the way:
+    `ActionBar`'s `data-drop="swap"` (for drag/drop) overwrote `ActionToken`'s `data-drop` styling hook, so the
+    drag highlight never showed; the token's hook is now `data-zone`.
+
 ## Open questions (for the user)
 
 - DESIGN.md §13 items (name, peeking, Party scoring tuning, hosting, sharing the engine with the client)

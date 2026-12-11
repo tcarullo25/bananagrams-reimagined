@@ -36,3 +36,33 @@ export function playRules(snapshot: RoomSnapshotDto, poolCount: number): PlayRul
     out: mine?.status === 'Eliminated' || mine?.status === 'Removed',
   }
 }
+
+/**
+ * A tile (or a long-pressed word) the player is holding: picked up by a tap (selected) or being dragged.
+ * The places it can go besides the grid light up, so SWAP and "put it back" are easy to find.
+ */
+export interface Held { from: 'rack' | 'grid'; letter: string; word: boolean; by: 'tap' | 'drag' }
+
+/** What's held right now, from the interaction's selection and drag (a drag wins; it can carry a word). */
+export function heldTile(
+  selection: { tileId: number; from: 'rack' | 'grid'; word?: number[] } | null,
+  drag: { tileId: number; letter: string; from: 'rack' | 'grid' } | null,
+  tiles: { id: number; letter: string }[],
+): Held | null {
+  const word = (selection?.word?.length ?? 0) > 1
+  if (drag) return { from: drag.from, letter: drag.letter, word: word && selection?.tileId === drag.tileId, by: 'drag' }
+  const letter = selection && tiles.find((t) => t.id === selection.tileId)?.letter
+  return selection && letter ? { from: selection.from, letter, word, by: 'tap' } : null
+}
+
+/**
+ * Where a held tile can go besides the grid. SWAP takes one tile (never a word), only while the pool can pay
+ * for it, and on a shared grid (Teams, Co-op) only from your own rack. The rack takes back placed tiles.
+ */
+export function heldTargets(held: Held | null, o: { poolCount: number; oneForOne: boolean; sharedGrid: boolean }) {
+  if (!held) return { swap: false, rack: false }
+  return {
+    swap: !held.word && (held.from === 'rack' || !o.sharedGrid) && o.poolCount >= (o.oneForOne ? 1 : 3),
+    rack: held.from === 'grid',
+  }
+}

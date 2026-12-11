@@ -6,8 +6,9 @@ interface Props {
   primary: 'DRAW!' | 'DONE!'
   ready: boolean
   checking: boolean
-  /** A tile is being dragged (SWAP shows it can take it), and whether it's over SWAP right now. */
-  dragging?: boolean
+  /** A tile SWAP can take is held (tapped or dragged): SWAP lights up and says how. */
+  swapHeld?: { letter: string; by: 'tap' | 'drag' } | null
+  /** The dragged tile is over SWAP right now. */
   overSwap?: boolean
   /** Co-op swaps 1 tile for 1 (needs only 1 in the pool). */
   swapOneForOne?: boolean
@@ -17,8 +18,11 @@ interface Props {
   primarySub?: string
 }
 
-/** SWAP doubles as a drop zone; the primary token pops once when it becomes available. */
-export function ActionBar({ poolCount, primary, ready, checking, dragging, overSwap, swapOneForOne, onSwapTap, onPrimary, primarySub }: Props) {
+/**
+ * SWAP doubles as a drop zone and lights up while a tile it can take is held; the primary token pops once
+ * when it becomes available.
+ */
+export function ActionBar({ poolCount, primary, ready, checking, swapHeld, overSwap, swapOneForOne, onSwapTap, onPrimary, primarySub }: Props) {
   const swapMin = swapOneForOne ? 1 : 3
   return (
     <div className="mx-auto flex w-full max-w-2xl gap-3 px-3.5 pt-1.5 pb-3">
@@ -27,8 +31,12 @@ export function ActionBar({ poolCount, primary, ready, checking, dragging, overS
         data-drop="swap"
         onClick={onSwapTap}
         state={poolCount < swapMin ? 'disabled' : 'quiet'}
-        drop={overSwap ? 'over' : dragging ? 'armed' : null}
-        sub={poolCount < swapMin ? (swapOneForOne ? 'Pool empty' : 'Pool under 3') : overSwap ? 'Drop to swap' : swapOneForOne ? '1 for 1' : '1 for 3'}
+        drop={overSwap ? 'over' : swapHeld ? 'armed' : null}
+        sub={poolCount < swapMin ? (swapOneForOne ? 'Pool empty' : 'Pool under 3')
+          : overSwap ? 'Drop to swap'
+          : swapHeld?.by === 'drag' ? 'Drop here to swap'
+          : swapHeld ? `Tap to swap ${swapHeld.letter}`
+          : swapOneForOne ? '1 for 1' : '1 for 3'}
         className="flex-1"
       />
       <ActionToken

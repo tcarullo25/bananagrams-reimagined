@@ -186,9 +186,9 @@ All presentational: props in, visuals out. No game logic, no SignalR, no app sta
 | `TileGrid` | Static, auto-fitted grid of tiles (results, TV panels, mocks). |
 | `TableSurface` | Baize background with felt texture. |
 | `DotGrid` | Cell dots that only appear within ~2.5 cells of placed tiles (CSS mask, in world coordinates). |
-| `Rack` | Walnut tray with a routed groove for tiles and a tools slot. |
+| `Rack` | Walnut tray with a routed groove for tiles and a tools slot. `data-armed` rings the groove in marigold (a placed tile is held and can go back). |
 | `TrayButton` | Small engraved peg button for the tray (shuffle, sort, return all). |
-| `ActionToken` | DRAW! / SWAP / DONE! (and GO! on the setup screen). States: quiet, available, disabled (sunk flat), busy; SWAP adds `armed` and `over` for drag-and-drop. Fills its container's width. |
+| `ActionToken` | DRAW! / SWAP / DONE! (and GO! on the setup screen). States: quiet, available, disabled (sunk flat), busy; SWAP adds `armed` (marigold: a tile it can take is held, tapped or dragged) and `over` (a dragged tile is on it). Fills its container's width. |
 | `Button` | Everything that isn't a game piece (Play again, Cancel). UI face. Primary = ivory piece with ink text; secondary = dark bakelite; ghost = chalk text. Marigold stays reserved for DRAW!/DONE!. |
 | `Sheet` | Dialog shell: a score card on a dimmed table. |
 | `PlayerPanel` | TV felt mat in a player color, with stitched edge, shape marker, name, tiles left, status. |
@@ -313,7 +313,8 @@ I wrote a first pass, then asked of each choice "would I make this for any app?"
 8. **Disabled tokens** were "40% opacity", which reads as broken on a TV. Now a disabled token is
    pressed flat into the table (no thickness, no shadow): a shape change, not just a fade.
 9. **Swap drop zone** was a dashed SaaS box. Now it's a token that shows a dashed "slot" when you
-   start dragging and lifts to receive the tile when you're over it.
+   pick up a tile (tap or drag) and lifts to receive the tile when you're over it. The slot is marigold and
+   the sub-line says what to do ("Tap to swap Q"), so players find SWAP without reading the rules.
 
 Choices kept on purpose: marigold as the single action color (warm on green, 9.9:1 with ink, a
 classic game-token color), and the tile-face imprint on action tokens. The brief asks for one UI face

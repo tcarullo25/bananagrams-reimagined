@@ -320,6 +320,9 @@
     color: var(--tp-chalk-soft);
   }
 
+  /* Lit while a placed tile is held: the rack takes it back. */
+  .tp-tray[data-armed] .tp-tray__groove { outline: 2px dashed var(--tp-action); outline-offset: -3px; }
+
   .tp-tray__groove {
     display: flex;
     flex-wrap: wrap;
@@ -370,7 +373,7 @@
     box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.45);
   }
   .tp-traybtn:focus-visible { outline: none; box-shadow: var(--tp-focus); }
-  .tp-traybtn svg { width: 20px; height: 20px; }
+  .tp-traybtn svg { width: 20px; height: 20px; flex-shrink: 0; }
 
   /* ---------------------------------------------------------------------------------------------
    * Action tokens: DRAW! SWAP DONE!
@@ -492,14 +495,16 @@
   .tp-token__dots i:nth-child(3) { animation-delay: 600ms; }
   @keyframes tp-tick { 0% { opacity: 1; } 33% { opacity: 0.25; } }
 
-  /* SWAP as a drop zone. */
-  .tp-token[data-drop="armed"] .tp-token__face::before {
-    border: 2px dashed rgb(244 231 200 / 0.7);
+  /* SWAP as a drop zone, lit while a tile it can take is held (tapped or dragged). */
+  .tp-token[data-zone="armed"] .tp-token__face::before {
+    border: 2px dashed var(--tp-action);
   }
-  .tp-token[data-drop="over"] .tp-token__face {
+  .tp-token[data-zone="armed"] .tp-token__label,
+  .tp-token[data-zone="armed"] .tp-token__sub { color: var(--tp-action); opacity: 1; }
+  .tp-token[data-zone="over"] .tp-token__face {
     transform: translateY(-4px);
   }
-  .tp-token[data-drop="over"] .tp-token__face::before {
+  .tp-token[data-zone="over"] .tp-token__face::before {
     inset: 4px;
     border: 3px dashed var(--tp-action);
   }

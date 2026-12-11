@@ -19,6 +19,8 @@ interface Props {
   canUndo: boolean
   /** Shows the keyboard-shortcuts button (devices with a keyboard). */
   onShowKeys?: () => void
+  /** A placed tile (or word) is held: the rack lights up and says it takes it back. */
+  takeBack?: { by: 'tap' | 'drag' } | null
   /** Shown when the rack is empty, e.g. "press DRAW!". */
   emptyHint?: string
 }
@@ -34,13 +36,18 @@ export function Rack(p: Props) {
     <Tray
       data-drop="rack"
       data-testid="rack"
+      data-armed={p.takeBack ? '' : undefined}
       onClick={(e) => {
         if (!(e.target as HTMLElement).closest('[data-tile],button')) p.onRackTap()
       }}
       empty={null}
       count={
         <span className="flex items-baseline gap-2" data-testid="rack-count">
-          {n === 0 ? (
+          {p.takeBack ? (
+            <span className="whitespace-nowrap font-bold text-action" data-testid="rack-take-back">
+              {p.takeBack.by === 'drag' ? 'Drop' : 'Tap'} here to put back
+            </span>
+          ) : n === 0 ? (
             <span className="font-bold text-action">✓ All placed{p.emptyHint ? <span className="font-semibold"> · {p.emptyHint}</span> : null}</span>
           ) : (
             <>

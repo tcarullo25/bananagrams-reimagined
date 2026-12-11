@@ -239,7 +239,7 @@ function TokenStates() {
       <TokenCell caption="DONE! quiet"><ActionToken variant="done" /></TokenCell>
       <TokenCell caption="DONE! checking"><ActionToken variant="done" state="busy" /></TokenCell>
       <TokenCell caption="SWAP quiet"><ActionToken variant="swap" sub="1 for 3" /></TokenCell>
-      <TokenCell caption="SWAP, dragging a tile"><ActionToken variant="swap" drop="armed" sub="Drop here" /></TokenCell>
+      <TokenCell caption="SWAP, holding a tile"><ActionToken variant="swap" drop="armed" sub="Tap to swap Q" /></TokenCell>
       <TokenCell caption="SWAP, tile over it"><ActionToken variant="swap" drop="over" sub="Let go to swap" /></TokenCell>
       <TokenCell caption="SWAP, pool too low"><ActionToken variant="swap" state="disabled" sub="Pool under 3" /></TokenCell>
       <TokenCell caption="GO! on the setup screen"><ActionToken variant="go" state="available" /></TokenCell>

@@ -76,8 +76,19 @@ test('a standard game deals 21, swaps, and survives a reload', async ({ page }) 
     const c = await cellCenter(page, i - 1)
     await page.mouse.click(c.x, c.y)
   }
+  // Holding a placed tile lights up the rack; holding any tile lights up SWAP.
+  const placed = page.locator('[data-testid=grid] [data-tile]').first()
+  await placed.click()
+  await expect(page.getByTestId('rack-take-back')).toHaveText('Tap here to put back')
+  await placed.click()
+  await expect(page.getByTestId('rack-take-back')).toHaveCount(0)
+  const swap = page.getByRole('button', { name: /SWAP/ })
+  await expect(swap).toContainText('1 for 3')
+  await page.getByTestId('rack-count').click() // phones: stop tap-typing, so a tap picks the tile up
   await rack.first().click()
-  await page.getByRole('button', { name: /SWAP/ }).click()
+  await expect(swap).toContainText(/Tap to swap [A-Z]/)
+  await expect(swap).toHaveAttribute('data-zone', 'armed')
+  await swap.click()
   await page.getByRole('button', { name: 'Swap for 3' }).click()
   await expect(rack).toHaveCount(20)            // 21 - 3 placed - 1 swapped + 3
   await expect(page.getByTestId('stat-pool')).toHaveText('121')

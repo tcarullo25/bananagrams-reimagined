@@ -21,7 +21,7 @@ export interface ActionTokenProps extends Omit<React.ButtonHTMLAttributes<HTMLBu
 
 /**
  * DRAW! / SWAP / DONE! (and GO! on the setup screen) as chunky game tokens. The face presses down onto its own thickness.
- * When `state` turns `available` the token pops once; it never pulses on its own.
+ * When `state` turns `available`, or `drop` turns `armed`, the token pops once; it never pulses on its own.
  */
 export const ActionToken = forwardRef<HTMLButtonElement, ActionTokenProps>(function ActionToken(
   { variant, state = 'quiet', drop = null, sub, label, className, disabled, ...rest }, ref,
@@ -32,6 +32,11 @@ export const ActionToken = forwardRef<HTMLButtonElement, ActionTokenProps>(funct
     if (state === 'available' && prev.current !== 'available' && face.current) playPop(face.current)
     prev.current = state
   }, [state])
+  // A drop zone pops once when it lights up, so the eye finds it.
+  const armed = drop !== null
+  useEffect(() => {
+    if (armed && face.current) playPop(face.current)
+  }, [armed])
 
   const busy = state === 'busy'
   const text = label ?? labels[variant]
@@ -42,7 +47,7 @@ export const ActionToken = forwardRef<HTMLButtonElement, ActionTokenProps>(funct
       className={['tp-token', className].filter(Boolean).join(' ')}
       data-variant={variant}
       data-state={state}
-      data-drop={drop ?? undefined}
+      data-zone={drop ?? undefined}
       disabled={disabled ?? state === 'disabled'}
       aria-busy={busy || undefined}
       {...rest}
