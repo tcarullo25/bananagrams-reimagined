@@ -459,11 +459,6 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     like the music. New sounds: GO! at round start, a win fanfare or a friendly "aww" at the end
     (`roundEndSound` in `lib/playRules.ts`: you/your team/Co-op completed; the TV cheers any win), SWAP, frozen,
     team ping, and a tick when a tile goes back to the rack. Events trigger them in `hooks/roomEvents.ts`.
-63. **Removing players asks first, and works mid-round** (user request, 2026-12-11): the lobby's remove button
-    opens a `RemovePlayerDialog` ("Remove Sam?"). During a round the VIP taps an opponent's card in the
-    `OpponentStrip` to get the same dialog (no extra button, so no clutter; the cards are buttons only for the
-    VIP). The server already allowed it: the player's tiles go back to the pool and the round goes on. A
-    removed player can still rejoin with the code (no ban list, per decision 35).
 
 63. **Tap-to-type fixes** (user feedback, 2026-12-11: "don't think it works well"; found by recording it on an
     emulated phone with real touch taps). (a) The browser's click for a tile tap lands on whatever the layout
@@ -475,6 +470,11 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     tiles up, and the pending tile's own square still keeps it (decision 59). (c) Undo while spelling takes back
     the newest tile (as everywhere else) and puts the cursor on its square, instead of Backspace, which could
     just move the cursor onto an empty square. The hint and How to play mention tapping a grid letter.
+64. **Removing players asks first, and works mid-round** (user request, 2026-12-11): the lobby's remove button
+    opens a `RemovePlayerDialog` ("Remove Sam?"). During a round the VIP taps an opponent's card in the
+    `OpponentStrip` to get the same dialog (no extra button, so no clutter; the cards are buttons only for the
+    VIP). The server already allowed it: the player's tiles go back to the pool and the round goes on. A
+    removed player can still rejoin with the code (no ban list, per decision 35).
 
 ## Open questions (for the user)
 
