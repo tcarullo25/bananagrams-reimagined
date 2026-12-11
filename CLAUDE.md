@@ -442,7 +442,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 
 60. **Music** (user request, 2026-12-10; "rather not make it too complex" because of hosting): synthesized in
     the browser like the sound effects (`design/music.ts`, score in `design/musicScore.ts`), so no files and
-    no server cost. Off by default, its own switch (Settings, a note button in the game's top bar and the TV
+    no server cost. On by default (user request; first shipped off), its own switch (Settings, a note button in the game's top bar and the TV
     header). Plays only during a round, pauses when the tab is hidden. In Party rooms only the TV plays it
     (phones would clash with it and each other); phone spectators don't.
 
