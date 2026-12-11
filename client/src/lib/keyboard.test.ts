@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Board } from './board'
 import { applyAction } from './board'
 import {
-  arrowKey, backspace, clickCell, continueAfter, deleteAt, inferDirection, moveCursor, startCursor, toggleDirection, typeLetter, type Cursor,
+  arrowKey, backspace, clickCell, continueAfter, deleteAt, inferDirection, moveCursor, spellFrom, startCursor, toggleDirection, typeLetter, type Cursor,
 } from './keyboard'
 import { enterBlockedMessage, keyHelp } from './keyboard'
 
@@ -150,5 +150,23 @@ describe('keyHelp', () => {
   it('says 1 for 1 in Co-op', () => {
     expect(keyHelp(true).find(([k]) => k === 'Shift + letter')?.[1]).toMatch(/1 new tile/)
     expect(keyHelp().find(([k]) => k === 'Shift + letter')?.[1]).toMatch(/3 new tiles/)
+  })
+})
+
+describe('spellFrom', () => {
+  // CAT across at y = 0.
+  const cat: Board = { rack: [], grid: [{ id: 1, letter: 'C', x: 0, y: 0 }, { id: 2, letter: 'A', x: 1, y: 0 }, { id: 3, letter: 'T', x: 2, y: 0 }] }
+  it('goes below a letter of an across word, to spell a crossing word from it', () => {
+    expect(spellFrom(cat, startCursor, 2, 0)).toEqual({ x: 2, y: 1, dir: 'down' })
+  })
+  it('turns the other way when the same tile is tapped again, stepping past the word', () => {
+    const down = spellFrom(cat, startCursor, 0, 0)
+    expect(down).toEqual({ x: 0, y: 1, dir: 'down' })
+    expect(spellFrom(cat, down, 0, 0)).toEqual({ x: 3, y: 0, dir: 'across' })
+    expect(spellFrom(cat, { x: 3, y: 0, dir: 'across' }, 0, 0)).toEqual(down)
+  })
+  it('steps over letters already in the way', () => {
+    const b: Board = { rack: [], grid: [...cat.grid, { id: 4, letter: 'O', x: 2, y: 1 }] }
+    expect(spellFrom(b, startCursor, 2, 1)).toEqual({ x: 3, y: 1, dir: 'across' })
   })
 })

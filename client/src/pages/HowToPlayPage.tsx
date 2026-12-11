@@ -27,7 +27,7 @@ const STEPS: Step[] = [
   },
   {
     title: 'Place tiles',
-    text: 'Drag a tile to a square, or tap the tile, then the square. Then just keep tapping tiles: they follow on, spelling the word. Tap the yellow square to go down instead of across.',
+    text: 'Drag a tile to a square, or tap the tile, then the square. Then just keep tapping tiles: they follow on, spelling the word. Tap a letter on the grid to spell a crossing word from it.',
     // Tap-to-type: two tiles typed in, the cursor waiting on the next square.
     show: () => (
       <div className="flex items-center gap-1">

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { applyAction, type Board, type BoardAction } from '../lib/board'
 import type { TileDto } from '../lib/contracts'
 import {
-  arrowKey, backspace, clickCell as clickCellLogic, continueAfter, deleteAt, startCursor, toggleDirection, typeLetter, type Cursor,
+  arrowKey, backspace, clickCell as clickCellLogic, continueAfter, deleteAt, spellFrom as spellFromLogic, startCursor, toggleDirection, typeLetter, type Cursor,
 } from '../lib/keyboard'
 import type { GridSurfaceHandle } from '../components/GridSurface'
 
@@ -150,5 +150,16 @@ export function useKeyboardPlay(opts: {
   /** Hides the cursor until the next key press or cell click (phones leaving tap-to-type). */
   const deactivate = useCallback(() => setActive(false), [])
 
-  return { cursor, active, showHelp, setShowHelp, clickCell, continueFrom, type, erase, deactivate }
+  /** Puts the cursor on `cell`, keeping its direction (Undo while tap-typing). */
+  const placeCursor = useCallback((cell: { x: number; y: number }) => {
+    setCursor({ ...cell, dir: cursorRef.current.dir }, true, false)
+  }, [setCursor])
+
+  /** Phones: a placed tile was tapped while spelling; spell on from it (the view stays still, as above). */
+  const spellFrom = useCallback((cell: { x: number; y: number }) => {
+    setActive(true)
+    setCursor(spellFromLogic(board.current, cursorRef.current, cell.x, cell.y), true, false)
+  }, [setCursor])
+
+  return { cursor, active, showHelp, setShowHelp, clickCell, continueFrom, spellFrom, placeCursor, type, erase, deactivate }
 }

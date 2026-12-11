@@ -21,7 +21,7 @@ test('tap a square, then tap rack tiles to type a word; undo takes one back', as
   for (const letter of 'QUIZZE') await rackTile(page, letter).click()
   await expect(page.locator('[data-testid=grid] [data-tile]')).toHaveCount(6)
 
-  // Undo works like Backspace while typing: the E comes back and the cursor steps back onto its square.
+  // Undo while typing: the E comes back and the cursor goes back onto its square.
   await page.getByRole('button', { name: 'Undo last tile' }).click()
   await expect(page.locator('[data-testid=rack] [data-tile]')).toHaveCount(2)
   await rackTile(page, 'E').click()
@@ -87,4 +87,28 @@ test('tile then square still lands each tile where it was aimed', async ({ page 
   await expect(page.locator('[data-testid=grid] [data-tile]')).toHaveCount(3)
   await page.getByTestId('rack').click({ position: { x: 5, y: 5 } })
   await expect(page.locator('[data-testid=grid] [data-tile]')).toHaveCount(2)
+})
+
+test('typing keeps going when a tapped tile leaves a gap; tapping a placed tile spells a crossing word from it', async ({ page }) => {
+  await page.goto('/solo?testTiles=CATOPSHINERD')
+  await page.getByRole('button', { name: 'GO!' }).click()
+  await expect(page.locator('[data-testid=rack] [data-tile]')).toHaveCount(12)
+
+  await tapCell(page, -1)
+  for (const letter of 'CAT') {
+    await rackTile(page, letter).click()
+    // The browser may send the tap to the rack's empty space once the tile has gone: typing must not stop.
+    await expect(page.getByTestId('cursor')).toBeVisible()
+  }
+  // Tapping the T puts the cursor below it (crossing CAT), so O and P spell TOP down.
+  await page.locator('[data-testid=grid] [data-letter="T"]').click()
+  await expect(page.getByTestId('cursor')).toHaveAttribute('data-dir', 'down')
+  await rackTile(page, 'O').click()
+  await rackTile(page, 'P').click()
+  const box = (l: string) => page.locator(`[data-testid=grid] [data-letter="${l}"]`).boundingBox()
+  const [t, o, p] = [(await box('T'))!, (await box('O'))!, (await box('P'))!]
+  expect(Math.abs(o.x - t.x)).toBeLessThan(2)
+  expect(Math.abs(p.x - t.x)).toBeLessThan(2)
+  expect(o.y).toBeGreaterThan(t.y)
+  expect(p.y).toBeGreaterThan(o.y)
 })

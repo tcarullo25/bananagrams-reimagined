@@ -456,6 +456,17 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     `aria-disabled` rather than `disabled`, so tapping it explains what it waits for ("Place all your tiles
     first.", the Enter key's message); it stays truly disabled while "Checking".
 
+62. **Tap-to-type fixes** (user feedback, 2026-12-11: "don't think it works well"; found by recording it on an
+    emulated phone with real touch taps). (a) The browser's click for a tile tap lands on whatever the layout
+    moved under the finger: a typed tile that empties a rack row shrinks the tray, and the click hit **Undo**
+    (the tile came straight back) or the rack's empty space (typing stopped, the pending tile went back).
+    `useTileInteraction` now swallows that one click (`swallowNextClick`), and a rack-space tap must also start
+    on empty space. (b) While spelling, tapping a placed tile spells on from it (`spellFrom`: first empty cell
+    after it, crossing its word; tap again to turn) instead of picking it up; long press and drag still pick
+    tiles up, and the pending tile's own square still keeps it (decision 59). (c) Undo while spelling takes back
+    the newest tile (as everywhere else) and puts the cursor on its square, instead of Backspace, which could
+    just move the cursor onto an empty square. The hint and How to play mention tapping a grid letter.
+
 ## Open questions (for the user)
 
 - DESIGN.md §13 items (name, peeking, Party scoring tuning, hosting, sharing the engine with the client)
