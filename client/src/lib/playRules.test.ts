@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerDto, RoomSnapshotDto } from './contracts'
-import { playRules } from './playRules'
+import { heldTargets, heldTile, playRules, type Held } from './playRules'
 
 const player = (id: number, over: Partial<PlayerDto> = {}): PlayerDto => ({
   id, name: `P${id}`, isVip: id === 1, isBot: false, connected: true, status: 'Active', rackCount: 0, gridCount: 0, ...over,
@@ -53,5 +53,47 @@ describe('playRules', () => {
     const players = [player(1), player(2, { rackCount: 2 }), player(3, { rackCount: 4 })]
     expect(playRules(snapshot({ players, settings: { coop: true } }), 0).teammatesLeft).toBe(6)
     expect(playRules(snapshot({ players }), 0).teammatesLeft).toBe(0)
+  })
+})
+
+describe('heldTile', () => {
+  const tiles = [{ id: 1, letter: 'A' }, { id: 2, letter: 'B' }, { id: 3, letter: 'C' }]
+  it('is nothing when nothing is selected or dragged', () => {
+    expect(heldTile(null, null, tiles)).toBeNull()
+  })
+  it('is the selected tile, picked up by a tap', () => {
+    expect(heldTile({ tileId: 2, from: 'rack' }, null, tiles)).toEqual({ from: 'rack', letter: 'B', word: false, by: 'tap' })
+  })
+  it('is a word when a long press picked one up, tapped or dragged', () => {
+    const sel = { tileId: 1, from: 'grid' as const, word: [1, 3] }
+    expect(heldTile(sel, null, tiles)?.word).toBe(true)
+    expect(heldTile(sel, { tileId: 1, letter: 'A', from: 'grid' }, tiles)).toEqual({ from: 'grid', letter: 'A', word: true, by: 'drag' })
+  })
+  it('ignores a selected tile that has gone', () => {
+    expect(heldTile({ tileId: 9, from: 'rack' }, null, tiles)).toBeNull()
+  })
+})
+
+describe('heldTargets', () => {
+  const held = (over: Partial<Held> = {}): Held => ({ from: 'rack', letter: 'Q', word: false, by: 'tap', ...over })
+  const o = { poolCount: 10, oneForOne: false, sharedGrid: false }
+  it('lights nothing when nothing is held', () => {
+    expect(heldTargets(null, o)).toEqual({ swap: false, rack: false })
+  })
+  it('lights SWAP for one tile while the pool can pay for it', () => {
+    expect(heldTargets(held(), o).swap).toBe(true)
+    expect(heldTargets(held(), { ...o, poolCount: 2 }).swap).toBe(false)
+    expect(heldTargets(held(), { ...o, poolCount: 1, oneForOne: true }).swap).toBe(true)
+  })
+  it('never lights SWAP for a word', () => {
+    expect(heldTargets(held({ from: 'grid', word: true }), o)).toEqual({ swap: false, rack: true })
+  })
+  it('on a shared grid, lights SWAP only for rack tiles', () => {
+    expect(heldTargets(held({ from: 'grid' }), { ...o, sharedGrid: true })).toEqual({ swap: false, rack: true })
+    expect(heldTargets(held(), { ...o, sharedGrid: true }).swap).toBe(true)
+  })
+  it('lights the rack only for placed tiles', () => {
+    expect(heldTargets(held(), o).rack).toBe(false)
+    expect(heldTargets(held({ from: 'grid' }), o).rack).toBe(true)
   })
 })
