@@ -460,7 +460,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     (`roundEndSound` in `lib/playRules.ts`: you/your team/Co-op completed; the TV cheers any win), SWAP, frozen,
     team ping, and a tick when a tile goes back to the rack. Events trigger them in `hooks/roomEvents.ts`.
 
-62. **Tap-to-type fixes** (user feedback, 2026-12-11: "don't think it works well"; found by recording it on an
+63. **Tap-to-type fixes** (user feedback, 2026-12-11: "don't think it works well"; found by recording it on an
     emulated phone with real touch taps). (a) The browser's click for a tile tap lands on whatever the layout
     moved under the finger: a typed tile that empties a rack row shrinks the tray, and the click hit **Undo**
     (the tile came straight back) or the rack's empty space (typing stopped, the pending tile went back).
