@@ -16,6 +16,18 @@ of play a month), so it costs $0. Check https://cloud.google.com/run/pricing onc
    gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
    ```
 
+   If `services enable` says billing isn't found, link the project to a billing account first
+   (`gcloud billing accounts list`, then `gcloud billing projects link <project-id> --billing-account <ID>`).
+
+   New projects also need to let the build use the project's default service account
+   (`<project-number>` is on the console's project dashboard, or `gcloud projects describe <project-id>`):
+
+   ```bash
+   gcloud projects add-iam-policy-binding <project-id> --member serviceAccount:<project-number>-compute@developer.gserviceaccount.com --role roles/run.builder --condition None
+   ```
+
+   Without it the deploy stops with "the default service account is missing required IAM permissions".
+
 3. From the repo folder, deploy (say yes if it offers to create a repository):
 
    ```bash
@@ -50,3 +62,28 @@ players up.
   Wi-Fi, the lobby's button sends the TV screen straight to the TV (README section 6).
 - Logs, if something's wrong: `gcloud run services logs read tile-party --region us-central1`
 - To take it down: `gcloud run services delete tile-party --region us-central1`
+
+## Your own domain (optional)
+
+Cloud Run picks the app by the domain name in each request, so register the domain with Cloud Run
+first; pointing DNS at the `run.app` address alone doesn't work. The mapping is free (Google labels it
+preview); a domain is ~$10/yr.
+
+1. Verify you own it (opens Search Console; add the TXT record it gives you at your DNS provider):
+
+   ```bash
+   gcloud domains verify yourdomain.com
+   ```
+
+2. Map it (a subdomain like `play.` is simplest):
+
+   ```bash
+   gcloud beta run domain-mappings create --service tile-party --domain play.yourdomain.com --region us-central1
+   ```
+
+3. Add the records it prints at your DNS provider: a subdomain gets one CNAME to `ghs.googlehosted.com`;
+   a bare `yourdomain.com` gets several A and AAAA records. **On Cloudflare, set them to "DNS only"
+   (grey cloud)**: proxied, Google can't issue the certificate.
+4. Wait 15–60 minutes for HTTPS. Check with
+   `gcloud beta run domain-mappings describe --domain play.yourdomain.com --region us-central1`
+   (ready when it shows `CertificateProvisioned: True`). The `run.app` link keeps working too.
