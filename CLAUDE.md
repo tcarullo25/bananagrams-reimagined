@@ -452,7 +452,9 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     back"). Rules are pure (`heldTile`, `heldTargets` in `lib/playRules.ts`). A tile typed in by tap-to-type
     (decision 59) doesn't light SWAP: that would flash after nearly every placement. Bug fixed on the way:
     `ActionBar`'s `data-drop="swap"` (for drag/drop) overwrote `ActionToken`'s `data-drop` styling hook, so the
-    drag highlight never showed; the token's hook is now `data-zone`.
+    drag highlight never showed; the token's hook is now `data-zone`. Same idea: a greyed-out DRAW!/DONE! is
+    `aria-disabled` rather than `disabled`, so tapping it explains what it waits for ("Place all your tiles
+    first.", the Enter key's message); it stays truly disabled while "Checking".
 
 ## Open questions (for the user)
 
