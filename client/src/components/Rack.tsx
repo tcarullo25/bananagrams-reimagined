@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Rack as Tray, Tile, TrayButton } from '../design'
 import type { TileDto } from '../lib/contracts'
 import { rackTileSize } from '../lib/layout'
@@ -32,13 +33,18 @@ interface Props {
 export function Rack(p: Props) {
   const n = p.tiles.length
   const size = rackTileSize(typeof window === 'undefined' ? 0 : window.innerWidth)
+  // A tap on the rack's empty space must also start there: a tapped tile that leaves the rack (typed in)
+  // can leave a gap under the finger, and the browser then sends the click to the tray.
+  const downOnSpace = useRef(false)
+  const onSpace = (target: EventTarget) => !(target as HTMLElement).closest('[data-tile],button')
   return (
     <Tray
       data-drop="rack"
       data-testid="rack"
       data-armed={p.takeBack ? '' : undefined}
+      onPointerDownCapture={(e) => { downOnSpace.current = onSpace(e.target) }}
       onClick={(e) => {
-        if (!(e.target as HTMLElement).closest('[data-tile],button')) p.onRackTap()
+        if (downOnSpace.current && onSpace(e.target)) p.onRackTap()
       }}
       empty={null}
       count={

@@ -12,6 +12,23 @@ const DRAG_THRESHOLD = 8
 const LONG_PRESS_MS = 450
 
 /**
+ * A tile handles its own taps on pointerup. The browser's click for that same tap comes after, and lands on
+ * whatever the layout moved under the finger by then (a typed tile empties a rack row, the tray shrinks, and
+ * Undo is under the finger). Swallow that one click; the next touch or a short wait cancels this.
+ */
+function swallowNextClick() {
+  const swallow = (e: Event) => { e.stopPropagation(); e.preventDefault(); done() }
+  const done = () => {
+    window.removeEventListener('click', swallow, true)
+    window.removeEventListener('pointerdown', done, true)
+    clearTimeout(timer)
+  }
+  window.addEventListener('click', swallow, true)
+  window.addEventListener('pointerdown', done, true)
+  const timer = setTimeout(done, 600)
+}
+
+/**
  * Tap-to-place and drag-and-drop for tiles (DESIGN.md §7.2).
  * Tap: select a tile, then tap a cell (place / move) or the rack (return).
  * Drag: rack → cell, cell → cell, cell → rack, or any tile → Swap.
@@ -30,6 +47,8 @@ export function useTileInteraction(opts: {
   onDragStart?: () => void
   /** A tap on a rack tile with nothing selected; return true if it was handled (tap-to-type placed it). */
   onRackTileTap?: (tile: { id: number; letter: string }) => boolean
+  /** A quick tap on a placed tile with nothing selected; return true if it was handled (tap-to-type cursor). */
+  onGridTileTap?: (tile: { id: number; letter: string }) => boolean
 }) {
   const [selection, setSelection] = useState<Selection | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
@@ -120,13 +139,15 @@ export function useTileInteraction(opts: {
       window.removeEventListener('pointerup', finish)
       window.removeEventListener('pointercancel', finish)
       clearTimeout(timer)
+      if (ev.type === 'pointerup') swallowNextClick()
       if (dragging) {
         setDrag(null)
         setOverSwap(false)
         if (word) setSelection(null)
         if (ev.type === 'pointerup') dropAt(ev.clientX, ev.clientY, tile.id, from, word)
       } else if (ev.type === 'pointerup' && !word) {
-        const typed = from === 'rack' && !selectionRef.current && latest.current.onRackTileTap?.(tile)
+        const handler = from === 'rack' ? latest.current.onRackTileTap : latest.current.onGridTileTap
+        const typed = !selectionRef.current && handler?.(tile)
         if (!typed) tapTile(tile.id, from)
       }
     }

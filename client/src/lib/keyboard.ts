@@ -120,6 +120,22 @@ export function clickCell(board: Board, cursor: Cursor, x: number, y: number): C
 }
 
 /**
+ * Phones, while spelling: a tap on a placed tile starts a word from it (you can't tap that letter on the
+ * rack). The cursor goes to the first empty cell after the tile, crossing the word it's in (`inferDirection`);
+ * tapping the same tile again turns the other way.
+ */
+export function spellFrom(board: Board, cursor: Cursor, x: number, y: number): Cursor {
+  const after = (dir: Direction): Cursor => {
+    let c: Cursor = { x, y, dir }
+    do c = step(c, 1); while (tileAt(board, c.x, c.y))
+    return c
+  }
+  const first = after(inferDirection(board, x, y, cursor.dir))
+  const same = first.x === cursor.x && first.y === cursor.y && first.dir === cursor.dir
+  return same ? after(first.dir === 'across' ? 'down' : 'across') : first
+}
+
+/**
  * What Enter says when DRAW!/DONE! isn't ready, or null when there's nothing to explain (the button
  * itself is off for another reason, e.g. frozen).
  */

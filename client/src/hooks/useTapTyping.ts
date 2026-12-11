@@ -6,8 +6,9 @@ interface Keyboard {
   cursor: { x: number; y: number }
   clickCell: (cell: { x: number; y: number }) => void
   continueFrom: (cell: { x: number; y: number }) => void
+  spellFrom: (cell: { x: number; y: number }) => void
   type: (letter: string, pan?: boolean) => number | undefined
-  erase: () => void
+  placeCursor: (cell: { x: number; y: number }) => void
   deactivate: () => void
 }
 
@@ -17,7 +18,8 @@ type Cell = { x: number; y: number }
  * Tap-to-type on touch screens: a crossword cursor on the grid, and each tap on a rack tile types that tile
  * in at the cursor and moves on. It starts by tapping an empty square, or by placing a tile the usual way
  * (tap the tile, then the square): the cursor then waits after it, along the word it joins. Tap the cursor's
- * square to turn it; drag a tile or tap the rack's empty space to stop. Mouse users keep select-then-place.
+ * square to turn it; tap a placed tile to spell on from it (again to turn); drag a tile or tap the rack's empty
+ * space to stop. Mouse users keep select-then-place.
  *
  * Placing a tile starts typing without being asked, so the old habit must still work: the first tile typed
  * after a placement is only "pending". Tapping an empty square next (not the cursor's) moves it there (tile, square, tile,
@@ -40,7 +42,7 @@ export function useTapTyping(keyboard: Keyboard, opts: {
   const pending = useRef<number | null>(null)
   const typing = coarse && enabled && keyboard.active && onRound === round
 
-  const { clickCell, continueFrom, type, erase, deactivate } = keyboard
+  const { clickCell, continueFrom, spellFrom, placeCursor, type, deactivate } = keyboard
   const begin = useCallback((fromPlacement: boolean) => {
     auto.current = fromPlacement
     pending.current = null
@@ -97,8 +99,20 @@ export function useTapTyping(keyboard: Keyboard, opts: {
     return true
   }, [typing, board, act, continueFrom, keyboard.cursor])
 
-  /** Undo while typing: works like Backspace. */
-  const undo = useCallback(() => { pending.current = null; erase() }, [erase])
+  /** A tap on a placed tile while typing: spell a word on from it. A pending tile stays where it is. */
+  const tapPlaced = useCallback((cell: Cell) => {
+    if (!typing) return false
+    pending.current = null
+    auto.current = false
+    spellFrom(cell)
+    return true
+  }, [typing, spellFrom])
+
+  /** Undo while typing took back the tile that was on `cell`: the cursor goes there, so the next tap refills it. */
+  const undone = useCallback((cell: Cell | null) => {
+    pending.current = null
+    if (cell) placeCursor(cell)
+  }, [placeCursor])
 
   /** SWAP tapped: the pending tile goes back to the rack and its id is returned to swap. */
   const takePending = useCallback(() => {
@@ -109,5 +123,5 @@ export function useTapTyping(keyboard: Keyboard, opts: {
     return id
   }, [act])
 
-  return { available: coarse && enabled, typing, start, placed, stop, tapTile, tapCell, takePending, undo }
+  return { available: coarse && enabled, typing, start, placed, stop, tapTile, tapCell, tapPlaced, takePending, undone }
 }

@@ -13,8 +13,12 @@ export function useUndo(act: (a: BoardAction) => void, round: number | undefined
     act(a)
   }, [act, round])
   const target = lastPlaced(log.round === round ? log.ids : [], grid)
-  const undo = useCallback(() => {
-    if (target !== null) act({ kind: 'return', tileId: target })
-  }, [act, target])
+  /** Returns the square the tile left (or null when there was nothing to undo). */
+  const undo = useCallback((): { x: number; y: number } | null => {
+    const tile = target === null ? undefined : grid.find((t) => t.id === target)
+    if (!tile) return null
+    act({ kind: 'return', tileId: tile.id })
+    return { x: tile.x, y: tile.y }
+  }, [act, target, grid])
   return { act: tracked, canUndo: target !== null, undo }
 }

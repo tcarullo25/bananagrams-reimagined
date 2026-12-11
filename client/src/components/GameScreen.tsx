@@ -86,6 +86,13 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     onDragMove: (x, y) => ghost.current?.moveTo(x, y),
     onDragStart: () => tapTyping.stop(),
     onRackTileTap: (tile) => tapTyping.tapTile(tile.letter),
+    // While spelling, tapping a placed tile spells on from it (a crossing word); otherwise it picks the tile up.
+    onGridTileTap: (tile) => {
+      const at = board.grid.find((t) => t.id === tile.id)
+      if (lookMode || !at) return false
+      // The pending tile's own square keeps it there (tile, square, tile, square); see useTapTyping.
+      return tapTyping.tapCell(at) || tapTyping.tapPlaced(at)
+    },
   })
 
   const rack = useMemo(() => displayRack(board.rack, rackOrder), [board.rack, rackOrder])
@@ -125,7 +132,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
     resetKey: game?.round,
   })
 
-  const onTypingHint = useCallback(() => showToast('Tap tiles to keep spelling. Tap the yellow square to turn.', 'info'), [showToast])
+  const onTypingHint = useCallback(() => showToast('Tap tiles to keep spelling. Tap a letter on the grid to spell from it.', 'info'), [showToast])
   const tapTyping = useTapTyping(keyboard, { round: game?.round, enabled: canPlay, board, act, onFirstUse: onTypingHint })
 
   const onCellTap = useCallback((cell: { x: number; y: number }) => {
@@ -242,9 +249,9 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         onShuffle={() => setShuffled({ round: game?.round, order: shuffledOrder(rack) })}
         onAlphabetize={() => setShuffled(null)}
         onReturnAll={() => setConfirmReturnAll(true)}
-        // While tap-typing, Undo works like Backspace (the cursor steps back with it).
-        canUndo={canPlay && (tapTyping.typing ? board.grid.length > 0 : canUndo)}
-        onUndo={tapTyping.typing ? tapTyping.undo : undo}
+        // While tap-typing, the cursor also goes back to the square the tile left.
+        canUndo={canPlay && canUndo}
+        onUndo={() => { const cell = undo(); if (tapTyping.typing) tapTyping.undone(cell) }}
         onShowKeys={keyboard.active && !tapTyping.available ? () => keyboard.setShowHelp(true) : undefined}
         emptyHint={!playing || out ? undefined : themeShort ? `lay ${themeShort}` : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
       />
