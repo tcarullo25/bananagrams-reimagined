@@ -64,6 +64,22 @@ public class LobbyTests
     }
 
     [Fact]
+    public async Task Kicking_mid_round_returns_their_tiles_and_play_goes_on()
+    {
+        var (room, pub, _) = await ClassicWith("Maya", "Leo", "Sam");
+        await using var _r = room;
+        await room.StartRoundAsync("c1");
+        Assert.Equal(144 - 63, pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoundStarted).Game!.PoolCount);
+        var sam = pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoundStarted).Players.Single(p => p.Name == "Sam");
+        await room.KickAsync("c1", sam.Id);
+        Assert.Single(pub.Of<string>("c3", ClientEvents.Kicked));
+        var snap = pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoomSnapshot);
+        Assert.Equal(RoomPhase.Playing, snap.Phase);
+        Assert.Equal(144 - 42, snap.Game!.PoolCount);
+        Assert.DoesNotContain(snap.Players, p => p.Name == "Sam");
+    }
+
+    [Fact]
     public async Task Kicking_a_cpu_lowers_the_cpu_count()
     {
         var (room, pub, _) = NewRoom(GameModeKind.Classic, new RoomSettingsDto { CpuOpponents = 2 });

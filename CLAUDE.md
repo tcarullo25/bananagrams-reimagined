@@ -459,6 +459,11 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     like the music. New sounds: GO! at round start, a win fanfare or a friendly "aww" at the end
     (`roundEndSound` in `lib/playRules.ts`: you/your team/Co-op completed; the TV cheers any win), SWAP, frozen,
     team ping, and a tick when a tile goes back to the rack. Events trigger them in `hooks/roomEvents.ts`.
+63. **Removing players asks first, and works mid-round** (user request, 2026-12-11): the lobby's remove button
+    opens a `RemovePlayerDialog` ("Remove Sam?"). During a round the VIP taps an opponent's card in the
+    `OpponentStrip` to get the same dialog (no extra button, so no clutter; the cards are buttons only for the
+    VIP). The server already allowed it: the player's tiles go back to the pool and the round goes on. A
+    removed player can still rejoin with the code (no ban list, per decision 35).
 
 ## Open questions (for the user)
 

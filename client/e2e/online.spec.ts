@@ -62,7 +62,7 @@ test('four players: create, join by code and link, play a full round to a winner
 
   for (const p of [maya, ...others]) await expect(rack(p)).toHaveCount(7)
   await expect(maya.getByTestId('stat-pool')).toHaveText('8')
-  await expect(maya.getByTestId('opponents').locator('> div')).toHaveCount(3)
+  await expect(maya.getByTestId('opponents').locator('> *')).toHaveCount(3)
 
   // Maya builds a staircase and draws: everyone gets a tile.
   for (const [x, y] of STAIRS.slice(0, 7)) await placeAt(maya, x, y)
@@ -113,6 +113,11 @@ test('the VIP can remove a player; a late joiner waits for the next round', asyn
   const sam = await join('Sam', `/join/${code}`, 'Join')
   await expect(maya.getByTestId('lobby-players').locator('li')).toHaveCount(2)
   await maya.getByRole('button', { name: 'Remove Sam' }).click()
+  // It asks first; Cancel keeps Sam.
+  await maya.getByRole('button', { name: 'Cancel' }).click()
+  await expect(maya.getByTestId('lobby-players').locator('li')).toHaveCount(2)
+  await maya.getByRole('button', { name: 'Remove Sam' }).click()
+  await maya.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(sam.getByRole('heading', { name: 'You were removed' })).toBeVisible()
   await expect(maya.getByTestId('lobby-players').locator('li')).toHaveCount(1)
 
@@ -124,4 +129,11 @@ test('the VIP can remove a player; a late joiner waits for the next round', asyn
   const leo = await join('Leo', `/join/${code}`, 'Join')
   await expect(leo.getByTestId('waiting-next-round')).toBeVisible()
   await expect(leo.getByTestId('opponents')).toContainText('Maya')
+
+  // Mid-round the VIP removes someone by tapping their card (it asks first).
+  await maya.getByTestId('opponents').getByRole('button', { name: /Leo/ }).click()
+  await expect(maya.getByRole('heading', { name: 'Remove Leo?' })).toBeVisible()
+  await maya.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(leo.getByRole('heading', { name: 'You were removed' })).toBeVisible()
+  await expect(maya.getByTestId('opponents')).not.toContainText('Leo')
 })

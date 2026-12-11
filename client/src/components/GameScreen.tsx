@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { ActionBar } from './ActionBar'
-import { KeyHelpDialog, QuitDialog, ReturnAllDialog, SwapDialog } from './GameDialogs'
+import { KeyHelpDialog, QuitDialog, RemovePlayerDialog, ReturnAllDialog, SwapDialog } from './GameDialogs'
 import { GridSurface, type GridSurfaceHandle } from './GridSurface'
 import { OpponentStrip } from './OpponentStrip'
 import { RoomOverlays } from './Page'
@@ -43,6 +43,8 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const [swapTile, setSwapTile] = useState<number | null>(null)
   const [confirmReturnAll, setConfirmReturnAll] = useState(false)
   const [confirmQuit, setConfirmQuit] = useState(false)
+  // The VIP tapped an opponent's card: remove them? (Gone already, e.g. they left, closes it.)
+  const [removing, setRemoving] = useState<number | null>(null)
   // No custom order = A→Z (the default); otherwise the order from the last Shuffle, for this round only.
   const [shuffled, setShuffled] = useState<{ round: number | undefined; order: number[] } | null>(null)
   const rackOrder = shuffled && shuffled.round === game?.round ? shuffled.order : null
@@ -51,6 +53,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
 
   const playing = phase === 'Playing'
   const me = snapshot.you.playerId
+  const toRemove = playing ? snapshot.players.find((p) => p.id === removing) : undefined
   const { onePlayer, isCoop, primary, myTeam, teammatesLeft, out } = playRules(snapshot, state.poolCount)
   const frozenFor = useFrozenSeconds(state.frozenUntilUtc, state.clockOffsetMs)
   const frozen = frozenFor > 0
@@ -113,7 +116,7 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const keyboard = useKeyboardPlay({
     board, rack, act, grid,
     enabled: canPlay,
-    paused: swapTile !== null || confirmReturnAll || confirmQuit,
+    paused: swapTile !== null || confirmReturnAll || confirmQuit || toRemove !== undefined,
     primaryReady,
     primaryBlocked,
     onPrimary: () => (primary === 'DRAW!' ? room.draw() : room.done()),
@@ -179,7 +182,8 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   return (
     <main className="h-dvh bg-table flex flex-col overflow-hidden overscroll-none select-none">
       {topBar}
-      {!onePlayer && <OpponentStrip players={snapshot.players} me={me} myTeam={myTeam} together={isCoop} />}
+      {!onePlayer && <OpponentStrip players={snapshot.players} me={me} myTeam={myTeam} together={isCoop}
+        onRemove={snapshot.you.isVip && playing ? (p) => setRemoving(p.id) : undefined} />}
       {theme && progress && <ThemeBar theme={theme} progress={progress} />}
       {out && playing && (
         <div className="flex items-center justify-center gap-2 bg-black/40 py-1.5 font-bold" role="status" data-testid="out">
@@ -259,6 +263,10 @@ export function GameScreen({ room, onQuit, resultsActions }: {
       )}
       {confirmReturnAll && <ReturnAllDialog onReturnAll={returnAll} onCancel={() => setConfirmReturnAll(false)} />}
       {confirmQuit && <QuitDialog onePlayer={onePlayer} onQuit={onQuit} onCancel={() => setConfirmQuit(false)} />}
+      {toRemove && (
+        <RemovePlayerDialog name={toRemove.name} isBot={toRemove.isBot} midRound={toRemove.status === 'Active'}
+          onRemove={() => { void room.kick(toRemove.id); setRemoving(null) }} onCancel={() => setRemoving(null)} />
+      )}
       {keyboard.showHelp && <KeyHelpDialog oneForOne={isCoop} onClose={() => keyboard.setShowHelp(false)} />}
 
       {phase === 'Ended' && state.results && (

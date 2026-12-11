@@ -33,7 +33,7 @@ test('pick two Easy CPUs; both show up as opponents', async ({ page }) => {
   await page.getByRole('button', { name: '2 CPUs', exact: true }).click()
   await page.getByRole('button', { name: /^Easy/ }).click()
   await page.getByRole('button', { name: 'GO!' }).click()
-  await expect(page.locator('[data-testid=opponents] > div')).toHaveCount(2)
+  await expect(page.locator('[data-testid=opponents] > *')).toHaveCount(2)
   await expect(page.locator('[data-testid=rack] [data-tile]')).toHaveCount(21)
   await expect(page.getByTestId('stat-pool')).toHaveText(/^\d+$/)
 })

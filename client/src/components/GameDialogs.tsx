@@ -51,6 +51,19 @@ export function QuitDialog({ onePlayer, onQuit, onCancel }: { onePlayer: boolean
   )
 }
 
+/** The VIP removing someone, from the lobby or (by tapping their card) mid-round. */
+export function RemovePlayerDialog({ name, isBot, midRound, onRemove, onCancel }: {
+  name: string; isBot: boolean; midRound: boolean; onRemove: () => void; onCancel: () => void
+}) {
+  const tiles = midRound ? (isBot ? 'Its tiles go back in the pool. ' : 'Their tiles go back in the pool. ') : ''
+  const after = isBot ? 'The CPU leaves the room.' : 'They leave the room, but can join again with the code.'
+  return (
+    <ConfirmDialog title={`Remove ${name}?`} confirm="Remove" onConfirm={onRemove} onCancel={onCancel}>
+      {tiles}{after}
+    </ConfirmDialog>
+  )
+}
+
 export function KeyHelpDialog({ oneForOne = false, onClose }: { oneForOne?: boolean; onClose: () => void }) {
   return (
     <Dialog

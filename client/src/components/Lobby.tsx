@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Page, RoomOverlays } from './Page'
 import { CastButton } from './CastButton'
+import { RemovePlayerDialog } from './GameDialogs'
 import { SettingsForm } from './SettingsForm'
 import { ActionToken, Button, Icon, PlayerMarker, Tile } from '../design'
 import type { GameRoom } from '../hooks/useGameRoom'
@@ -19,6 +20,8 @@ export function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }
   // Away players sit the round out, so only connected ones (and CPUs) count toward starting.
   const enoughPlayers = snapshot.players.filter((p) => p.connected).length >= 2
   const teamCount = snapshot.settings.teamCount ?? 0
+  const [removing, setRemoving] = useState<number | null>(null)
+  const toRemove = snapshot.players.find((p) => p.id === removing)
 
   return (
     <Page align="top" className="pt-10">
@@ -34,7 +37,7 @@ export function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }
             onMove={(id, t) => void room.setTeam(id, t)} onShuffle={() => void room.balanceTeams()} />
         )}
         <PlayerList players={snapshot.players} me={me.playerId} vipView={me.isVip} hidden={teamCount >= 2}
-          onKick={(id) => void room.kick(id)} />
+          onKick={setRemoving} />
       </section>
 
       {/* Guests: the one thing to know goes above the (read-only) settings, not under them. */}
@@ -64,6 +67,10 @@ export function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }
         </>
       )}
       <Button variant="ghost" onClick={onLeave} className="mt-3">Leave room</Button>
+      {toRemove && (
+        <RemovePlayerDialog name={toRemove.name} isBot={toRemove.isBot} midRound={false}
+          onRemove={() => { void room.kick(toRemove.id); setRemoving(null) }} onCancel={() => setRemoving(null)} />
+      )}
       <RoomOverlays room={room} />
     </Page>
   )
