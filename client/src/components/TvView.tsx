@@ -99,7 +99,7 @@ function TvLobby({ room, joinPath }: { room: GameRoom; joinPath: string }) {
   const url = `${location.origin}/join/${snapshot.code}`
   const teamCount = snapshot.settings.teamCount ?? 0
   return (
-    <main className="flex flex-1 flex-col items-center justify-center-safe gap-[1.5em] p-[1em]">
+    <main className="flex flex-1 flex-col items-center justify-center justify-center-safe gap-[1.5em] p-[1em]">
       <LobbyCode code={snapshot.code} joinUrl={joinPath} qr={<Qr text={url} />} tileSize={Math.min(200, Math.round(window.innerWidth / (window.innerWidth < 700 ? 6 : 10)))} />
       <div className="flex flex-wrap justify-center gap-[0.6em]" data-testid="tv-lobby-players">
         {snapshot.players.length === 0 && <p className="opacity-80">Waiting for players to join…</p>}

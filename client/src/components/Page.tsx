@@ -10,7 +10,8 @@ import type { GameRoom } from '../hooks/useGameRoom'
 export function Page({ align = 'center', className, children, ...rest }: React.HTMLAttributes<HTMLElement> & {
   align?: 'center' | 'top'
 }) {
-  const layout = align === 'center' ? 'justify-center-safe' : ''
+  // justify-center first: TV browsers without `safe center` (Chrome < 115) keep it.
+  const layout = align === 'center' ? 'justify-center justify-center-safe' : ''
   return (
     <TableSurface className={['min-h-dvh flex flex-col items-center p-6', layout, className].filter(Boolean).join(' ')} {...rest}>
       {children}

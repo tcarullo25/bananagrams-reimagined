@@ -17,6 +17,9 @@ export default defineConfig({
   build: {
     outDir: '../src/TileParty.Server/wwwroot',
     emptyOutDir: true,
+    // Smart-TV browsers lag (a Samsung TV runs an older Chrome): lower newer syntax for them.
+    target: ['chrome99', 'safari15', 'firefox100'],
+    cssTarget: ['chrome99', 'safari15', 'firefox100'],
   },
   test: {
     include: ['src/**/*.test.ts'],

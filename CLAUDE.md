@@ -519,6 +519,11 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 69. **End round on the TV** (user request, 2026-12-12): during a round the TV header has End round (asks first). The hub's
     `EndRound`, allowed only for a `Host` member, ends it with no winner (`Game.EndRound`) and no Party points; everyone stays
     and the VIP starts the next round as usual.
+70. **Older TV browsers** (user's TV: Samsung, whose browser is an older Chrome; it handles `@layer`, so Chrome 99+). Vite
+    builds for `chrome99 / safari15 / firefox100` (`build.target` and `cssTarget`), which lowers newer CSS syntax such as
+    range media queries; `justify-center-safe` always comes with `justify-center` (`safe center` is Chrome 115). With
+    decision 68 (h) for `color-mix()`, nothing in the built CSS or the client's APIs needs more than that, except guarded
+    extras (wake lock, share, cast). New CSS or APIs past Chrome 99 need a fallback.
 
 ## Open questions (for the user)
 
