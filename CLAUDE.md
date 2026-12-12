@@ -583,6 +583,11 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     to date first so the shared baseline stays right), everyone else hears `PlayersChanged`. A VIP change or any
     lobby/results change still snapshots everyone. A big group's pool count from Co-op refills goes out at most
     once a second, except reaching or leaving 0 (`RoomSize.PoolUpdateDue`): ~0.6 → ~0.1 MB an hour per screen.
+    (h) **Screens** (user spotted the code cut off in a TV screenshot): the TV header shortens only the join address
+    (hidden below 1100 px), never the room code. Panel type was sized for 1920 only, so on a 1280-wide TV (many lay out
+    at 1.5×) names shrank to "G.."; names, counts and VIP now scale with the screen (`clamp`) and a tight panel puts
+    the count under the name. The phone lobby pins the VIP's GO! to the bottom while scrolling, and a big group's
+    player list takes two columns (your own row spans both; others show VIP as its crown).
 
 ## Open questions (for the user)
 

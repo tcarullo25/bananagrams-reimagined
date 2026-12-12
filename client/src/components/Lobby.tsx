@@ -7,7 +7,7 @@ import { ActionToken, Button, Icon, PlayerMarker, Tile } from '../design'
 import type { GameRoom } from '../hooks/useGameRoom'
 import type { PlayerDto } from '../lib/contracts'
 import { fromRoomSettings, toRoomSettings } from '../lib/setupSettings'
-import { MAX_PLAYERS } from '../lib/roomSize'
+import { MAX_PLAYERS, isBigGroup } from '../lib/roomSize'
 
 /**
  * An online room between rounds: the code to share, who's here (by team when teams are on), the
@@ -62,8 +62,9 @@ export function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }
 
       {me.isVip && (
         <>
+          {/* Pinned to the bottom while scrolling: a big group's list and settings run several screens on a phone. */}
           <ActionToken variant="go" aria-label="GO!" onClick={() => void room.startRound()}
-            state={enoughPlayers ? 'available' : 'disabled'} className="mt-8 w-full max-w-xs" />
+            state={enoughPlayers ? 'available' : 'disabled'} className="sticky bottom-3 z-10 mt-8 w-full max-w-xs" />
           {!enoughPlayers && <p className="mt-2 text-sm opacity-70">Share the code, or add a CPU player, to start.</p>}
         </>
       )}
@@ -109,17 +110,19 @@ function ShareButton({ code }: { code: string }) {
 function PlayerList({ players, me, vipView, hidden, onKick }: {
   players: PlayerDto[]; me: number | null; vipView: boolean; hidden: boolean; onKick: (playerId: number) => void
 }) {
+  // A big group takes two columns (half the scrolling on a phone): your own row spans both, others show VIP as its crown.
+  const big = isBigGroup(players.length)
   return (
-    <ul className={`mt-2 grid gap-1.5 ${hidden ? 'sr-only' : ''}`} data-testid="lobby-players">
+    <ul className={`mt-2 grid gap-1.5 ${big ? 'grid-cols-2' : ''} ${hidden ? 'sr-only' : ''}`} data-testid="lobby-players">
       {players.map((p, seat) => (
-        <li key={p.id} className="flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2">
+        <li key={p.id} className={`flex min-w-0 items-center gap-2 rounded-lg bg-black/25 px-3 py-2 ${big && p.id === me ? 'col-span-2' : ''}`}>
           <PlayerMarker seat={seat} size={18} title={p.isBot ? 'CPU player' : 'Player'} />
-          <span className="font-semibold">{p.name}</span>
+          <span className="min-w-[3.5ch] truncate font-semibold">{p.name}</span>
           {p.isBot && <span className="text-xs opacity-70">CPU</span>}
-          {p.id === me && <span className="text-xs opacity-70">(you)</span>}
+          {p.id === me && <span className="shrink-0 text-xs opacity-70">(you)</span>}
           {p.isVip && (
-            <span className="flex items-center gap-1 rounded bg-action px-1.5 text-xs font-black text-ink" title="Starts the game and picks settings">
-              <Icon name="crown" /> VIP
+            <span className="flex shrink-0 items-center gap-1 rounded bg-action px-1.5 text-xs font-black text-ink" title="Starts the game and picks settings">
+              <Icon name="crown" />{big && p.id !== me ? <span className="sr-only">VIP</span> : ' VIP'}
             </span>
           )}
           {!p.connected && <span className="text-xs text-action">away</span>}
