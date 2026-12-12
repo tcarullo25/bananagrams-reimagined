@@ -8,7 +8,9 @@ import { audio, read, write } from './sound'
 
 const KEY = 'tp.music'
 const VOLUME = 0.16
-const LOOKAHEAD = 0.15
+// Notes are booked this far ahead on the audio clock, so a busy main thread (a DRAW re-renders the
+// whole board: 100–200 ms on a slow phone) doesn't make them late. Short lookaheads stumbled on every DRAW.
+const LOOKAHEAD = 0.6
 const TICK_MS = 30
 
 let enabled = read(KEY, true)
