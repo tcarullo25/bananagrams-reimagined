@@ -81,6 +81,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 |---|---|
 | `Hubs/GameHub.cs` | thin adapter: each hub call → a Room operation; `RoomException` → `HubException` |
 | `Rooms/Room.cs` | one game: `Channel<Func<Task>>` single consumer, 250 ms ticker, outbox, public API. Partials: `Room.Lobby.cs` (join/leave/kick/settings/teams/pings), `Room.Round.cs` (rounds, actions, sync, snapshots), `Room.Bots.cs` (CPU loops) |
+| `Rooms/RoomSize.cs` | pure: big groups (9–30 players): tile sets per 8 players, hand / pool limits and default pool, slower live updates |
 | `Rooms/RoomRules.cs` | pure: player limits, settings validation → `GameSettings` (`BuildEngineSettings`), Solitaire `Normalize`, which `IGameMode` |
 | `Rooms/RoomMembers.cs`, `RoomMember.cs` | who's in the room (VIP, teams, unique names) and what each connection was last sent |
 | `Rooms/RoomDtos.cs`, `PartyScoreboard.cs`, `TvGridThrottle.cs` | engine → wire DTOs; Party points across rounds; 100 ms TV grid throttle |
@@ -99,6 +100,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 | `hooks/useGameRoom.ts` | owns the connection, rejoins after reconnect, sends actions (`GameRoom` type) |
 | `hooks/roomEvents.ts` | server → client event wiring (reducer + toasts/sound/haptics); toast text in `lib/messages.ts` |
 | `lib/playRules.ts` | pure: DRAW!/DONE!, one-player, teammates' tiles left (unit tested) |
+| `lib/roomSize.ts`, `components/TileSettings.tsx` | big groups: the server's `RoomSize` mirrored, TV `leaders` (top 8); hand / pool fields and the big-group note |
 | `lib/setupSettings.ts` | setup model + `toRoomSettings`/`fromRoomSettings`, game kind race/theme/co-op (pure, unit tested) |
 | `lib/theme.ts`, `components/Theme.tsx`, `components/ThemeSettings.tsx` | Theme Race: progress + gate (pure, unit tested); theme bar and results; theme picker |
 | `components/FormFields.tsx` | setup-form fields (`Choices`, `RangeField`, `chip`) shared by `SettingsForm` and `ThemeSettings` |
@@ -537,6 +539,20 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     commit with the live one (`commit-sha` label set by `--update-labels`) and skips the build when nothing that goes
     into the image changed (docs, tests, e2e). A missing or unknown label deploys; running the workflow by hand always
     deploys. Source uploads are under 1 MB, so no `.gcloudignore`.
+
+73. **Up to 30 players** (user request, 2026-12-12; was 8). Same rules, sizes that follow the group (`RoomSize`, mirrored
+    in `lib/roomSize.ts`): one standard set per 8 players (9–16 → 288 tiles, 17–24 → 432, 25–30 → 576), so the
+    "at most 2 Qs" rule (decision 33) becomes 2 per set. Hands still default by player count (11 from 7 players up); a
+    big group's default pool is about 7 DRAWs (`players × 7`), not every tile left, so rounds don't drag. The VIP can
+    still change both (user: "ability to customize, lock it when needed"): the sliders top out at what the tiles can
+    deal (e.g. 18 each for 8 players, 19 for 30), and at round start a hand or pool that no longer fits is shrunk. Big
+    groups see their sizes up front ("Big group of 12: 11 tiles each…") and from 12 players the Teams choice suggests
+    teams. **TV** (user's idea): the 8 players with the fewest tiles left get panels (ties keep their panel, so they
+    don't flicker; panels stay in seat order) and everyone else is a chip list, fewest tiles first; the lobby shows
+    chips instead of mats past 8. Phones list a big group's opponents by tiles left. **Cost:** big groups get
+    PlayersChanged at most every 2 s and TV grids every 1 s (100 ms otherwise), so a 30-player hour is a few hundred
+    MB of traffic, within Cloud Run's free egress for a handful of parties a month. Player colors repeat after 8 (the
+    kit has 8); names tell them apart.
 
 ## Open questions (for the user)
 

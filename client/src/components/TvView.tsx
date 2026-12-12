@@ -99,6 +99,8 @@ function TvLobby({ room, joinPath }: { room: GameRoom; joinPath: string }) {
   const vip = snapshot.players.find((p) => p.isVip)
   const url = `${location.origin}/join/${snapshot.code}`
   const teamCount = snapshot.settings.teamCount ?? 0
+  // A big group gets name chips instead of mats, so 30 names fit under the code.
+  const big = snapshot.players.length > SMALL_ROOM
   return (
     <main className="flex flex-1 flex-col items-center justify-center justify-center-safe gap-[1.5em] p-[1em]">
       <LobbyCode code={snapshot.code} joinUrl={joinPath} qr={<Qr text={url} />} tileSize={Math.min(200, Math.round(window.innerWidth / (window.innerWidth < 700 ? 6 : 10)))} />
@@ -109,14 +111,14 @@ function TvLobby({ room, joinPath }: { room: GameRoom; joinPath: string }) {
           ? Array.from({ length: teamCount }, (_, i) => i + 1).map((team) => (
             <div key={team} className="flex min-w-[8em] flex-col items-stretch gap-[0.4em]">
               <p className="text-center font-bold opacity-90">Team {team}</p>
-              {snapshot.players.filter((p) => p.team === team).map((p) => (
-                <PlayerPanel key={p.id} seat={team - 1} name={p.name} vip={p.isVip} style={{ minHeight: 0 }} />
-              ))}
+              {snapshot.players.filter((p) => p.team === team).map((p) => big
+                ? <NameChip key={p.id} player={p} seat={team - 1} />
+                : <PlayerPanel key={p.id} seat={team - 1} name={p.name} vip={p.isVip} style={{ minHeight: 0 }} />)}
             </div>
           ))
-          : snapshot.players.map((p, seat) => (
-            <PlayerPanel key={p.id} seat={seat} name={p.name} vip={p.isVip} className="min-w-[8em]" style={{ minHeight: 0 }} />
-          ))}
+          : snapshot.players.map((p, seat) => big
+            ? <NameChip key={p.id} player={p} seat={seat} />
+            : <PlayerPanel key={p.id} seat={seat} name={p.name} vip={p.isVip} className="min-w-[8em]" style={{ minHeight: 0 }} />)}
       </div>
       <p className="text-center text-[1.1em] opacity-90">
         {vip ? <><b>{vip.name}</b> is the VIP and starts the game from their phone.</> : 'The first player to join is the VIP and starts the game.'}
@@ -182,15 +184,23 @@ function TvOthers({ players, seatOf }: { players: PlayerDto[]; seatOf: (p: Playe
       <p className="mb-[0.3em] text-[0.8em] font-bold opacity-80">Everyone else · fewest tiles left first</p>
       <ul className="flex flex-wrap gap-[0.4em] text-[0.75em]">
         {players.map((p) => (
-          <li key={p.id} className={`flex items-center gap-[0.4em] rounded-lg bg-black/25 px-[0.5em] py-[0.2em] ${p.status === 'Active' ? '' : 'opacity-50'}`}
-            data-testid={`tv-other-${p.name}`}>
-            <PlayerMarker seat={seatOf(p)} size={18} />
-            <span className="font-semibold">{p.name}</span>
-            <span className="rounded bg-tile px-[0.35em] font-black text-ink tabular-nums" aria-label={`${p.rackCount} tiles left`}>{p.rackCount}</span>
-          </li>
+          <li key={p.id}><NameChip player={p} seat={seatOf(p)} tilesLeft className={p.status === 'Active' ? '' : 'opacity-50'} /></li>
         ))}
       </ul>
     </section>
+  )
+}
+
+/** A player as a small chip (big groups): marker, name, and VIP or tiles left. */
+function NameChip({ player: p, seat, tilesLeft, className = '' }: { player: PlayerDto; seat: number; tilesLeft?: boolean; className?: string }) {
+  return (
+    <span className={`flex items-center gap-[0.4em] rounded-lg bg-black/25 px-[0.5em] py-[0.2em] ${className}`}
+      data-testid={tilesLeft ? `tv-other-${p.name}` : `tv-chip-${p.name}`}>
+      <PlayerMarker seat={seat} size={18} />
+      <span className="font-semibold">{p.name}</span>
+      {p.isVip && !tilesLeft && <span className="rounded bg-tile px-[0.35em] text-[0.8em] font-black text-ink">VIP</span>}
+      {tilesLeft && <span className="rounded bg-tile px-[0.35em] font-black text-ink tabular-nums" aria-label={`${p.rackCount} tiles left`}>{p.rackCount}</span>}
+    </span>
   )
 }
 
