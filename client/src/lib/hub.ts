@@ -46,6 +46,8 @@ export class GameConnection {
   leaveRoom = () => this.invoke<void>('LeaveRoom')
   /** The TV only: closes the room for everyone in it. */
   closeRoom = () => this.invoke<void>('CloseRoom')
+  /** The TV only: ends the round now, with no winner. */
+  endRound = () => this.invoke<void>('EndRound')
 
   placeTile = (id: string, tileId: number, x: number, y: number) => this.invoke<void>('PlaceTile', id, tileId, x, y)
   moveTile = (id: string, tileId: number, x: number, y: number) => this.invoke<void>('MoveTile', id, tileId, x, y)

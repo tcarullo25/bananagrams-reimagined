@@ -156,6 +156,8 @@ export function useGameRoom() {
     try { await conn.closeRoom() }
     catch (e) { if (!parked.current) showToast((e as Error).message) }
   }, [conn, showToast])
+  /** The TV only: ends the round now, with no winner. */
+  const endRound = useCallback(() => command((c) => c.endRound()), [command])
   const setTeam = useCallback((playerId: number, team: number) => command((c) => c.setTeam(playerId, team)), [command])
   const balanceTeams = useCallback(() => command((c) => c.balanceTeams()), [command])
 
@@ -205,6 +207,6 @@ export function useGameRoom() {
 
   return {
     ready: conn !== null, status, state, board, toast, showToast, clearToast,
-    createRoom, join, leave, startRound, act, done, draw, updateSettings, kick, closeRoom, kicked, closed, setTeam, balanceTeams, ping,
+    createRoom, join, leave, startRound, act, done, draw, updateSettings, kick, endRound, closeRoom, kicked, closed, setTeam, balanceTeams, ping,
   }
 }

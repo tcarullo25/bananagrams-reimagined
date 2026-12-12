@@ -104,6 +104,14 @@ public sealed class Game
     public ActionResult CanDone(PlayerId playerId, DateTimeOffset now) =>
         Precheck(playerId, now, out var p) ?? ThemeCheck(Mode.CanDone, p, draw: false) ?? Mode.CanDone(State, p);
 
+    /// <summary>Ends the round now with no winner (the host stopped it).</summary>
+    public ActionResult EndRound(DateTimeOffset now)
+    {
+        if (State.Phase != GamePhase.Playing) return ActionResult.Reject(RejectReason.WrongPhase);
+        State.EndRound(null, null, now);
+        return ActionResult.Ok;
+    }
+
     /// <summary>A player leaves (or times out). Their tiles return to the pool.</summary>
     public ActionResult RemovePlayer(PlayerId playerId, DateTimeOffset now)
     {

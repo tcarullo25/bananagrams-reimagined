@@ -51,6 +51,15 @@ export function QuitDialog({ onePlayer, onQuit, onCancel }: { onePlayer: boolean
   )
 }
 
+/** The TV stopping the round in progress. */
+export function EndRoundDialog({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <ConfirmDialog title="End this round?" confirm="End round" onConfirm={onConfirm} onCancel={onCancel}>
+      Nobody wins it and no points are scored. Everyone stays in the room, and the VIP can start the next round.
+    </ConfirmDialog>
+  )
+}
+
 /** The TV starting over: its room closes for everyone, CPUs and all. */
 export function NewRoomDialog({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
   return (

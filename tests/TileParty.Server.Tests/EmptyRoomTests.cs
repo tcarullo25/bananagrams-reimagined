@@ -100,4 +100,24 @@ public class EmptyRoomTests
         Assert.Null(manager.Get(room.Code));
         Assert.Null(manager.ForConnection("c1"));
     }
+
+    [Fact]
+    public async Task The_tv_can_end_the_round_with_no_winner_and_no_points()
+    {
+        var (room, pub, _) = NewRoom(GameModeKind.Party, new RoomSettingsDto());
+        await using var _r = room;
+        await room.JoinAsync("tv", "TV", RoomRole.Host, null);
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+        await room.JoinAsync("c2", "Leo", RoomRole.Player, null);
+        await room.StartRoundAsync("c1");
+
+        await Assert.ThrowsAsync<RoomException>(() => room.EndRoundAsync("c1")); // phones can't
+        await room.EndRoundAsync("tv");
+
+        Assert.Null(pub.Last<RoundResultsDto>("room:BCDF", ClientEvents.RoundEnded).WinnerPlayerId);
+        var board = pub.Last<RoomSnapshotDto>("tv", ClientEvents.RoomSnapshot).Scoreboard!;
+        Assert.All(board.Scores, s => Assert.Equal(0, s.Points));
+        await Assert.ThrowsAsync<RoomException>(() => room.EndRoundAsync("tv")); // already over
+        await room.StartRoundAsync("c1"); // the VIP starts the next one
+    }
 }

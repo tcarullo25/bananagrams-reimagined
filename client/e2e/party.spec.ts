@@ -101,3 +101,22 @@ test('the TV starts a new room: the old one closes for everyone, and a reload ke
   await tv.reload()
   await expect(tv.getByTestId('tv-code')).toHaveText(fresh)
 })
+
+test('the TV ends a round: nobody wins, no points, and the VIP starts the next one', async ({ browser }) => {
+  const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage()
+  await tv.goto('/host')
+  const code = (await tv.getByTestId('tv-code').textContent())!.trim()
+  const maya = await joinAs(browser, code, 'Maya')
+  await joinAs(browser, code, 'Leo')
+  await expect(tv.getByRole('button', { name: 'End round' })).toBeHidden() // only during a round
+  await maya.getByRole('button', { name: 'GO!' }).click()
+  await expect(tv.getByTestId('tv-round')).toHaveText('Round 1')
+
+  await tv.getByRole('button', { name: 'End round' }).click()
+  await tv.getByRole('dialog').getByRole('button', { name: 'End round' }).click()
+  await expect(tv.getByTestId('tv-result-title')).toHaveText('Round over')
+  await expect(tv.getByRole('button', { name: 'End round' })).toBeHidden()
+  await expect(tv.getByTestId('score-Maya').getByTestId('score-points')).toHaveText('0')
+  await maya.getByRole('button', { name: 'Next round' }).click()
+  await expect(tv.getByTestId('tv-round')).toHaveText('Round 2')
+})

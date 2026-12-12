@@ -20,6 +20,8 @@ public sealed partial class Room
     private int _sentPool;
     /// <summary>Theme Race: last round's theme, so Surprise picks a different one.</summary>
     private string? _lastThemeId;
+    /// <summary>Set while the TV ends the round, so it scores no points.</summary>
+    private bool _endingEarly;
 
     private RoomPhase Phase => _game is null ? RoomPhase.Lobby
         : _game.State.Phase == GamePhase.Playing ? RoomPhase.Playing : RoomPhase.Ended;
@@ -58,6 +60,16 @@ public sealed partial class Room
             m.MarkSent(_game);
             ToConnection(m.ConnectionId, ClientEvents.RoundStarted, snapshot);
         }
+    }
+
+    /// <summary>The TV stops the round ("End round"): nobody wins it and it scores no Party points.</summary>
+    private void EndRoundEarly(string connectionId)
+    {
+        if (_members.WithConnection(connectionId) is not { Role: RoomRole.Host })
+            throw new RoomException("Only the TV can end the round.");
+        if (Phase != RoomPhase.Playing) throw new RoomException("No round is in progress.");
+        _endingEarly = true;
+        _game!.EndRound(_time.GetUtcNow());
     }
 
     /// <summary>Puts anyone without a valid team on the smallest one; a round needs two teams.</summary>
@@ -160,7 +172,9 @@ public sealed partial class Room
         _results = RoomDtos.Results(r, _game!.State, _round, _members, TeamsOn, Settings.Coop) with { Solitaire = RecordSolitaire(r) };
         SyncTvGrids(force: true); // the TV shows final grids before the results
         ToRoom(ClientEvents.RoundEnded, _results);
-        if (Mode == GameModeKind.Party && !Settings.Coop)
+        bool early = _endingEarly;
+        _endingEarly = false;
+        if (Mode == GameModeKind.Party && !Settings.Coop && !early)
         {
             _scoreboard.ScoreRound(_game.State, r, TeamsOn, Settings.PointsToWin);
             ToRoom(ClientEvents.Scoreboard, _scoreboard.ToDto(_members, Settings.PointsToWin));

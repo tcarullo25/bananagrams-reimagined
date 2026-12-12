@@ -119,7 +119,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 | `pages/LeaderboardPage.tsx` | Solitaire leaderboard (this week / all time; `?me=<entryId>` highlights a game) |
 | `pages/SettingsPage.tsx`, `HowToPlayPage.tsx`, `NotFoundPage.tsx` | device settings, rules walk-through, 404 |
 | `pages/HostPage.tsx`, `components/TvView.tsx` | the TV: lobby (code, QR), live panels, results + `Scoreboard`; also the phone spectator view |
-| `components/NewRoomButton.tsx` | the TV's "New room" (asks first; `CloseRoom`, then HostPage mounts a fresh room) |
+| `components/NewRoomButton.tsx` | the TV's "New room" (asks first; `CloseRoom`, then HostPage mounts a fresh room) and "End round" (`EndRound`) |
 
 ### Engine map
 
@@ -516,6 +516,9 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     see-through. A script played friends rooms through long and short network drops (lobby, round, results; online, Party
     with TV and spectator, Teams, Co-op, a kick while offline): all came back on their own. Checked and fine: the browser console over the whole e2e suite, VIP
     hand-off, kicks, the leaderboard store's locking, Surprise themes.
+69. **End round on the TV** (user request, 2026-12-12): during a round the TV header has End round (asks first). The hub's
+    `EndRound`, allowed only for a `Host` member, ends it with no winner (`Game.EndRound`) and no Party points; everyone stays
+    and the VIP starts the next round as usual.
 
 ## Open questions (for the user)
 
