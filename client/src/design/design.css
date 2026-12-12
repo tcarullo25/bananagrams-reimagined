@@ -611,12 +611,16 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 14px;
+    flex-wrap: wrap; /* a narrow panel puts the count under the name rather than cutting the name to nothing */
+    gap: 4px 14px;
     min-height: 52px;
   }
 
   .tp-panel__name {
-    font-size: 40px;
+    flex: 1 1 4em;
+    min-width: 0;
+    /* 40 px on a 1920 TV; many TVs lay out at 1280 (1.5× pixels), where 8 panels leave less room. */
+    font-size: clamp(24px, 2.1vw, 40px);
     font-weight: 800;
     line-height: 1.1;
     overflow: hidden;
@@ -627,7 +631,7 @@
   .tp-panel__vip {
     padding: 2px 10px 4px;
     border-radius: 6px;
-    font-size: 32px;
+    font-size: clamp(18px, 1.6vw, 32px);
     font-weight: 800;
     line-height: 1;
     color: var(--tp-ink);
@@ -639,7 +643,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 36px;
+    font-size: clamp(22px, 1.9vw, 36px);
     font-weight: 700;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;

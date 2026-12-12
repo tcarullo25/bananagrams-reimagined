@@ -75,9 +75,10 @@ function TvHeader({ room, onLeave, onNewRoom }: { room: GameRoom; onLeave?: () =
         </>
       )}
       {/* The lobby shows the code in giant tiles already; during a round late joiners still need it. It takes the free
-          space and cuts itself short (a long host name), so the buttons never wrap under it. */}
-      <span className={`min-w-0 grow basis-0 truncate text-right opacity-80 ${snapshot.phase === 'Lobby' ? 'sr-only' : 'max-[699px]:sr-only'}`}>
-        Join at <b>{location.host}/join</b> · code <b className="tracking-widest" data-testid="tv-code">{snapshot.code}</b>
+          space and cuts the address short (a long host name), never the code, so the buttons never wrap under it. */}
+      <span className={`flex min-w-0 grow basis-0 justify-end whitespace-nowrap opacity-80 ${snapshot.phase === 'Lobby' ? 'sr-only' : 'max-[699px]:sr-only'}`}>
+        <span className="min-w-0 truncate max-[1099px]:hidden">Join at <b>{location.host}/join</b>&nbsp;·&nbsp;</span>
+        <span className="shrink-0">code <b className="tracking-widest" data-testid="tv-code">{snapshot.code}</b></span>
       </span>
       {/* While the join line is hidden, this pushes the buttons right. */}
       <span className={`grow ${snapshot.phase === 'Lobby' ? '' : 'min-[700px]:hidden'}`} />
