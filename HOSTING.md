@@ -60,6 +60,11 @@ Run workflow): it runs all the tests (.NET, Vitest, Playwright) and, only if the
 command. It's free (GitHub doesn't charge public repos; the build uses the same Google free allowance as a
 deploy by hand). No key is stored on GitHub: Google trusts this repo's `main` branch directly, only to deploy.
 
+A push that changes nothing in the app (notes, tests) skips the deploy: the workflow compares with the commit
+that's live (the service's `commit-sha` label) and only rebuilds when `src/`, `data/`, `client/` (not its tests),
+the `Dockerfile` or the workflow changed. Each deploy costs a build and a stored image, and restarts the server,
+which ends games in progress. Running the workflow by hand always deploys.
+
 One-time setup, on your computer after steps 1–3:
 
 1. From the repo folder: `bash deploy/setup-github-deploy.sh <project-id>`. It creates a `github-deploy`

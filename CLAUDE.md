@@ -533,6 +533,10 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     moves, settings count, CPUs don't: `Room.LastHumanActivity`) closes even with screens connected, and a tab hidden for
     5 minutes lets go of its connection unless it's mid-round (desktop browsers keep background sockets open), then
     reconnects when shown. A CPU stuck-check (45 games, Easy/Medium/Hard, 3-letter minimum) found none stuck.
+72. **Deploys skip when the app didn't change** (user request: keep costs down). The deploy job compares the pushed
+    commit with the live one (`commit-sha` label set by `--update-labels`) and skips the build when nothing that goes
+    into the image changed (docs, tests, e2e). A missing or unknown label deploys; running the workflow by hand always
+    deploys. Source uploads are under 1 MB, so no `.gcloudignore`.
 
 ## Open questions (for the user)
 
