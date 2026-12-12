@@ -165,3 +165,26 @@ test('long-press a tile to move or return its whole word', async ({ page }) => {
   await page.getByTestId('rack').click({ position: { x: 10, y: 10 } })
   await expect(page.locator('[data-testid=rack] [data-tile]')).toHaveCount(7)
 })
+
+test('Check words underlines a bad word before DONE!', async ({ page }) => {
+  await page.goto('/solo?testTiles=QUIZZED')
+  await page.getByRole('button', { name: 'GO!' }).click()
+  const check = page.getByRole('button', { name: 'Check words' })
+  await expect(check).toBeDisabled()
+  for (const [i, letter] of [...'QUIZZE'].entries()) {
+    await page.locator(`[data-testid=rack] [data-letter="${letter}"]`).first().click()
+    const c = await cellCenter(page, i - 3)
+    await page.mouse.click(c.x, c.y)
+  }
+  await check.click()
+  await expect(page.getByRole('status').filter({ hasText: "QUIZZE isn't a word." })).toBeVisible()
+  await expect(page.locator('[data-testid=grid] [data-word=invalid]')).toHaveCount(6)
+
+  // Finishing the word clears the underline; checking again gives the all-clear.
+  await page.locator('[data-testid=rack] [data-letter="D"]').click()
+  const c = await cellCenter(page, 3)
+  await page.mouse.click(c.x, c.y)
+  await expect(page.locator('[data-testid=grid] [data-word=invalid]')).toHaveCount(0)
+  await check.click()
+  await expect(page.getByRole('status').filter({ hasText: 'All words look good!' })).toBeVisible()
+})

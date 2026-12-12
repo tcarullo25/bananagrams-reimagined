@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { ActionBar } from './ActionBar'
+import { CheckWordsButton } from './CheckWordsButton'
 import { KeyHelpDialog, QuitDialog, RemovePlayerDialog, ReturnAllDialog, SwapDialog } from './GameDialogs'
 import { GridSurface, type GridSurfaceHandle } from './GridSurface'
 import { OpponentStrip } from './OpponentStrip'
@@ -66,10 +67,11 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   const [lookMode, setLookMode] = useState(false)
   const lookHere = useFlash(state.lookHere, 5000)
 
-  // Assist: underline invalid words live once the word list has loaded.
   const { showToast } = room
-  const onAssistError = useCallback(() => showToast("Couldn't load the word list for Assist.", 'info'), [showToast])
-  const badCells = useAssist(snapshot.settings, board.grid, onAssistError)
+  // Assist: underline invalid words live once the word list has loaded; Check does it on demand.
+  const assist = useAssist(snapshot.settings, board.grid, showToast)
+  // Solitaire's scores compare only if nobody gets help, so no Check there; with Assist on it's redundant.
+  const canCheck = snapshot.mode !== 'Solitaire' && snapshot.settings.assist !== true
 
   // Teams and Co-op swap only from your own rack (the grid is shared); say so instead of a confusing refusal.
   const askSwap = (tileId: number) => {
@@ -214,11 +216,12 @@ export function GameScreen({ room, onQuit, resultsActions }: {
           cursor={keyboard.active && playing ? keyboard.cursor : null}
           shake={state.shake}
           marker={lookHere}
-          invalidCells={badCells}
+          invalidCells={assist.cells}
           themeCells={progress?.cells}
           onCellTap={onCellTap}
           onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'grid')}
         />
+        {canPlay && canCheck && <CheckWordsButton disabled={board.grid.length === 0} onCheck={assist.check} />}
         <RoomOverlays room={room} toastOnTable />
       </div>
       {myTeam !== null && playing && (
