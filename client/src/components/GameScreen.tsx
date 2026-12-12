@@ -234,40 +234,43 @@ export function GameScreen({ room, onQuit, resultsActions }: {
         {canPlay && canCheck && <CheckWordsButton disabled={board.grid.length === 0} onCheck={assist.check} />}
         <RoomOverlays room={room} toastOnTable />
       </div>
-      {myTeam !== null && playing && (
+      {myTeam !== null && playing && !out && (
         <TeamPings onPing={(kind) => room.ping(kind)} lookMode={lookMode} onToggleLook={() => setLookMode((v) => !v)} />
       )}
-      <ActionBar
-        poolCount={state.poolCount}
-        primary={primary}
-        ready={primaryReady}
-        checking={state.doneActionId !== null}
-        swapHeld={targets.swap ? held : null}
-        overSwap={interaction.overSwap}
-        swapOneForOne={isCoop}
-        onSwapTap={onSwapTap}
-        onPrimary={primary === 'DRAW!' ? room.draw : room.done}
-        onPrimaryBlocked={() => { if (primaryBlocked) room.showToast(primaryBlocked, 'info') }}
-        primarySub={themeShort}
-      />
-      <Rack
-        tiles={rack}
-        selectedId={interaction.selection?.from === 'rack' ? interaction.selection.tileId : null}
-        draggingId={interaction.drag?.from === 'rack' ? interaction.drag.tileId : null}
-        canReturnAll={board.grid.length > 0 && playing}
-        takeBack={targets.rack ? held : null}
-        shake={state.shake}
-        onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'rack')}
-        onRackTap={() => { interaction.tapRack(); tapTyping.stop(true) }}
-        onShuffle={() => setShuffled({ round: game?.round, order: shuffledOrder(rack) })}
-        onAlphabetize={() => setShuffled(null)}
-        onReturnAll={() => setConfirmReturnAll(true)}
-        // While tap-typing, the cursor also goes back to the square the tile left.
-        canUndo={canPlay && canUndo}
-        onUndo={() => { const cell = undo(); if (tapTyping.typing) tapTyping.undone(cell) }}
-        onShowKeys={keyboard.active && !tapTyping.available ? () => keyboard.setShowHelp(true) : undefined}
-        emptyHint={!playing || out ? undefined : themeShort ? `lay ${themeShort}` : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
-      />
+      {/* Out of the round: nothing to play (the tiles went back to the pool), so no rack or DRAW! saying "All placed". */}
+      {!(out && playing) && <>
+        <ActionBar
+          poolCount={state.poolCount}
+          primary={primary}
+          ready={primaryReady}
+          checking={state.doneActionId !== null}
+          swapHeld={targets.swap ? held : null}
+          overSwap={interaction.overSwap}
+          swapOneForOne={isCoop}
+          onSwapTap={onSwapTap}
+          onPrimary={primary === 'DRAW!' ? room.draw : room.done}
+          onPrimaryBlocked={() => { if (primaryBlocked) room.showToast(primaryBlocked, 'info') }}
+          primarySub={themeShort}
+        />
+        <Rack
+          tiles={rack}
+          selectedId={interaction.selection?.from === 'rack' ? interaction.selection.tileId : null}
+          draggingId={interaction.drag?.from === 'rack' ? interaction.drag.tileId : null}
+          canReturnAll={board.grid.length > 0 && playing}
+          takeBack={targets.rack ? held : null}
+          shake={state.shake}
+          onTilePointerDown={(e, t) => interaction.onTilePointerDown(e, t, 'rack')}
+          onRackTap={() => { interaction.tapRack(); tapTyping.stop(true) }}
+          onShuffle={() => setShuffled({ round: game?.round, order: shuffledOrder(rack) })}
+          onAlphabetize={() => setShuffled(null)}
+          onReturnAll={() => setConfirmReturnAll(true)}
+          // While tap-typing, the cursor also goes back to the square the tile left.
+          canUndo={canPlay && canUndo}
+          onUndo={() => { const cell = undo(); if (tapTyping.typing) tapTyping.undone(cell) }}
+          onShowKeys={keyboard.active && !tapTyping.available ? () => keyboard.setShowHelp(true) : undefined}
+          emptyHint={!playing || out ? undefined : themeShort ? `lay ${themeShort}` : teammatesLeft > 0 ? `waiting for ${isCoop ? 'everyone' : 'your team'} (${teammatesLeft} left)` : `press ${primary}`}
+        />
+      </>}
 
       {interaction.drag && (
         <TileGhost ref={ghost} letter={interaction.drag.letter} size={52} x={interaction.drag.x} y={interaction.drag.y} />

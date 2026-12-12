@@ -510,7 +510,11 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     reconnects at once (`visibilitychange` / `online` in `useGameRoom`): before, a phone waited out SignalR's retry
     timer, or after a minute away gave up for good ("Refresh to retry"). (f) A rejoin after a reconnect saves the token
     it gets back, so a player dropped for being away doesn't come back as a new copy on every later reconnect.
-    Checked and fine: the browser console over the whole e2e suite, VIP
+    (g) **Out of the round** (away too long, or Strict): no rack, DRAW!/SWAP or team pings (it read "✓ All placed"), and the
+    TV says "Out this round" for a player who is back watching, not "Left the game". (h) **Design kit colors** are written
+    out instead of `color-mix()` (Chrome 111 / Safari 16.2): an older TV browser dropped them, so dialogs and toasts were
+    see-through. A script played friends rooms through long and short network drops (lobby, round, results; online, Party
+    with TV and spectator, Teams, Co-op, a kick while offline): all came back on their own. Checked and fine: the browser console over the whole e2e suite, VIP
     hand-off, kicks, the leaderboard store's locking, Surprise themes.
 
 ## Open questions (for the user)

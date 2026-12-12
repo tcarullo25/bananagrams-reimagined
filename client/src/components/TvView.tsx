@@ -178,7 +178,8 @@ function Panel({ player, seat, room, spotlight }: { player: PlayerDto; seat: num
       tilesLeft={player.rackCount}
       vip={player.isVip}
       status={status}
-      statusText={status === 'frozen' ? `Frozen ${formatClock(frozenFor)}` : player.status === 'Eliminated' ? 'Out this round' : undefined}
+      // Away too long (Removed) but back to watch: out, not gone.
+      statusText={status === 'frozen' ? `Frozen ${formatClock(frozenFor)}` : player.status === 'Eliminated' || player.connected ? 'Out this round' : undefined}
       spotlight={spotlight}
       className={spotlight ? 'z-10 scale-[1.03] transition-transform' : 'transition-transform'}
       data-testid={`tv-panel-${player.name}`}

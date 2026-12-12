@@ -33,13 +33,15 @@
     --tp-action: #FFB627;
     --tp-alert: #A8341F;
 
-    /* Light and shadow derived from the tokens (not new colors). */
-    --tp-table-deep: color-mix(in oklab, var(--tp-table) 55%, black);
-    --tp-tray-deep: color-mix(in oklab, var(--tp-tray) 55%, black);
-    --tp-tile-edge-deep: color-mix(in oklab, var(--tp-tile-edge) 60%, var(--tp-ink));
-    --tp-action-edge: color-mix(in oklab, var(--tp-action) 62%, var(--tp-tray));
+    /* Light and shadow derived from the tokens (not new colors). Written out as plain colors, with the mix
+       beside each: color-mix() needs Chrome 111 / Safari 16.2, and older TV browsers dropped those colors
+       (a see-through dialog). Change a token? Recompute these. */
+    --tp-table-deep: #021D15 /* mix(table 55%, black) */;
+    --tp-tray-deep: #2B180B /* mix(tray 55%, black) */;
+    --tp-tile-edge-deep: #7D582E /* mix(tile-edge 60%, ink) */;
+    --tp-action-edge: #C4882D /* mix(action 62%, tray) */;
     --tp-chalk: var(--tp-tile);
-    --tp-chalk-soft: color-mix(in oklab, var(--tp-tile) 72%, transparent);
+    --tp-chalk-soft: rgb(244 231 200 / 0.72) /* mix(tile 72%, transparent) */;
 
     --tp-font-tile: "Tile Party Fraunces", "Fraunces", Georgia, serif;
     --tp-font-ui: "Tile Party Atkinson", "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Segoe UI", sans-serif;
@@ -93,7 +95,7 @@
   }
 
   .tp-table[data-tone="tv"] {
-    background-color: color-mix(in oklab, var(--tp-table) 78%, black);
+    background-color: #073528 /* mix(table 78%, black) */;
     background-image:
       radial-gradient(110% 100% at 50% 45%, transparent 40%, rgb(0 0 0 / 0.5) 100%),
       var(--tp-felt);
@@ -225,7 +227,7 @@
   }
   .tp-tile[data-state="resting"][data-word="valid"] .tp-tile__face { transform: translateY(calc(var(--d) * 0.3)) rotate(var(--tilt)); }
   .tp-tile[data-word="valid"] .tp-tile__mark {
-    background: color-mix(in oklab, var(--tp-ink) 78%, var(--tp-tile-edge));
+    background: #422D1A /* mix(ink 78%, tile-edge) */;
     transform: scaleX(1);
     transition: var(--tp-mark-tx, none);
   }
@@ -242,7 +244,7 @@
      not the color alone, so it reads apart from the single ink stamp of a valid word. */
   .tp-tile[data-word="theme"] .tp-tile__face {
     box-shadow:
-      inset 0 0 0 2px color-mix(in oklab, var(--tp-action) 70%, transparent),
+      inset 0 0 0 2px rgb(255 182 39 / 0.70) /* mix(action 70%, transparent) */,
       inset 0 1.5px 0 rgb(255 255 255 / 0.8),
       calc(var(--d) * 0.4) calc(var(--d) * 0.7) 0 0 var(--tp-tile-edge),
       calc(var(--d) * 0.4 + 0.5px) calc(var(--d) * 0.7 + 0.75px) 0 0 var(--tp-tile-edge-deep);
@@ -356,7 +358,7 @@
     border-radius: 8px;
     font: 700 15px/1 var(--tp-font-ui);
     color: var(--tp-chalk);
-    background: color-mix(in oklab, var(--tp-tray) 82%, white);
+    background: #85614A /* mix(tray 82%, white) */;
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 2px 0 var(--tp-tray-deep), 0 3px 4px rgb(0 0 0 / 0.3);
     transform: translateY(0);
     cursor: pointer;
@@ -518,8 +520,8 @@
    * ------------------------------------------------------------------------------------------- */
 
   .tp-button {
-    --b-body: color-mix(in oklab, var(--tp-ink) 88%, var(--tp-tray));
-    --b-edge: color-mix(in oklab, var(--tp-ink) 70%, black);
+    --b-body: #2C1C11 /* mix(ink 88%, tray) */;
+    --b-edge: #120A05 /* mix(ink 70%, black) */;
     --b-text: var(--tp-chalk);
     display: inline-flex;
     align-items: center;
@@ -558,7 +560,7 @@
     max-width: 380px;
     padding: 22px 22px 18px;
     border-radius: 4px;
-    background-color: color-mix(in oklab, var(--tp-tile) 70%, white);
+    background-color: #F7EED9 /* mix(tile 70%, white) */;
     background-image: var(--tp-paper);
     background-size: 180px 180px;
     color: var(--tp-ink);
@@ -569,7 +571,7 @@
   .tp-sheet__title { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.15; }
   .tp-sheet__body { margin-top: 8px; font-size: 16px; line-height: 1.45; }
   .tp-sheet__actions { margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px; }
-  .tp-sheet .tp-button:not([data-variant]) { --b-body: color-mix(in oklab, var(--tp-tile) 60%, var(--tp-tile-edge)); --b-edge: var(--tp-tile-edge-deep); --b-text: var(--tp-ink); }
+  .tp-sheet .tp-button:not([data-variant]) { --b-body: #E0C195 /* mix(tile 60%, tile-edge) */; --b-edge: var(--tp-tile-edge-deep); --b-text: var(--tp-ink); }
   .tp-sheet .tp-button[data-variant="primary"] { --b-body: var(--tp-ink); --b-edge: black; --b-text: var(--tp-chalk); }
 
   /* ---------------------------------------------------------------------------------------------
@@ -715,7 +717,7 @@
     max-width: min(92vw, 420px);
     padding: 11px 16px 12px 12px;
     border-radius: 2px;
-    background-color: color-mix(in oklab, var(--tp-tile) 70%, white);
+    background-color: #F7EED9 /* mix(tile 70%, white) */;
     background-image: var(--tp-paper);
     background-size: 180px 180px;
     color: var(--tp-ink);
