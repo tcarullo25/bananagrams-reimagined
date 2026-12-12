@@ -10,7 +10,7 @@ import { subscribeToRoomEvents } from './roomEvents'
 /** `idle`: we closed the connection on purpose (no room to stay in); the next join or create reopens it. */
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'idle'
 
-export interface Toast { id: number; text: string; tone: 'error' | 'info' }
+export interface Toast { id: number; text: string; tone: 'error' | 'info' | 'success' }
 
 /** Everything a screen needs from its room connection. */
 export type GameRoom = ReturnType<typeof useGameRoom>

@@ -115,7 +115,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 | `components/GameScreen.tsx` | the in-game screen shared by single player and online (results actions passed in) |
 | `components/SettingsForm.tsx` | settings UI shared by setup and lobby; tuning sits behind "More options" |
 | `pages/SoloPage.tsx`, `JoinPage.tsx`, `PlayPage.tsx` | single player; join/create; online lobby + game |
-| `lib/assist.ts` | Assist: loads `/api/words` once, finds cells in invalid words |
+| `lib/assist.ts`, `hooks/useAssist.ts`, `components/CheckWordsButton.tsx` | Assist: loads `/api/words` once, finds cells in invalid words (live with Assist on); `checkGrid` + the grid's Check button check on demand |
 | `pages/LeaderboardPage.tsx` | Solitaire leaderboard (this week / all time; `?me=<entryId>` highlights a game) |
 | `pages/SettingsPage.tsx`, `HowToPlayPage.tsx`, `NotFoundPage.tsx` | device settings, rules walk-through, 404 |
 | `pages/HostPage.tsx`, `components/TvView.tsx` | the TV: lobby (code, QR), live panels, results + `Scoreboard`; also the phone spectator view |
@@ -477,6 +477,12 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     `OpponentStrip` to get the same dialog (no extra button, so no clutter; the cards are buttons only for the
     VIP). The server already allowed it: the player's tiles go back to the pool and the round goes on. A
     removed player can still rejoin with the code (no ban list, per decision 35).
+65. **Check words on demand** (user request, 2026-12-12): a "Check" button in the grid's bottom-left corner (the zoom
+    buttons hold the right; the rack tray was full on a 360 px phone) checks the grid without pressing DRAW!/DONE!.
+    It reuses Assist's word list: bad words get Assist's dashed underline until the grid changes, and a toast
+    worded like a refused DONE! names them (then loose tiles, else "All words look good!"). Purely client-side, no
+    penalty, any mode except Solitaire (its scores compare only if nobody gets help); hidden while Assist is on
+    (redundant). Like Assist it doesn't apply the family filter.
 
 65. **Auto deploy** (user's choice, 2026-12-12, over a deploy button): `.github/workflows/deploy.yml` tests then
     deploys every push to `main`, so pushing to `main` (decision 32) now restarts the live server and ends games
