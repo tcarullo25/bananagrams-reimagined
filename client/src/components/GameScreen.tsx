@@ -61,6 +61,16 @@ export function GameScreen({ room, onQuit, resultsActions }: {
   // Out of the round (Strict invalid DONE, or away too long): watch until it ends.
   const canPlay = playing && !frozen && !out
   useWakeLock(playing)
+  // In-round confirmations close when the round ends (they'd only be refused, or reopen next round).
+  const [wasPlaying, setWasPlaying] = useState(playing)
+  if (wasPlaying !== playing) {
+    setWasPlaying(playing)
+    if (!playing) {
+      setSwapTile(null)
+      setConfirmReturnAll(false)
+      setConfirmQuit(false)
+    }
+  }
   // At a party the TV plays the music; phones stay quiet so they don't clash with it.
   const musicHere = snapshot.mode !== 'Party'
   useMusic(playing && musicHere)

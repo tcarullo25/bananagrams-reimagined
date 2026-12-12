@@ -499,6 +499,19 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     (with a confirm): the hub's `CloseRoom`, allowed only for a `Host` member, sends `RoomClosed` to everyone, removes
     the room, and `/host` sets up a fresh one. It isn't offered on a cast tab (`/host?room=`), whose room is a phone's.
     The "Room closed" screen on the TV also offers New room. Phones still have no "end the round" button (not asked for).
+68. **Bug sweep: rooms left behind** (user request, 2026-12-12, after decision 67 slipped past earlier sweeps; this one
+    went by situation: who leaves, reconnects or restarts, in which phase). (a) **Server restarts** (every deploy, decision
+    66) lose every room, but pages stayed on the old game, silently: a failed rejoin after a reconnect now shows "Room
+    closed" with the reason (the TV offers New room; single player returns to setup). (b) **One-player rooms** (Solo,
+    Solitaire) no longer drop a player who's away past `ReconnectGrace`: a phone put down for a minute lost its game;
+    nobody else is waiting, and the sweeper still closes the room after 30 minutes away. (c) **CPU names** skip names
+    already in the room. (d) **In-round confirmations** (swap, return all, quit) close when the round ends; they stayed
+    over the results and could reopen next round. (e) **Coming back to the tab** (user report: Safari in the background)
+    reconnects at once (`visibilitychange` / `online` in `useGameRoom`): before, a phone waited out SignalR's retry
+    timer, or after a minute away gave up for good ("Refresh to retry"). (f) A rejoin after a reconnect saves the token
+    it gets back, so a player dropped for being away doesn't come back as a new copy on every later reconnect.
+    Checked and fine: the browser console over the whole e2e suite, VIP
+    hand-off, kicks, the leaderboard store's locking, Surprise themes.
 
 ## Open questions (for the user)
 

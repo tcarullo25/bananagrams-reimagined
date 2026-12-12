@@ -44,6 +44,27 @@ public class EmptyRoomTests
         Assert.Null(pub.Last<RoundResultsDto>("room:BCDF", ClientEvents.RoundEnded).WinnerPlayerId);
     }
 
+    [Theory]
+    [InlineData(GameModeKind.Solo)]
+    [InlineData(GameModeKind.Solitaire)]
+    public async Task A_one_player_game_waits_for_a_player_who_put_their_phone_down(GameModeKind mode)
+    {
+        var (room, pub, time) = NewRoom(mode);
+        await using var _r = room;
+        var join = await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+        await room.StartRoundAsync("c1");
+
+        await room.DisconnectAsync("c1");
+        time.Advance(TimeSpan.FromMinutes(5));
+        await room.TickAsync();
+        await room.JoinAsync("c2", "Maya", RoomRole.Player, join.PlayerToken);
+
+        Assert.Empty(pub.Of<RoundResultsDto>("room:BCDF", ClientEvents.RoundEnded));
+        var snap = pub.Last<RoomSnapshotDto>("c2", ClientEvents.RoomSnapshot);
+        Assert.Equal(RoomPhase.Playing, snap.Phase);
+        Assert.NotNull(snap.Game!.YourRack);
+    }
+
     [Fact]
     public async Task The_round_goes_on_while_one_person_is_still_playing()
     {

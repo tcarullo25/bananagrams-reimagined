@@ -49,6 +49,13 @@ export function useGameRoom() {
     setConn(conn)
     // A host that scales to zero (Cloud Run) bills while any socket is open: let go when there's no room.
     const park = () => { parked.current = true; void conn.stop() }
+    // The room is gone: show why instead of the game, and let go of the connection.
+    const roomGone = (message: string) => {
+      joined.current = null
+      dispatch({ type: 'reset' })
+      setClosed(message)
+      park()
+    }
     const unsubscribe = subscribeToRoomEvents(conn, {
       dispatch,
       snapshot: () => stateRef.current.snapshot,
@@ -59,27 +66,48 @@ export function useGameRoom() {
         dispatch({ type: 'reset' })
         setKicked(message)
       },
-      onClosed: (message) => {
-        joined.current = null
-        dispatch({ type: 'reset' })
-        setClosed(message)
-        park()
-      },
+      onClosed: roomGone,
     })
 
-    conn.hub.onreconnecting(() => set('reconnecting'))
-    conn.hub.onreconnected(async () => {
-      set('connected')
+    // Back in the room after a reconnect. Someone away too long was dropped and joins as new, so keep the
+    // token the server hands back (else every later reconnect would add another copy of them).
+    const rejoin = async () => {
       const j = joined.current
       if (!j) { park(); return }
-      try { await conn.joinRoom(j.code, j.name, j.role, session.token(j.code)) }
-      catch (e) { showToast((e as Error).message) }
-    })
+      try {
+        const result = await conn.joinRoom(j.code, j.name, j.role, session.token(j.code))
+        session.saveToken(j.code, result.playerToken)
+      }
+      // Rooms live in the server's memory, so a restart (every deploy) loses them all.
+      catch { roomGone('This room is gone: the game server restarted. Start a new one to keep playing.') }
+    }
+    conn.hub.onreconnecting(() => set('reconnecting'))
+    conn.hub.onreconnected(() => { set('connected'); void rejoin() })
     conn.hub.onclose(() => set(parked.current ? 'idle' : 'disconnected'))
+
+    // Coming back to the tab (phones drop the socket in the background, and stop retrying after a
+    // minute): reconnect now instead of waiting out SignalR's retry timer, or forever once it gave up.
+    let resuming = false
+    const resume = async () => {
+      if (resuming || !joined.current || parked.current || conn.connected || document.visibilityState !== 'visible') return
+      resuming = true
+      try {
+        set('reconnecting')
+        await conn.stop() // cancels a pending automatic retry
+        await conn.start()
+        set('connected')
+        await rejoin()
+      } catch { set('disconnected') } finally { resuming = false }
+    }
+    const onResume = () => void resume()
+    document.addEventListener('visibilitychange', onResume)
+    window.addEventListener('online', onResume)
 
     conn.start().then(() => set('connected'), () => set('disconnected'))
     return () => {
       alive = false
+      document.removeEventListener('visibilitychange', onResume)
+      window.removeEventListener('online', onResume)
       unsubscribe()
       void conn.stop()
     }

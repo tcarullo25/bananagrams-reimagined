@@ -99,6 +99,9 @@ public sealed partial class Room
             return;
         }
         _game.Tick(now);
+        // One-player rooms (Solo, Solitaire) wait for the player: a phone put down for a minute drops its
+        // connection, and nobody else is waiting. The sweeper closes the room after 30 minutes away.
+        if (OnePlayer) return;
         foreach (var m in _members.All)
         {
             if (m.PlayerId is { } pid && m.DisconnectedAt is { } at && now - at >= _options.ReconnectGrace && IsInRound(pid)

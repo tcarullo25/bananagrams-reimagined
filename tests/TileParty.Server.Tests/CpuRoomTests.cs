@@ -21,6 +21,19 @@ public class CpuRoomTests
         Assert.Equal("Maya", snap.Players.Single(p => p.IsVip).Name);
     }
 
+    [Fact]
+    public async Task Cpus_never_take_a_name_someone_in_the_room_has()
+    {
+        var (room, pub, _) = NewRoom(GameModeKind.Classic);
+        await using var _r = room;
+        string[] cpuNames = ["Ada", "Bolt", "Pixel", "Gizmo", "Nova", "Echo", "Rivet", "Sprocket"];
+        for (int i = 0; i < 5; i++) await room.JoinAsync($"c{i}", cpuNames[i], RoomRole.Player, null);
+        await room.UpdateSettingsAsync("c0", new RoomSettingsDto { CpuOpponents = 3 });
+        var names = pub.Last<RoomSnapshotDto>("c0", ClientEvents.RoomSnapshot).Players.Select(p => p.Name).ToList();
+        Assert.Equal(8, names.Count);
+        Assert.Equal(names.Count, names.Distinct().Count());
+    }
+
     [Theory]
     [InlineData(GameModeKind.Classic, 4)]
     [InlineData(GameModeKind.Classic, -1)]

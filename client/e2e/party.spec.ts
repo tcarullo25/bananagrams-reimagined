@@ -64,7 +64,14 @@ test('party on a TV: lobby with QR, live panels, scoreboard across three rounds,
     await expect(gran.getByTestId('tv-panel-Maya')).toHaveAttribute('data-tiles', '3')
 
     for (const [x, y] of STAIRS.slice(3)) await placeAt(maya, x, y)
+    // Leo is asked "Return all tiles?" when Maya wins: the question goes away with the round.
+    if (round === 1) {
+      await placeAt(leo, 0, 0)
+      await leo.getByRole('button', { name: 'Return all tiles to rack' }).click()
+      await expect(leo.getByRole('dialog')).toBeVisible()
+    }
     await maya.getByRole('button', { name: 'DONE!' }).click()
+    if (round === 1) await expect(leo.getByRole('dialog', { name: 'Return all tiles?' })).toBeHidden()
     await expect(tv.getByTestId('tv-result-title')).toHaveText('Maya wins!')
     await expect(tv.getByTestId('score-Maya').getByTestId('score-points')).toHaveText(String(round * 3))
     await expect(leo.getByTestId('score-Leo').getByTestId('score-points')).toHaveText('0')

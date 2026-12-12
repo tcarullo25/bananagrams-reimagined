@@ -17,7 +17,8 @@ public sealed partial class Room
     {
         if (OnePlayer || Settings.CpuOpponents <= 0) return;
         var difficulty = RoomRules.ParseDifficulty(Settings.CpuDifficulty);
-        var names = BotNames.OrderBy(_ => _seedSource()).Take(Settings.CpuOpponents).ToList();
+        // Names nobody in the room has (a person called Nova shouldn't race a CPU called Nova).
+        var names = BotNames.Where(n => _members.UniqueName(n) == n).OrderBy(_ => _seedSource()).Take(Settings.CpuOpponents).ToList();
         foreach (var name in names)
         {
             _members.Add(new RoomMember(Guid.NewGuid().ToString("N"), name, Contracts.RoomRole.Player, null)
