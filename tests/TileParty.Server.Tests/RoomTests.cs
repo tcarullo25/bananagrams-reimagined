@@ -193,11 +193,15 @@ public class RoomTests
         await room.JoinAsync("c2", "Leo", RoomRole.Player, null);
         await room.StartRoundAsync("c1");
         var pool = pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoundStarted).Game!.PoolCount;
+        pub.Clear();
 
         await room.DisconnectAsync("c2");
         time.Advance(TimeSpan.FromSeconds(59));
         await room.TickAsync();
-        Assert.Equal("Active", pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoomSnapshot).Players.Single(p => p.Name == "Leo").Status);
+        var leo = pub.Last<List<PlayerDto>>("room:BCDF", ClientEvents.PlayersChanged).Single(p => p.Name == "Leo");
+        Assert.Equal("Active", leo.Status);
+        Assert.False(leo.Connected); // mid-round a drop is a PlayersChanged, not a snapshot for everyone
+        Assert.DoesNotContain(pub.To("c1"), m => m.Method == ClientEvents.RoomSnapshot);
 
         time.Advance(TimeSpan.FromSeconds(2));
         await room.TickAsync();
@@ -219,7 +223,7 @@ public class RoomTests
         await room.DisconnectAsync("tv");
         time.Advance(TimeSpan.FromMinutes(2));
         await room.TickAsync();
-        Assert.Equal(RoomPhase.Playing, pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoomSnapshot).Phase);
+        Assert.Empty(pub.Of<RoundResultsDto>("room:BCDF", ClientEvents.RoundEnded));
 
         await room.JoinAsync("tv2", "TV", RoomRole.Host, host.PlayerToken);
         var snap = pub.Last<RoomSnapshotDto>("tv2", ClientEvents.RoomSnapshot);

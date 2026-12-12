@@ -218,4 +218,16 @@ public class BigGroupTests
         Assert.Null(sent.Take(1, grid, t, TimeSpan.Zero)); // unchanged
         Assert.Equal(ClientEvents.GridChanged, sent.Take(2, grid, t, TimeSpan.Zero)!.Value.Method); // another grid: whole
     }
+
+    [Fact]
+    public void A_big_groups_pool_count_goes_out_once_a_second_but_zero_at_once()
+    {
+        var soon = TimeSpan.FromMilliseconds(300);
+        Assert.True(RoomSize.PoolUpdateDue(false, 40, 39, soon));   // small room: every change
+        Assert.False(RoomSize.PoolUpdateDue(true, 40, 39, soon));   // big group: wait
+        Assert.True(RoomSize.PoolUpdateDue(true, 40, 39, TimeSpan.FromSeconds(1)));
+        Assert.True(RoomSize.PoolUpdateDue(true, 3, 0, soon));      // empty pool: DONE! needs it
+        Assert.True(RoomSize.PoolUpdateDue(true, 0, 2, soon));      // tiles back: SWAP needs it
+        Assert.False(RoomSize.PoolUpdateDue(true, 5, 5, TimeSpan.FromSeconds(9)));
+    }
 }

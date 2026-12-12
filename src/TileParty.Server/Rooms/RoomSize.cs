@@ -27,6 +27,11 @@ public static class RoomSize
 
     public static bool IsBigGroup(int players) => players > SmallRoom;
 
+    /// <summary>A pool count that changed with no Draw or Swap (Co-op refills): a big group hears it at most once a
+    /// second, except reaching or leaving 0, which DONE! and SWAP depend on.</summary>
+    public static bool PoolUpdateDue(bool bigGroup, int sent, int pool, TimeSpan sinceLast) =>
+        pool != sent && (!bigGroup || pool == 0 || sent == 0 || sinceLast >= BigGroupGridInterval);
+
     public static int TileSets(int players) => Math.Max(1, (players + SmallRoom - 1) / SmallRoom);
 
     /// <summary>The most tiles a game may use: one standard set per 8 players.</summary>

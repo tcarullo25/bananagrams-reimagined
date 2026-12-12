@@ -578,6 +578,11 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     the TV ~3.6, the room ~16 MB an hour (was ~30). Left alone: a compact wire format (MessagePack: every message
     changes shape) and rack diffs (~0.1 MB/h). At ~16 MB/h, Cloud Run's free hours (~50 a month) run out before the
     free 1 GiB of data does.
+    (g) **Coming and going mid-round** no longer sends a full snapshot to every screen (~270 KB each time with 30
+    players): whoever (re)joins gets one (`SnapshotFor`; if that's a watcher, the TV group's grids are brought up
+    to date first so the shared baseline stays right), everyone else hears `PlayersChanged`. A VIP change or any
+    lobby/results change still snapshots everyone. A big group's pool count from Co-op refills goes out at most
+    once a second, except reaching or leaving 0 (`RoomSize.PoolUpdateDue`): ~0.6 → ~0.1 MB an hour per screen.
 
 ## Open questions (for the user)
 

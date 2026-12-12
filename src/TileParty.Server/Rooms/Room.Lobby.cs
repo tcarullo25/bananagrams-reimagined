@@ -11,13 +11,14 @@ public sealed partial class Room
     private JoinRoomResult Join(string connectionId, string name, RoomRole role, string? playerToken)
     {
         // Joining again on the same connection (no token, or this member's token) is the same member.
+        var vipBefore = _members.Vip;
         var member = _members.WithToken(playerToken) is { } existing
             ? Rejoin(existing, connectionId)
             : _members.WithConnection(connectionId) ?? AddMember(connectionId, name, role);
 
         UpdateEmptySince();
         AddToGroups(connectionId, member);
-        BroadcastSnapshots();
+        SnapshotsAfterComingOrGoing(vipBefore, connectionId);
         return new JoinRoomResult(member.Token, member.PlayerId?.Value);
     }
 
@@ -67,10 +68,22 @@ public sealed partial class Room
     {
         var member = _members.WithConnection(connectionId);
         if (member is null) return;
+        var vipBefore = _members.Vip;
         member.ConnectionId = null;
         member.DisconnectedAt = _time.GetUtcNow();
         UpdateEmptySince();
-        BroadcastSnapshots();
+        SnapshotsAfterComingOrGoing(vipBefore, null);
+    }
+
+    /// <summary>
+    /// Someone connected or dropped. Mid-round only they need a snapshot (phones locking and waking in a 30-player room
+    /// sent every screen a full snapshot each time): the others hear the connected flag and newcomers through
+    /// PlayersChanged. In the lobby or between rounds, or when the VIP moves, everyone gets one.
+    /// </summary>
+    private void SnapshotsAfterComingOrGoing(RoomMember? vipBefore, string? connectionId)
+    {
+        if (Phase != RoomPhase.Playing || _members.Vip != vipBefore) BroadcastSnapshots();
+        else if (connectionId is not null) SnapshotFor(connectionId);
     }
 
     private void Kick(string connectionId, int playerId)

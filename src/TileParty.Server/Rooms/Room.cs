@@ -152,6 +152,7 @@ public sealed partial class Room : IAsyncDisposable
             {
                 _outbox.Clear();
                 _snapshotRequested = false;
+                _snapshotOnlyFor.Clear();
                 tcs.SetException(ex);
                 return;
             }
@@ -223,11 +224,21 @@ public sealed partial class Room : IAsyncDisposable
     /// <summary>Requests a fresh RoomSnapshot for every connected member at the end of this command.</summary>
     private void BroadcastSnapshots() => _snapshotRequested = true;
 
+    /// <summary>Requests a RoomSnapshot for one connection only (a reconnect mid-round); everyone else hears PlayersChanged.</summary>
+    private void SnapshotFor(string connectionId) => _snapshotOnlyFor.Add(connectionId);
+    private readonly HashSet<string> _snapshotOnlyFor = new();
+
     private void QueueRequestedSnapshots()
     {
-        if (!_snapshotRequested) return;
+        var targets = _snapshotRequested ? _members.Connected.ToList()
+            : _members.Connected.Where(m => _snapshotOnlyFor.Contains(m.ConnectionId!)).ToList();
         _snapshotRequested = false;
-        foreach (var m in _members.Connected)
+        _snapshotOnlyFor.Clear();
+        if (targets.Count == 0) return;
+        // A watcher's snapshot resets the TV group's grid baseline: bring every watcher up to date first, so the
+        // ones not getting a snapshot don't miss a held-back change.
+        if (targets.Any(m => m.IsWatcher)) SyncTvGrids(force: true);
+        foreach (var m in targets)
         {
             ToConnection(m.ConnectionId, ClientEvents.RoomSnapshot, BuildSnapshot(m));
             if (_game is not null) m.MarkSent(_game); // the snapshot carried the rack and grid: later updates build on it

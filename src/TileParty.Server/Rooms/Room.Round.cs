@@ -18,6 +18,7 @@ public sealed partial class Room
     private readonly PlayerListSync _tvCounts = new(RoomSize.BigGroupTvPlayersInterval, countsOnly: true);
     /// <summary>The pool count clients last heard (snapshots, Draw / Swap events, PoolChanged).</summary>
     private int _sentPool;
+    private DateTimeOffset _sentPoolAt;
     /// <summary>Theme Race: last round's theme, so Surprise picks a different one.</summary>
     private string? _lastThemeId;
     /// <summary>Set while the TV ends the round, so it scores no points.</summary>
@@ -187,8 +188,12 @@ public sealed partial class Room
     /// <summary>The pool count, when it changed without a Draw or Swap saying so (Co-op refills, leavers' tiles).</summary>
     private void SyncPool()
     {
-        if (_game is null || _game.State.Pool.Count == _sentPool) return;
+        if (_game is null) return;
+        var now = _time.GetUtcNow();
+        bool big = RoomSize.IsBigGroup(_game.State.Players.Count);
+        if (!RoomSize.PoolUpdateDue(big, _sentPool, _game.State.Pool.Count, now - _sentPoolAt)) return;
         _sentPool = _game.State.Pool.Count;
+        _sentPoolAt = now;
         ToRoom(ClientEvents.PoolChanged, _sentPool);
     }
 
