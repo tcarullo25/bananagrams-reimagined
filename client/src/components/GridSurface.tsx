@@ -249,7 +249,8 @@ export const GridSurface = memo(forwardRef<GridSurfaceHandle, Props>(function Gr
           >
             <span className="absolute text-sm font-black leading-none text-action"
               style={cursor.dir === 'across' ? { right: -12, top: CELL / 2 - 8 } : { bottom: -14, left: CELL / 2 - 6 }}>
-              {cursor.dir === 'across' ? '▶' : '▼'}
+              {/* \uFE0E = show as text: phones otherwise swap ▶ for the ▶️ emoji (▼ has none), so the two never matched. */}
+              {cursor.dir === 'across' ? '▶\uFE0E' : '▼\uFE0E'}
             </span>
           </div>
         )}

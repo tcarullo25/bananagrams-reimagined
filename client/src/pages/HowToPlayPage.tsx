@@ -33,7 +33,7 @@ const STEPS: Step[] = [
       <div className="flex items-center gap-1">
         {[...'CA'].map((c) => <Tile key={c} letter={c} size={44} settleOnMount />)}
         <span className="relative ml-0.5 h-11 w-11 rounded-lg border-[3px] border-action shadow-[0_0_14px_rgba(255,182,39,0.65)]">
-          <span className="absolute -right-3.5 top-3 text-sm font-black text-action">▶</span>
+          <span className="absolute -right-3.5 top-3 text-sm font-black text-action">{'▶\uFE0E'}</span>
         </span>
       </div>
     ),
