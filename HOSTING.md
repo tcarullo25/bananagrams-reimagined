@@ -50,7 +50,26 @@ players up.
 
 ## Updating it
 
-`git pull` on `main`, then run the step 3 command again. This ends any games in progress.
+Once automatic deploys are set up (below), every push to `main` deploys itself. Otherwise: `git pull` on
+`main`, then run the step 3 command again. Either way, a deploy ends any games in progress.
+
+## Automatic deploys
+
+`.github/workflows/deploy.yml` runs on every push to `main` (and from the Actions tab → "Test and deploy" →
+Run workflow): it runs all the tests (.NET, Vitest, Playwright) and, only if they pass, runs the step 3
+command. It's free (GitHub doesn't charge public repos; the build uses the same Google free allowance as a
+deploy by hand). No key is stored on GitHub: Google trusts this repo's `main` branch directly, only to deploy.
+
+One-time setup, on your computer after steps 1–3:
+
+1. From the repo folder: `bash deploy/setup-github-deploy.sh <project-id>`. It creates a `github-deploy`
+   account that can only deploy, and tells Google to trust GitHub's sign-in for this repo's `main`.
+2. It prints two values. On GitHub: repo → **Settings → Secrets and variables → Actions → Variables** tab →
+   add `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT` with those values.
+3. Actions tab → "Test and deploy" → **Run workflow** to check it works.
+
+Until the two variables are set, the workflow only runs the tests. To pause auto deploys, delete either
+variable (or disable the workflow in the Actions tab). A failed run emails you (GitHub's default).
 
 ## Good to know
 

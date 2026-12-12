@@ -68,6 +68,8 @@ client/src/design/            design system: tokens, primitives (Tile, Rack, Tab
                               motion, sound, music, haptics, fonts. Spec: DESIGN-SYSTEM.md; adoption guide: MIGRATION.md;
                               live preview at /styleguide
 deploy/artifact-cleanup.json  Artifact Registry cleanup policy for Cloud Run deploys (keeps the latest 3 images)
+.github/workflows/deploy.yml  push to main → all tests → Cloud Run deploy (once GCP_* repo variables are set)
+deploy/setup-github-deploy.sh one-time Google setup for that (keyless: Workload Identity Federation)
 data/enable1.txt              word list (public domain ENABLE)
 data/blocklist.txt            family-filter blocklist (placeholder, empty)
 data/themes.json              Theme Race themes: id, name, blurb, examples, hand-picked words (checked by a test)
@@ -175,7 +177,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 - **Theme Race: done** (user request, 2026-12-09; decision 53). Engine tests show CPUs win themed races;
   `e2e/theme.spec.ts` covers the picker, an on-theme win, an off-theme wait and the online lobby.
 - **Still needs the user:** real-device checks (M1: an iPhone and an Android phone; M3: a real party with
-  4+ phones and a TV), and the first Cloud Run deploy (HOSTING.md; needs their Google account).
+  4+ phones and a TV), and the one-time auto-deploy setup (HOSTING.md "Automatic deploys"; needs their Google account).
 
 ### Deferred (not forgotten)
 
@@ -475,6 +477,12 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     `OpponentStrip` to get the same dialog (no extra button, so no clutter; the cards are buttons only for the
     VIP). The server already allowed it: the player's tiles go back to the pool and the round goes on. A
     removed player can still rejoin with the code (no ban list, per decision 35).
+
+65. **Auto deploy** (user's choice, 2026-12-12, over a deploy button): `.github/workflows/deploy.yml` tests then
+    deploys every push to `main`, so pushing to `main` (decision 32) now restarts the live server and ends games
+    in progress. Keyless auth (Workload Identity Federation, trusted for this repo's `main` only); the deploy
+    account has only the roles `run deploy --source` needs. Skips the deploy until `GCP_WORKLOAD_IDENTITY_PROVIDER`
+    and `GCP_SERVICE_ACCOUNT` repo variables exist. See HOSTING.md "Automatic deploys".
 
 ## Open questions (for the user)
 
