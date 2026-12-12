@@ -7,6 +7,7 @@ import { ActionToken, Button, Icon, PlayerMarker, Tile } from '../design'
 import type { GameRoom } from '../hooks/useGameRoom'
 import type { PlayerDto } from '../lib/contracts'
 import { fromRoomSettings, toRoomSettings } from '../lib/setupSettings'
+import { MAX_PLAYERS } from '../lib/roomSize'
 
 /**
  * An online room between rounds: the code to share, who's here (by team when teams are on), the
@@ -31,7 +32,7 @@ export function Lobby({ room, onLeave }: { room: GameRoom; onLeave: () => void }
       <CastButton code={snapshot.code} onError={room.showToast} className="mt-2" />
 
       <section className="mt-8 w-full max-w-xs">
-        <h2 className="font-semibold">Players <span className="opacity-70">({snapshot.players.length}/8)</span></h2>
+        <h2 className="font-semibold">Players <span className="opacity-70">({snapshot.players.length}/{MAX_PLAYERS})</span></h2>
         {teamCount >= 2 && (
           <TeamList players={snapshot.players} teamCount={teamCount} me={me.playerId} vipView={me.isVip}
             onMove={(id, t) => void room.setTeam(id, t)} onShuffle={() => void room.balanceTeams()} />

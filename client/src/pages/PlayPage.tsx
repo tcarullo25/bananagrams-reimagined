@@ -48,7 +48,7 @@ function PlayRoom({ code }: { code: string }) {
   if (error) return <Message title="Couldn't join" text={error} />
   if (!snapshot) return <Message title="Joining…" text={`Room ${code}`} />
 
-  // Spectators (chose "Just watch", or the room already had 8 players) see the TV view.
+  // Spectators (chose "Just watch", or the room was full) see the TV view.
   if (snapshot.you.role !== 'Player') return <TvView room={room} onLeave={leave} />
 
   const vip = snapshot.players.find((p) => p.isVip)

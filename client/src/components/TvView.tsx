@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import {
-  Icon, LobbyCode, PlayerPanel, TableSurface, TileGrid, Toast as Slip, sound, type PanelStatus,
+  Icon, LobbyCode, PlayerMarker, PlayerPanel, TableSurface, TileGrid, Toast as Slip, sound, type PanelStatus,
 } from '../design'
 import type { GameRoom } from '../hooks/useGameRoom'
 import { useNow } from '../hooks/useNow'
@@ -9,6 +9,7 @@ import { useMusic } from '../hooks/useMusic'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { formatClock } from '../lib/board'
 import type { PlayerDto, ScoreboardDto } from '../lib/contracts'
+import { SMALL_ROOM, leaders } from '../lib/roomSize'
 import { CastButton } from './CastButton'
 import { ConnectionBanner } from './ConnectionBanner'
 import { MusicButton } from './MusicButton'
@@ -124,7 +125,10 @@ function TvLobby({ room, joinPath }: { room: GameRoom; joinPath: string }) {
   )
 }
 
-/** Up to 8 panels, auto-arranged for the count (2 → side by side, 3–4 → 2×2, 5–6 → 3×2, 7–8 → 4×2). */
+/**
+ * Up to 8 panels, auto-arranged for the count (2 → side by side, 3–4 → 2×2, 5–6 → 3×2, 7–8 → 4×2). A big group
+ * shows the 8 players closest to finishing and lists everyone else underneath.
+ */
 function TvPanels({ room }: { room: GameRoom }) {
   const { state } = room
   const snapshot = state.snapshot!
@@ -148,17 +152,45 @@ function TvPanels({ room }: { room: GameRoom }) {
       } as PlayerDto & { seatOverride: number }
     })
     : all
-  const n = players.length
+  // Who had a panel last render, so ties keep their panel (React's "store info from previous renders").
+  const [shownIds, setShownIds] = useState<number[]>([])
+  const shown = players.length > SMALL_ROOM ? leaders(players.filter((p) => p.status === 'Active'), SMALL_ROOM, shownIds) : players
+  const ids = shown.map((p) => p.id)
+  if (ids.join() !== shownIds.join()) setShownIds(ids)
+  const rest = players.length > SMALL_ROOM ? players.filter((p) => !shown.includes(p)).sort((a, b) => a.rackCount - b.rackCount) : []
+  const n = shown.length
   const narrow = typeof window !== 'undefined' && window.innerWidth < 700
   const cols = narrow ? (n > 1 ? 2 : 1) : n <= 2 ? n : n <= 4 ? 2 : n <= 6 ? 3 : 4
   const spotlight = useSpotlight(state.lastDraw)
   return (
-    <main className="grid flex-1 gap-[0.8em] p-[0.8em] pt-0" style={{ gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }} data-testid="tv-panels">
-      {players.map((p) => (
-        <Panel key={p.id} player={p} seat={p.seatOverride ?? snapshot.players.indexOf(p)} room={room}
-          spotlight={spotlight !== null && (spotlight === p.id || (p.team != null && snapshot.players.find((x) => x.id === spotlight)?.team === p.team))} />
-      ))}
-    </main>
+    <>
+      <main className="grid flex-1 gap-[0.8em] p-[0.8em] pt-0" style={{ gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }} data-testid="tv-panels">
+        {shown.map((p) => (
+          <Panel key={p.id} player={p} seat={p.seatOverride ?? snapshot.players.indexOf(p)} room={room}
+            spotlight={spotlight !== null && (spotlight === p.id || (p.team != null && snapshot.players.find((x) => x.id === spotlight)?.team === p.team))} />
+        ))}
+      </main>
+      {rest.length > 0 && <TvOthers players={rest} seatOf={(p) => snapshot.players.indexOf(p)} />}
+    </>
+  )
+}
+
+/** A big group: everyone without a panel, as name chips with tiles left (fewest first). */
+function TvOthers({ players, seatOf }: { players: PlayerDto[]; seatOf: (p: PlayerDto) => number }) {
+  return (
+    <section className="px-[0.8em] pb-[0.8em]" aria-label="Everyone else" data-testid="tv-others">
+      <p className="mb-[0.3em] text-[0.8em] font-bold opacity-80">Everyone else · fewest tiles left first</p>
+      <ul className="flex flex-wrap gap-[0.4em] text-[0.75em]">
+        {players.map((p) => (
+          <li key={p.id} className={`flex items-center gap-[0.4em] rounded-lg bg-black/25 px-[0.5em] py-[0.2em] ${p.status === 'Active' ? '' : 'opacity-50'}`}
+            data-testid={`tv-other-${p.name}`}>
+            <PlayerMarker seat={seatOf(p)} size={18} />
+            <span className="font-semibold">{p.name}</span>
+            <span className="rounded bg-tile px-[0.35em] font-black text-ink tabular-nums" aria-label={`${p.rackCount} tiles left`}>{p.rackCount}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

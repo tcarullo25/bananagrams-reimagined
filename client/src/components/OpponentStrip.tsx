@@ -1,6 +1,7 @@
 import { PlayerMarker } from '../design'
 import type { PlayerDto } from '../lib/contracts'
 import { THEME_MARK } from './Theme'
+import { isBigGroup } from '../lib/roomSize'
 
 /**
  * Opponents as compact cards: their shape marker, name, tiles left on rack and grid size
@@ -16,7 +17,9 @@ export function OpponentStrip({ players, me, myTeam = null, together = false, on
   // Teams: teammates first, then the other teams in order; markers show the team, not the player.
   const others = players.map((p, seat) => ({ p, seat: p.team ? p.team - 1 : seat }))
     .filter(({ p }) => p.id !== me)
-    .sort((a, b) => (myTeam === null ? 0 : (a.p.team === myTeam ? 0 : a.p.team ?? 9) - (b.p.team === myTeam ? 0 : b.p.team ?? 9)))
+    .sort((a, b) => (myTeam === null ? 0 : (a.p.team === myTeam ? 0 : a.p.team ?? 9) - (b.p.team === myTeam ? 0 : b.p.team ?? 9))
+      // A big group: whoever's closest to finishing first, so the race shows without scrolling.
+      || (isBigGroup(players.length) ? a.p.rackCount - b.p.rackCount : 0))
   if (others.length === 0) return null
   return (
     <div className="flex gap-2 overflow-x-auto px-3 pb-2" data-testid="opponents">

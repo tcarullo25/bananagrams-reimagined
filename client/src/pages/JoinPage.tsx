@@ -50,7 +50,7 @@ export function JoinPage() {
   return (
     <Page>
       <h1 className="tp-display text-4xl">{themed ? 'Theme Race' : 'Play with friends'}</h1>
-      <p className="mt-3 max-w-xs text-center opacity-80">Everyone on their own phone or computer. Up to 8 players.</p>
+      <p className="mt-3 max-w-xs text-center opacity-80">Everyone on their own phone or computer. Up to 30 players.</p>
 
       <form onSubmit={join} className="mt-8 grid w-full max-w-xs gap-4">
         <TextField label="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={16} autoComplete="nickname"

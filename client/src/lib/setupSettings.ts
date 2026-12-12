@@ -3,12 +3,13 @@
  * maps to and from the server's RoomSettingsDto. Pure: no React.
  */
 import type { CoopDifficulty, CpuDifficulty, RoomSettingsDto, ThemeGate } from './contracts'
+import { defaultPool, maxHand, maxPool } from './roomSize'
 
 /** Settings shared by the single-player setup and the online lobby. */
 export interface SetupSettings {
   /** null = by player count (21 / 15 / 11). */
   handSize: number | null
-  /** null = all 144 tiles. */
+  /** null = the default: every tile left in a set of 144, or about 7 DRAWs in a big group (lib/roomSize). */
   poolSize: number | null
   minWordLength: number
   cpuCount: number
@@ -71,14 +72,24 @@ export const defaultSetup = (kind: SetupKind): SetupSettings => ({
 export const themedSetup = (kind: SetupKind): SetupSettings => withGameKind(defaultSetup(kind), 'theme')
 
 export const defaultHandSize = (players: number) => (players <= 4 ? 21 : players <= 6 ? 15 : 11)
-export const STANDARD_TILES = 144
+
+/** The starting hand and pool as the form shows them: the picked values, held within what the room's tiles allow. */
+export function tileCounts(value: SetupSettings, kind: SetupKind, players: number) {
+  const minHand = kind === 'clock' ? 11 : 7
+  const handMax = Math.max(minHand, maxHand(players))
+  const hand = Math.min(Math.max(value.handSize ?? defaultHandSize(players), minHand), handMax)
+  const poolMax = maxPool(players, hand)
+  const pool = Math.min(value.poolSize ?? defaultPool(players, hand), poolMax)
+  return { minHand, handMax, hand, poolMax, pool }
+}
 
 export function toRoomSettings(s: SetupSettings, kind: SetupKind, players: number): RoomSettingsDto {
-  const hand = s.handSize ?? defaultHandSize(players)
-  const maxPool = Math.max(0, STANDARD_TILES - hand * players)
+  // More players may have joined since the hand was picked: never ask for more than the tiles can deal.
+  const handSize = s.handSize === null ? null : Math.min(s.handSize, Math.max(7, maxHand(players)))
+  const hand = handSize ?? defaultHandSize(players)
   return {
-    handSize: s.handSize,
-    poolSize: kind === 'clock' || s.poolSize === null ? null : Math.min(s.poolSize, maxPool),
+    handSize,
+    poolSize: kind === 'clock' || s.poolSize === null ? null : Math.min(s.poolSize, maxPool(players, hand)),
     minWordLength: s.minWordLength,
     cpuOpponents: kind === 'clock' ? 0 : s.cpuCount,
     cpuDifficulty: s.difficulty,

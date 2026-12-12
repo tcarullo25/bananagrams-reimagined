@@ -19,7 +19,7 @@ const CHOICES: Record<Menu, { heading: string; choices: Choice[] }> = {
   friends: {
     heading: 'Play with friends',
     choices: [
-      { to: '/join', icon: 'phone', title: 'Join or start a room', text: 'Everyone on their own phone. Up to 8 players.' },
+      { to: '/join', icon: 'phone', title: 'Join or start a room', text: 'Everyone on their own phone. Up to 30 players.' },
       { to: '/host', icon: 'tv', title: 'Host on a TV', text: 'Every grid on the big screen; phones join with a code.' },
       { to: '/join?theme=1', icon: 'sparkle', title: 'Theme Race', text: 'Pick a theme: Holidays, Spooky, Food… Grids need its words.' },
     ],

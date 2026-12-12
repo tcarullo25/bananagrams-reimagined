@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { COOP_PRESETS, type CpuDifficulty } from '../lib/contracts'
-import { STANDARD_TILES, defaultHandSize, gameKind, withGameKind, type GameKind, type SetupKind, type SetupSettings } from '../lib/setupSettings'
+import { gameKind, withGameKind, type GameKind, type SetupKind, type SetupSettings } from '../lib/setupSettings'
 import { Choices, RangeField, chip } from './FormFields'
 import { ThemeGateField, ThemeSettings } from './ThemeSettings'
+import { BigGroupNote, HandField, PoolField } from './TileSettings'
+import { maxTiles } from '../lib/roomSize'
 
 const GAME_NOTES: Record<GameKind, string> = {
   race: 'Everyone races to empty their rack first.',
@@ -37,20 +39,11 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
   const race = !value.coop
   const cpus = kind !== 'clock' && race
   const players = humans + (kind === 'clock' ? 0 : value.cpuCount)
-  const minHand = kind === 'clock' ? 11 : 7
-  const hand = Math.max(value.handSize ?? defaultHandSize(players), minHand)
-  const maxPool = Math.max(0, STANDARD_TILES - hand * players)
-  const pool = Math.min(value.poolSize ?? maxPool, maxPool)
   const cpuChoices = kind === 'cpu' ? [1, 2, 3] : [0, 1, 2, 3]
   const coopPreset = COOP_PRESETS[value.coopDifficulty]
   const field = { readOnly }
-
-  const handField = (
-    <RangeField label={`Starting tiles ${kind === 'clock' ? '' : 'each'}`} ariaLabel="Starting tiles" testId="hand-size" shown={hand}
-      min={minHand} max={30} value={hand} onChange={(n) => set({ handSize: n })} {...field}>
-      <span className="flex justify-between text-xs opacity-70"><span>{minHand} · quick</span><span>30 · long</span></span>
-    </RangeField>
-  )
+  const tiles = { value, set, kind, players, readOnly }
+  const handField = <HandField {...tiles} />
 
   return (
     <div className="grid w-full max-w-xs gap-5" data-testid="settings">
@@ -69,7 +62,7 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
             options={(['Chill', 'Normal', 'Spicy'] as const).map((d) => ({ value: d, label: d }))} picked={value.coopDifficulty}
             onPick={(d) => set({ coopDifficulty: d, coopMinutes: null })}
             note={<span data-testid="coop-pool">
-              {Math.min(STANDARD_TILES, coopPreset.base + coopPreset.perPlayer * humans)} tiles to place
+              {Math.min(maxTiles(humans), coopPreset.base + coopPreset.perPlayer * humans)} tiles to place
               {value.coopDifficulty === 'Spicy' ? ', any words allowed' : ', family-friendly words'}. Racks of 7 refill as you play.
             </span>} />
           <RangeField label="Timer" ariaLabel="Timer minutes" testId="coop-minutes" shown={`${value.coopMinutes ?? coopPreset.minutes}:00`}
@@ -81,8 +74,11 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
         <Choices legend="Teams" cols={4} {...field}
           options={[0, 2, 3, 4].map((n) => ({ value: n, label: n === 0 ? 'Off' : String(n), ariaLabel: n === 0 ? 'No teams' : `${n} teams` }))}
           picked={value.teamCount} onPick={(n) => set({ teamCount: n })}
-          note={value.teamCount > 0 ? 'Each team builds one grid together; everyone keeps their own rack.' : undefined} />
+          note={value.teamCount > 0 ? 'Each team builds one grid together; everyone keeps their own rack.'
+            : players >= 12 ? 'A big group? Try teams: fewer grids to watch on the TV, and everyone still plays.' : undefined} />
       )}
+
+      {online && race && <BigGroupNote value={value} kind={kind} players={players} />}
 
       {cpus && (
         <Choices legend={kind === 'cpu' ? 'Opponents' : 'CPU players'} cols={cpuChoices.length} {...field}
@@ -118,22 +114,7 @@ export function SettingsForm({ value, onChange, kind, humans, readOnly, party }:
         <div className="grid gap-5" data-testid="more-options">
           {kind !== 'clock' && race && handField}
 
-          {cpus && (
-            <RangeField label="Pool" ariaLabel="Pool size" testId="pool-size" shown={pool}
-              min={0} max={maxPool} step={2} value={pool} onChange={(n) => set({ poolSize: n })} {...field}>
-              <span className="flex justify-between text-xs opacity-70">
-                <span>0 · straight to DONE</span>
-                {value.poolSize === null || pool === maxPool || readOnly
-                  ? <span>all 144 tiles</span>
-                  : <button type="button" className="underline" onClick={() => set({ poolSize: null })}>use all 144</button>}
-                <span>{maxPool} · full set</span>
-              </span>
-              <span className="mt-1 block text-xs opacity-70">
-                The shared pile you DRAW from. Smaller games use fewer tiles with the same mix, never more than the
-                144-tile set (so at most 2 Qs).
-              </span>
-            </RangeField>
-          )}
+          {cpus && <PoolField {...tiles} />}
 
           {value.theme !== null && <ThemeGateField value={value} onChange={set} {...field} />}
 
