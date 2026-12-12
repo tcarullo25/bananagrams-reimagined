@@ -14,7 +14,8 @@ public sealed partial class Room
     private SolitaireMode? _solitaire;
     private readonly PartyScoreboard _scoreboard = new();
     private readonly TvGridThrottle _tvGrids = new();
-    private readonly PlayerListSync _playerList = new();
+    private readonly PlayerListSync _playerList = new(RoomSize.BigGroupPlayersInterval);
+    private readonly PlayerListSync _tvCounts = new(RoomSize.BigGroupTvPlayersInterval, countsOnly: true);
     /// <summary>The pool count clients last heard (snapshots, Draw / Swap events, PoolChanged).</summary>
     private int _sentPool;
     /// <summary>Theme Race: last round's theme, so Surprise picks a different one.</summary>
@@ -194,9 +195,15 @@ public sealed partial class Room
     /// <summary>Live rack / grid counts and statuses for everyone, when any of them changed.</summary>
     private void SyncPlayers()
     {
-        var update = _playerList.Take(RoomDtos.Players(_members, _game?.State), _time.GetUtcNow());
-        if (update?.Players is { } players) ToRoom(ClientEvents.PlayersChanged, players);
+        var players = RoomDtos.Players(_members, _game?.State);
+        var now = _time.GetUtcNow();
+        var update = _playerList.Take(players, now);
+        if (update?.Players is { } list) ToRoom(ClientEvents.PlayersChanged, list);
         else if (update?.Counts is { } counts) ToRoom(ClientEvents.PlayerCounts, counts);
+        if (update is not null) _tvCounts.Note(players); // the TV is in the room group too
+        // Between the phones' updates, the TV (and spectators) hear changed counts more often.
+        if (RoomSize.IsBigGroup(players.Count) && _members.AnyWatcherConnected && _tvCounts.Take(players, now)?.Counts is { } tv)
+            ToTv(ClientEvents.PlayerCounts, tv);
     }
 
     /// <summary>The connection whose action is being synced (it hears its own grid change at once).</summary>
@@ -220,8 +227,8 @@ public sealed partial class Room
     private void SyncTvGrids(bool force)
     {
         if (_game is null || !_members.AnyWatcherConnected) return;
-        foreach (var (player, grid) in _tvGrids.TakeDue(_game.State, _time.GetUtcNow(), force, RoomSize.TvInterval(_game.State.Players.Count)))
-            ToTv(ClientEvents.TvGrid, RoomDtos.OwnerGrid(player, grid));
+        foreach (var (method, dto) in _tvGrids.TakeDue(_game.State, _time.GetUtcNow(), force, RoomSize.TvInterval(_game.State.Players.Count)))
+            ToTv(method, dto);
     }
 
     // ---- Snapshots --------------------------------------------------------------------------------

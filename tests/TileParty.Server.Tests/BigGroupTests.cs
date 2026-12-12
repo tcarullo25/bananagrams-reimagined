@@ -112,7 +112,7 @@ public class BigGroupTests
     [Fact]
     public void A_big_group_hears_only_the_counts_that_changed()
     {
-        var sync = new PlayerListSync();
+        var sync = new PlayerListSync(TimeSpan.FromSeconds(2));
         var t = DateTimeOffset.UnixEpoch;
         Assert.NotNull(sync.Take(Room(12), t)!.Players); // first: the whole list
 
@@ -127,7 +127,7 @@ public class BigGroupTests
     [Fact]
     public void A_big_group_gets_the_whole_list_when_more_than_counts_changed()
     {
-        var sync = new PlayerListSync();
+        var sync = new PlayerListSync(TimeSpan.FromSeconds(2));
         var t = DateTimeOffset.UnixEpoch;
         sync.Take(Room(12), t);
         var update = sync.Take(Room(12, i => i == 5 ? P(5, 11, 0, "Eliminated") : P(i, 11)), t.AddSeconds(2))!;
@@ -135,9 +135,22 @@ public class BigGroupTests
     }
 
     [Fact]
+    public void The_tv_sync_sends_only_counts_and_skips_what_the_room_already_heard()
+    {
+        var tv = new PlayerListSync(TimeSpan.FromSeconds(2), countsOnly: true);
+        var t = DateTimeOffset.UnixEpoch;
+        Assert.Equal(12 * 3, tv.Take(Room(12), t)!.Counts!.Length); // first: everyone's counts
+        var next = Room(12, i => i == 3 ? P(3, 10, 1, "Eliminated") : P(i, 11));
+        Assert.Equal([3, 10, 1], tv.Take(next, t.AddSeconds(2))!.Counts!); // never the list
+        var later = Room(12, i => i == 3 ? P(3, 9, 2) : P(i, 11));
+        tv.Note(later); // the room group (which the TV is in) carried these
+        Assert.Null(tv.Take(later, t.AddSeconds(4)));
+    }
+
+    [Fact]
     public void A_small_room_hears_the_whole_list_on_every_change()
     {
-        var sync = new PlayerListSync();
+        var sync = new PlayerListSync(TimeSpan.FromSeconds(2));
         var t = DateTimeOffset.UnixEpoch;
         sync.Take(Room(8), t);
         var update = sync.Take(Room(8, i => i == 2 ? P(2, 10, 1) : P(i, 11)), t)!;

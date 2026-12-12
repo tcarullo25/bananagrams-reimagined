@@ -1,6 +1,6 @@
 import { emptyBoard, type Board, type PendingAction } from './board'
 import type {
-  ActionRejectedDto, GridChangedDto, GridPatchedDto, OwnerGridDto, PlacedTileDto, PlayerDto, RoomSnapshotDto, RoundResultsDto, ScoreboardDto, TileDto,
+  ActionRejectedDto, GridChangedDto, GridPatchedDto, OwnerGridDto, PlacedTileDto, TvGridPatchedDto, PlayerDto, RoomSnapshotDto, RoundResultsDto, ScoreboardDto, TileDto,
 } from './contracts'
 
 export interface RoomState {
@@ -61,6 +61,7 @@ export type RoomEvent =
   | { type: 'playerCounts'; counts: number[] }
   | { type: 'frozen'; playerId: number; untilUtc: string | null }
   | { type: 'tvGrid'; grid: OwnerGridDto }
+  | { type: 'tvGridPatch'; patch: TvGridPatchedDto }
   | { type: 'scoreboard'; scoreboard: ScoreboardDto }
   | { type: 'drew'; playerId: number }
   | { type: 'lookHere'; x: number; y: number; from: string }
@@ -135,6 +136,12 @@ export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
       const cur = state.tvGrids[e.grid.playerId]
       if (cur && cur.version > e.grid.version) return state
       return { ...state, tvGrids: { ...state.tvGrids, [e.grid.playerId]: e.grid } }
+    }
+    case 'tvGridPatch': {
+      const cur = state.tvGrids[e.patch.playerId]
+      if (cur && cur.version > e.patch.version) return state
+      const grid = { playerId: e.patch.playerId, version: e.patch.version, tiles: patchGrid(cur?.tiles ?? [], e.patch) }
+      return { ...state, tvGrids: { ...state.tvGrids, [e.patch.playerId]: grid } }
     }
     case 'scoreboard':
       return { ...state, scoreboard: e.scoreboard }

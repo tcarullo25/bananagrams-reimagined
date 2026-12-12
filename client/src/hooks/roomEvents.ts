@@ -35,6 +35,7 @@ export function subscribeToRoomEvents(conn: GameConnection, ctx: RoomEventContex
     conn.on('GridChanged', (grid) => dispatch({ type: 'grid', grid })),
     conn.on('GridPatched', (patch) => dispatch({ type: 'gridPatch', patch })),
     conn.on('TvGrid', (grid) => dispatch({ type: 'tvGrid', grid })),
+    conn.on('TvGridPatched', (patch) => dispatch({ type: 'tvGridPatch', patch })),
     conn.on('Scoreboard', (scoreboard) => dispatch({ type: 'scoreboard', scoreboard })),
     conn.on('PlayersChanged', (players) => dispatch({ type: 'players', players })),
     conn.on('PlayerCounts', (counts) => dispatch({ type: 'playerCounts', counts })),

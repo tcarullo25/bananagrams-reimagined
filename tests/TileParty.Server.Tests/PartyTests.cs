@@ -72,13 +72,16 @@ public class PartyTests
         await room.JoinAsync("c2", "Leo", RoomRole.Player, null);
         await room.StartRoundAsync("c1");
         var rack = pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoundStarted).Game!.YourRack!;
-        pub.Clear();
+        int maya = pub.Last<RoomSnapshotDto>("c1", ClientEvents.RoundStarted).You.PlayerId!.Value;
         for (int i = 0; i < 3; i++) // three placements inside 100 ms
             await room.ActAsync("c1", $"p{i}", (g, p, now) => g.PlaceTile(p, new TileId(rack[i].Id), new Cell(i, 0), now));
-        Assert.Single(pub.Of<OwnerGridDto>("room:BCDF:tv", ClientEvents.TvGrid));
+        Assert.Single(pub.TvGridMessages("room:BCDF:tv"));
         time.Advance(TimeSpan.FromMilliseconds(150));
         await room.TickAsync();
-        Assert.Equal(3, pub.Of<OwnerGridDto>("room:BCDF:tv", ClientEvents.TvGrid).Last().Tiles.Count);
+        Assert.Equal(2, pub.TvGridMessages("room:BCDF:tv").Count);
+        var patch = Assert.IsType<TvGridPatchedDto>(pub.TvGridMessages("room:BCDF:tv").Last()); // only the two new tiles
+        Assert.Equal(2, patch.Tiles.Count);
+        Assert.Equal(3, pub.TvGridHeard("tv", "room:BCDF:tv", maya).Count);
     }
 
     [Fact]

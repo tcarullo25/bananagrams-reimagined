@@ -563,7 +563,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     snapshot resets the baseline (`MarkSent`). In a big group a shared grid reaches teammates at most every second
     (`BigGroupGridInterval`); the mover hears at once. The TV and snapshots get each shared grid once (under its first
     player's id, `RoomDtos.GridHolders`; the TV finds it by any member, `gridOf`), not once per teammate. A 30-player
-    Co-op phone went from ~25 to ~1 MB an hour, its TV from ~140 to ~10. A 30-player hour is now roughly 50–120 MB.
+    Co-op phone went from ~25 to ~1 MB an hour, its TV from ~140 to ~10. (See (f) for the room total.)
     (b) **Static files** (found on the way, older than big groups): .NET serves .js as `text/javascript`, which the
     compression list lacked, so the 490 KB bundle went out raw; now ~150 KB (Brotli/gzip at Optimal), and hashed
     `/assets` files are cached a year (`immutable`). (c) **Results** cut long lists (`shortList`, `MoreRows`): the TV
@@ -571,6 +571,13 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     scoreboard no longer ran off screen and phones reach "Next round" without scrolling past 60 rows. (d) Picking the
     Double set in a big group fell over at round start (288 tiles can't deal 30 hands): it now uses the big-group
     sizing. (e) The TV header's join line truncates instead of pushing the buttons onto a second line.
+    (f) **Follow-up** (user: cut it further if it doesn't hurt the experience): the TV group gets grid changes too
+    (`TvGridPatched`; `TvGridThrottle` keeps a `SentGrid` per grid, reset by each snapshot, which every watcher gets
+    together), and a big group's phones hear counts every 5 s while the TV hears them every 2 s (a second,
+    counts-only `PlayerListSync` to the TV group). Measured with 30 bots moving every ~4 s: a phone ~0.4 MB an hour,
+    the TV ~3.6, the room ~16 MB an hour (was ~30). Left alone: a compact wire format (MessagePack: every message
+    changes shape) and rack diffs (~0.1 MB/h). At ~16 MB/h, Cloud Run's free hours (~50 a month) run out before the
+    free 1 GiB of data does.
 
 ## Open questions (for the user)
 

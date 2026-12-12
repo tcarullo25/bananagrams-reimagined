@@ -44,6 +44,29 @@ public sealed class RecordingPublisher : IRoomPublisher
         }
         return grid.Values.OrderBy(t => t.Y).ThenBy(t => t.X).ToList();
     }
+
+    /// <summary>TV group messages that carry grids (whole or patched).</summary>
+    public List<object> TvGridMessages(string tvGroup) =>
+        To(tvGroup).Where(m => m.Method is ClientEvents.TvGrid or ClientEvents.TvGridPatched).Select(m => m.Arg!).ToList();
+
+    /// <summary>A player's grid as the TV holds it: the last whole grid, then patches applied in order.</summary>
+    public List<PlacedTileDto> TvGridHeard(string tvConnection, string tvGroup, int playerId)
+    {
+        var grid = new Dictionary<int, PlacedTileDto>();
+        foreach (var m in Messages.Where(m => m.Target == tvConnection || m.Target == tvGroup))
+        {
+            switch (m.Arg)
+            {
+                case RoomSnapshotDto { Grids: { } gs } when gs.FirstOrDefault(g => g.PlayerId == playerId) is { } g: grid = g.Tiles.ToDictionary(t => t.Id); break;
+                case OwnerGridDto full when full.PlayerId == playerId: grid = full.Tiles.ToDictionary(t => t.Id); break;
+                case TvGridPatchedDto patch when patch.PlayerId == playerId:
+                    foreach (var id in patch.Removed) grid.Remove(id);
+                    foreach (var t in patch.Tiles) grid[t.Id] = t;
+                    break;
+            }
+        }
+        return grid.Values.OrderBy(t => t.Y).ThenBy(t => t.X).ToList();
+    }
 }
 
 public static class ServerTestKit

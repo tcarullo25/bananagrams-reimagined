@@ -68,6 +68,8 @@ public sealed record TeamPingDto(int FromPlayerId, string FromName, string Kind,
 
 /// <summary>A player's grid, for the TV and spectators (never sent to other players mid-round).</summary>
 public sealed record OwnerGridDto(int PlayerId, int Version, IReadOnlyList<PlacedTileDto> Tiles);
+/// <summary>The TV's version of <see cref="GridPatchedDto"/>: what changed in the grid it holds under this player's id.</summary>
+public sealed record TvGridPatchedDto(int PlayerId, int Version, IReadOnlyList<PlacedTileDto> Tiles, IReadOnlyList<int> Removed);
 
 public sealed record ScoreDto(int PlayerId, string Name, int Points, int LastRound);
 /// <summary>Party scoring: winner +3, +1 for each other player with 5 or fewer tiles left (§3.6).</summary>
@@ -176,6 +178,8 @@ public static class ClientEvents
     public const string Kicked = nameof(Kicked);
     /// <summary>To the TV group only, at most every 100 ms per player.</summary>
     public const string TvGrid = nameof(TvGrid);
+    /// <summary>To the TV group: only what changed in a grid it already holds.</summary>
+    public const string TvGridPatched = nameof(TvGridPatched);
     public const string Scoreboard = nameof(Scoreboard);
     public const string TeamPing = nameof(TeamPing);
     /// <summary>The pool count changed without a Draw or Swap (Co-op refills): the new count.</summary>

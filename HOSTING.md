@@ -83,8 +83,9 @@ variable (or disable the workflow in the Actions tab). A failed run emails you (
   by itself.
 - The Solitaire leaderboard resets whenever the server sleeps.
 - Data sent out is free up to 1 GiB a month (North America), then about $0.12 per GiB. Measured: a full
-  30-player hour with a TV is roughly 50–120 MB, a 4-player hour far less, so several big parties a month
-  still fit. The Cloud console's Billing page shows the month's usage.
+  30-player hour with a TV is roughly 15–20 MB (plus ~0.3 MB per phone's first visit), a 4-player hour far
+  less, so the free server hours run out before the free data does. The Cloud console's Billing page shows
+  the month's usage.
 - Being on https also turns on **Show on a TV**: in Chrome, with a Chromecast or Google TV on the same
   Wi-Fi, the lobby's button sends the TV screen straight to the TV (README section 6).
 - Logs, if something's wrong: `gcloud run services logs read tile-party --region us-central1`

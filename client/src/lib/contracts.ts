@@ -91,6 +91,8 @@ export interface TeamPingDto { fromPlayerId: number; fromName: string; kind: Pin
 
 /** A player's grid: only the TV host and spectators receive these. */
 export interface OwnerGridDto { playerId: number; version: number; tiles: PlacedTileDto[] }
+/** The TV's GridPatched: what changed in the grid it holds under this player's id. */
+export interface TvGridPatchedDto { playerId: number; version: number; tiles: PlacedTileDto[]; removed: number[] }
 export interface ScoreDto { playerId: number; name: string; points: number; lastRound: number }
 export interface ScoreboardDto { scores: ScoreDto[]; pointsToWin: number; matchWinnerId: number | null; matchWinnerName: string | null }
 
@@ -196,6 +198,7 @@ export interface ServerEvents {
   PlayerCounts: number[]
   Kicked: string
   TvGrid: OwnerGridDto
+  TvGridPatched: TvGridPatchedDto
   Scoreboard: ScoreboardDto
   TeamPing: TeamPingDto
   /** The pool count changed without a Draw or Swap (Co-op refills). */

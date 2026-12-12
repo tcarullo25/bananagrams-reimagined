@@ -16,8 +16,10 @@ public static class RoomSize
     /// <summary>A big group's default pool: enough for this many DRAWs.</summary>
     public const int BigGroupDraws = 7;
 
-    /// <summary>Live tile counts (PlayersChanged) go out at most this often in a big group.</summary>
-    public static readonly TimeSpan BigGroupPlayersInterval = TimeSpan.FromSeconds(2);
+    /// <summary>Live tile counts (PlayersChanged / PlayerCounts) reach a big group's phones at most this often.</summary>
+    public static readonly TimeSpan BigGroupPlayersInterval = TimeSpan.FromSeconds(5);
+    /// <summary>The TV hears a big group's tile counts this often (its top-8 panels follow them).</summary>
+    public static readonly TimeSpan BigGroupTvPlayersInterval = TimeSpan.FromSeconds(2);
     /// <summary>A big group's shared grid (Teams, Co-op) reaches teammates at most this often (the mover hears at once).</summary>
     public static readonly TimeSpan BigGroupGridInterval = TimeSpan.FromSeconds(1);
     /// <summary>The TV gets each player's grid at most this often in a big group (100 ms otherwise).</summary>

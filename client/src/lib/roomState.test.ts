@@ -114,3 +114,13 @@ describe('gridOf', () => {
     expect(gridOf({}, [1])).toBeUndefined()
   })
 })
+
+describe('tvGridPatch', () => {
+  it("applies a patch to the TV's copy of a grid and ignores an older one", () => {
+    const tile = (id: number, x: number) => ({ id, letter: 'A', x, y: 0 })
+    let s = roomReducer(initialRoomState, { type: 'tvGrid', grid: { playerId: 2, version: 3, tiles: [tile(1, 0), tile(2, 1)] } })
+    s = roomReducer(s, { type: 'tvGridPatch', patch: { playerId: 2, version: 4, tiles: [tile(3, 2)], removed: [1] } })
+    expect(s.tvGrids[2]).toEqual({ playerId: 2, version: 4, tiles: [tile(2, 1), tile(3, 2)] })
+    expect(roomReducer(s, { type: 'tvGridPatch', patch: { playerId: 2, version: 2, tiles: [], removed: [2] } })).toBe(s)
+  })
+})
