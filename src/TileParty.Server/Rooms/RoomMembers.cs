@@ -31,6 +31,9 @@ public sealed class RoomMembers
     /// <summary>True when no human is connected (CPUs alone don't keep a room alive).</summary>
     public bool NoHumansConnected => _members.Where(m => !m.IsBot).All(m => !m.IsConnected);
 
+    /// <summary>True when no human player is connected (a TV or spectators alone are just watching nothing).</summary>
+    public bool NoPlayersConnected => !_members.Any(m => m.IsHumanPlayer && m.IsConnected);
+
     public bool AnyWatcherConnected => _members.Any(m => m.IsWatcher && m.IsConnected);
 
     public PlayerId NextPlayerId() => new(_nextPlayerId++);

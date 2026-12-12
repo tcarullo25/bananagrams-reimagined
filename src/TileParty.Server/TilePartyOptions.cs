@@ -7,6 +7,11 @@ public sealed class TilePartyOptions
     public TimeSpan TickInterval { get; set; } = TimeSpan.FromMilliseconds(250);
     public TimeSpan ReconnectGrace { get; set; } = TimeSpan.FromSeconds(60);
     public TimeSpan EmptyRoomLifetime { get; set; } = TimeSpan.FromMinutes(30);
+    /// <summary>
+    /// A room only a TV or spectators are connected to closes after this. Cloud Run bills while any socket is
+    /// open, so a TV left on overnight would otherwise keep the server up (and billed) for the 4-hour limit.
+    /// </summary>
+    public TimeSpan WatchersOnlyLifetime { get; set; } = TimeSpan.FromMinutes(10);
     public TimeSpan MaxRoomLifetime { get; set; } = TimeSpan.FromHours(4);
     /// <summary>Scales CPU thinking/placing pauses. 1 = normal, 0 = instant (tests).</summary>
     public double BotSpeedMultiplier { get; set; } = 1.0;

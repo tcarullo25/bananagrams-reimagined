@@ -15,7 +15,7 @@ public sealed partial class Room
             ? Rejoin(existing, connectionId)
             : _members.WithConnection(connectionId) ?? AddMember(connectionId, name, role);
 
-        EmptySince = null;
+        UpdateEmptySince();
         AddToGroups(connectionId, member);
         BroadcastSnapshots();
         return new JoinRoomResult(member.Token, member.PlayerId?.Value);
@@ -196,7 +196,11 @@ public sealed partial class Room
 
     private void UpdateEmptySince()
     {
-        if (_members.NoHumansConnected) EmptySince ??= _time.GetUtcNow();
+        var now = _time.GetUtcNow();
+        if (_members.NoHumansConnected) EmptySince ??= now;
         else EmptySince = null;
+        // Only a TV or spectators connected: their sockets keep the server up for nobody.
+        if (_members.NoPlayersConnected && _members.AnyWatcherConnected) WatchersOnlySince ??= now;
+        else WatchersOnlySince = null;
     }
 }

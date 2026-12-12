@@ -524,6 +524,11 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     range media queries; `justify-center-safe` always comes with `justify-center` (`safe center` is Chrome 115). With
     decision 68 (h) for `color-mix()`, nothing in the built CSS or the client's APIs needs more than that, except guarded
     extras (wake lock, share, cast). New CSS or APIs past Chrome 99 need a fallback.
+71. **An idle TV lets the server sleep** (user concern, 2026-12-12: Cloud Run's free tier is roughly 50 hours of open
+    connections a month). A room where only a TV or spectators have been connected for `WatchersOnlyLifetime` (10 min)
+    is closed by the sweeper; the TV shows "Room closed" (nobody has played for a while) with New room, and lets go of
+    its connection. Rooms with nobody connected keep the 30-minute rule (no socket, no cost), so a locked phone's Solo
+    game is unaffected. A TV waiting 10 minutes before anyone joins closes too: press New room.
 
 ## Open questions (for the user)
 

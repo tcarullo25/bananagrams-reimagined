@@ -120,4 +120,49 @@ public class EmptyRoomTests
         await Assert.ThrowsAsync<RoomException>(() => room.EndRoundAsync("tv")); // already over
         await room.StartRoundAsync("c1"); // the VIP starts the next one
     }
+
+    private static (RoomManager, RecordingPublisher, Microsoft.Extensions.Time.Testing.FakeTimeProvider) Manager()
+    {
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);
+        var pub = new RecordingPublisher();
+        var manager = new RoomManager(pub, time, SharedWordList, Microsoft.Extensions.Options.Options.Create(Options()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<RoomManager>.Instance);
+        return (manager, pub, time);
+    }
+
+    [Fact]
+    public async Task A_tv_left_on_with_nobody_playing_closes_after_ten_minutes()
+    {
+        var (manager, pub, time) = Manager();
+        var room = manager.Create(GameModeKind.Party, new RoomSettingsDto());
+        await room.JoinAsync("tv", "TV", RoomRole.Host, null);
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+
+        time.Advance(TimeSpan.FromMinutes(20)); // someone playing: stays
+        await manager.SweepAsync();
+        Assert.NotNull(manager.Get(room.Code));
+
+        await room.LeaveAsync("c1");
+        time.Advance(TimeSpan.FromMinutes(9));
+        await manager.SweepAsync();
+        Assert.NotNull(manager.Get(room.Code));
+        time.Advance(TimeSpan.FromMinutes(2));
+        await manager.SweepAsync();
+        Assert.Null(manager.Get(room.Code));
+        Assert.Contains(pub.Messages, m => m.Method == ClientEvents.RoomClosed && ((string)m.Arg!).Contains("Nobody has played"));
+    }
+
+    [Fact]
+    public async Task A_one_player_game_with_the_phone_locked_still_gets_thirty_minutes()
+    {
+        var (manager, _, time) = Manager();
+        var room = manager.Create(GameModeKind.Solo, new RoomSettingsDto());
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+        await room.StartRoundAsync("c1");
+        await room.DisconnectAsync("c1");
+
+        time.Advance(TimeSpan.FromMinutes(20));
+        await manager.SweepAsync();
+        Assert.NotNull(manager.Get(room.Code));
+    }
 }

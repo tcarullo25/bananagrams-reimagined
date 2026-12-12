@@ -48,7 +48,10 @@ public sealed class RoomManager(
     public Room? ForConnection(string connectionId) =>
         _connectionRooms.TryGetValue(connectionId, out var code) ? Get(code) : null;
 
-    /// <summary>Removes rooms empty for 30 min, or older than 4 h (DESIGN.md §8.3).</summary>
+    /// <summary>
+    /// Removes rooms empty for 30 min, or older than 4 h (DESIGN.md §8.3), and rooms only a TV or spectators have
+    /// been in for 10 min (an idle TV would keep the server billed).
+    /// </summary>
     public async Task SweepAsync()
     {
         var now = time.GetUtcNow();
@@ -57,8 +60,11 @@ public sealed class RoomManager(
         {
             bool expired = now - room.CreatedAt >= o.MaxRoomLifetime
                 || (room.EmptySince is { } empty && now - empty >= o.EmptyRoomLifetime);
-            if (!expired) continue;
-            await RemoveAsync(room, async () => { try { await room.NotifyClosingAsync(); } catch (RoomException) { } });
+            bool idle = room.WatchersOnlySince is { } since && now - since >= o.WatchersOnlyLifetime;
+            if (!expired && !idle) continue;
+            var message = expired ? "This room has closed. Start a new one to keep playing."
+                : "Nobody has played for a while, so this room closed to save the server. Start a new one to keep playing.";
+            await RemoveAsync(room, async () => { try { await room.NotifyClosingAsync(message); } catch (RoomException) { } });
         }
     }
 

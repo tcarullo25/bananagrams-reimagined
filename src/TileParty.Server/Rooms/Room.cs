@@ -73,6 +73,8 @@ public sealed partial class Room : IAsyncDisposable
 
     /// <summary>When the last connection left (null while anyone is connected). Read from any thread.</summary>
     public DateTimeOffset? EmptySince { get; private set; }
+    /// <summary>Since when only a TV or spectators have been connected (no human player); null otherwise.</summary>
+    public DateTimeOffset? WatchersOnlySince { get; private set; }
 
     private string Group => $"room:{Code}";
     private string TvGroup => $"room:{Code}:tv";
@@ -117,8 +119,8 @@ public sealed partial class Room : IAsyncDisposable
     /// <summary>The TV closes the room; the caller (RoomManager) then removes it.</summary>
     public Task CloseAsync(string connectionId) => RunAsync(() => Close(connectionId));
 
-    public Task NotifyClosingAsync() =>
-        RunAsync(() => ToRoom(ClientEvents.RoomClosed, "This room has closed. Start a new one to keep playing."));
+    public Task NotifyClosingAsync(string message = "This room has closed. Start a new one to keep playing.") =>
+        RunAsync(() => ToRoom(ClientEvents.RoomClosed, message));
 
     // ---- Queue plumbing ---------------------------------------------------------------------------
 
