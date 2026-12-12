@@ -4,7 +4,7 @@ namespace TileParty.Server.Rooms;
 
 /// <summary>
 /// Decides which grids the TV group needs: each player's grid when it changes, at most every 100 ms
-/// per player (DESIGN.md §8.5). A change held back here goes out on a later command or the 250 ms
+/// per player (DESIGN.md §8.5; every second in a big group, <see cref="RoomSize.TvInterval"/>). A change held back here goes out on a later command or the 250 ms
 /// tick, so the TV lags by ≤ ~250 ms.
 /// </summary>
 public sealed class TvGridThrottle
@@ -24,7 +24,8 @@ public sealed class TvGridThrottle
 
     /// <summary>Players whose grids should go out now (and records them as sent).</summary>
     /// <param name="force">Ignore the interval (the TV shows final grids before the results).</param>
-    public IReadOnlyList<(PlayerId Player, Grid Grid)> TakeDue(GameState state, DateTimeOffset now, bool force)
+    /// <param name="interval">Shortest gap between two of one player's grids (default <see cref="Interval"/>).</param>
+    public IReadOnlyList<(PlayerId Player, Grid Grid)> TakeDue(GameState state, DateTimeOffset now, bool force, TimeSpan? interval = null)
     {
         var due = new List<(PlayerId, Grid)>();
         foreach (var p in state.Players)
@@ -32,7 +33,7 @@ public sealed class TvGridThrottle
             var grid = state.GridOf(p);
             bool seen = _sent.TryGetValue(p.Id, out var sent);
             if (seen && sent.Version == grid.Version) continue;
-            if (!force && seen && now - sent.At < Interval) continue;
+            if (!force && seen && now - sent.At < (interval ?? Interval)) continue;
             _sent[p.Id] = (grid.Version, now);
             due.Add((p.Id, grid));
         }

@@ -40,7 +40,7 @@ public sealed partial class Room
         if (role == RoomRole.Player && _members.Players.Count() >= MaxPlayers)
         {
             if (OnePlayer) throw new RoomException("This room is full.");
-            role = RoomRole.Spectator; // beyond 8 players: watch
+            role = RoomRole.Spectator; // beyond 30 players: watch
         }
         var member = new RoomMember(Guid.NewGuid().ToString("N"), name, role, connectionId)
         {

@@ -16,6 +16,7 @@ public sealed partial class Room
     private readonly TvGridThrottle _tvGrids = new();
     /// <summary>Signature of the last PlayersChanged sent, so it only goes out on a change.</summary>
     private string? _sentPlayers;
+    private DateTimeOffset _sentPlayersAt;
     /// <summary>The pool count clients last heard (snapshots, Draw / Swap events, PoolChanged).</summary>
     private int _sentPool;
     /// <summary>Theme Race: last round's theme, so Surprise picks a different one.</summary>
@@ -196,7 +197,11 @@ public sealed partial class Room
         var players = RoomDtos.Players(_members, _game?.State);
         var signature = string.Join(';', players.Select(p => $"{p.Id}:{p.Status}:{p.RackCount}:{p.GridCount}:{p.Connected}:{p.FrozenUntilUtc}:{p.ThemeWords}"));
         if (signature == _sentPlayers) return;
+        // Big groups: at most every 2 s (a later command or the tick sends what's held back), to keep traffic down.
+        var now = _time.GetUtcNow();
+        if (RoomSize.IsBigGroup(players.Count) && now - _sentPlayersAt < RoomSize.BigGroupPlayersInterval) return;
         _sentPlayers = signature;
+        _sentPlayersAt = now;
         ToRoom(ClientEvents.PlayersChanged, players);
     }
 
@@ -217,7 +222,7 @@ public sealed partial class Room
     private void SyncTvGrids(bool force)
     {
         if (_game is null || !_members.AnyWatcherConnected) return;
-        foreach (var (player, grid) in _tvGrids.TakeDue(_game.State, _time.GetUtcNow(), force))
+        foreach (var (player, grid) in _tvGrids.TakeDue(_game.State, _time.GetUtcNow(), force, RoomSize.TvInterval(_game.State.Players.Count)))
             ToTv(ClientEvents.TvGrid, RoomDtos.OwnerGrid(player, grid));
     }
 

@@ -12,7 +12,7 @@ namespace TileParty.Server.Rooms;
 /// </summary>
 public static class RoomRules
 {
-    public const int MaxPlayersPerRoom = 8;
+    public const int MaxPlayersPerRoom = RoomSize.MaxPlayers;
     public const int SolitaireHand = 21;
     public const int MaxCpuOpponents = 3;
     public const int MaxHouseWordLength = 15;
@@ -48,8 +48,8 @@ public static class RoomRules
     /// Validates room settings and builds the engine's. Throws <see cref="RoomException"/> with a
     /// message for the player when something is out of range.
     /// </summary>
-    /// <param name="clampPool">At round start, more players may have joined since the pool was chosen:
-    /// shrink it to fit the 144 tiles instead of refusing to start.</param>
+    /// <param name="clampPool">At round start, more players may have joined since the hand and pool were
+    /// chosen: shrink them to fit the room's tiles (<see cref="RoomSize.MaxTiles"/>) instead of refusing to start.</param>
     /// <param name="roundTheme">Theme Race: the round's theme (resolved from the setting, e.g. for Surprise).</param>
     public static GameSettings BuildEngineSettings(RoomSettingsDto dto, TilePartyOptions options, int players, GameModeKind mode,
         bool clampPool = false, Theme? roundTheme = null)
@@ -85,7 +85,7 @@ public static class RoomRules
         var preset = CoopPreset.For(dto.CoopDifficulty);
         var tiles = HasTestTiles(dto) && options.AllowTestTiles
             ? TestTileSet(dto.TestTiles!)
-            : TileSetDefinition.Standard.Scaled(Math.Min(TileSetDefinition.Standard.Total, preset.Tiles(players)));
+            : TileSetDefinition.Standard.Scaled(Math.Min(RoomSize.MaxTiles(players), preset.Tiles(players)));
         if (HasTestTiles(dto) && !options.AllowTestTiles) throw new RoomException("Test tile sets are disabled.");
         return Validated(new GameSettings
         {
@@ -128,13 +128,18 @@ public static class RoomRules
         int? hand = dto.HandSize;
         if (mode == GameModeKind.Solo && hand is { } h && h < 11)
             throw new RoomException("Solo hands are 11–30 tiles.");
-        if (dto.PoolSize is not { } pool)
-            return (dto.TileSet == "Double" ? TileSetDefinition.Double : TileSetDefinition.Standard, hand);
+        if (dto.TileSet == "Double" && dto.PoolSize is null) return (TileSetDefinition.Double, hand);
 
-        // Build a set that deals everyone's hand and leaves exactly this many in the pool, never
-        // more than the real 144 tiles: no letter ever exceeds its standard count (two Qs, etc.).
+        int maxHand = RoomSize.MaxHand(players);
+        if (clampPool && hand > maxHand) hand = Math.Max(GameSettings.MinHandSize, maxHand);
+        if (hand > maxHand) throw new RoomException($"With {players} players, hands are {GameSettings.MinHandSize}–{maxHand} tiles.");
+        if (dto.PoolSize is null && !RoomSize.IsBigGroup(players)) return (TileSetDefinition.Standard, hand);
+
+        // Build a set that deals everyone's hand and leaves this many in the pool, never more than the
+        // room's tiles (one standard set per 8 players): a letter never exceeds its standard count per set.
         int dealt = (hand ?? GameSettings.DefaultHandSize(players)) * players;
-        int max = Math.Max(0, TileSetDefinition.Standard.Total - dealt);
+        int max = Math.Max(0, RoomSize.MaxTiles(players) - dealt);
+        int pool = dto.PoolSize ?? RoomSize.DefaultPool(players, dealt / players);
         if (clampPool) pool = Math.Clamp(pool, 0, max);
         if (pool < 0 || pool > max) throw new RoomException($"With these hands the pool can hold 0–{max} tiles.");
         return (TileSetDefinition.Standard.Scaled(dealt + pool), hand);
