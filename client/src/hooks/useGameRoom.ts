@@ -18,6 +18,9 @@ export type GameRoom = ReturnType<typeof useGameRoom>
 let actionCounter = 0
 const nextActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}`
 
+/** How long a hidden tab keeps its connection when it isn't mid-round. */
+const HIDDEN_SLEEP_MS = 5 * 60_000
+
 /**
  * Owns one SignalR connection and the state of the room it has joined.
  * Board actions are applied optimistically and rolled back when the server rejects them.
@@ -100,13 +103,27 @@ export function useGameRoom() {
       } catch { set('disconnected') } finally { resuming = false }
     }
     const onResume = () => void resume()
-    document.addEventListener('visibilitychange', onResume)
+    // A tab left in the background (desktop browsers keep its socket open) keeps the server up and billed. After
+    // 5 minutes hidden, let go of the connection unless you're mid-round; coming back reconnects (`resume`).
+    let hiddenTimer: ReturnType<typeof setTimeout> | undefined
+    const sleepIfIdle = () => {
+      const s = stateRef.current.snapshot
+      const inRound = s?.phase === 'Playing' && s.you.role === 'Player' && s.game?.yourRack != null
+      if (!inRound && conn.connected) void conn.stop()
+    }
+    const onVisibility = () => {
+      clearTimeout(hiddenTimer)
+      if (document.visibilityState === 'hidden') hiddenTimer = setTimeout(sleepIfIdle, HIDDEN_SLEEP_MS)
+      else void resume()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('online', onResume)
 
     conn.start().then(() => set('connected'), () => set('disconnected'))
     return () => {
       alive = false
-      document.removeEventListener('visibilitychange', onResume)
+      clearTimeout(hiddenTimer)
+      document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('online', onResume)
       unsubscribe()
       void conn.stop()

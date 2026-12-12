@@ -165,4 +165,23 @@ public class EmptyRoomTests
         await manager.SweepAsync();
         Assert.NotNull(manager.Get(room.Code));
     }
+
+    [Fact]
+    public async Task A_room_nobody_does_anything_in_closes_after_thirty_minutes()
+    {
+        var (manager, pub, time) = Manager();
+        var room = manager.Create(GameModeKind.Classic, new RoomSettingsDto { CpuOpponents = 1 });
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null); // a phone left open on the lobby
+
+        time.Advance(TimeSpan.FromMinutes(20));
+        await room.UpdateSettingsAsync("c1", new RoomSettingsDto { CpuOpponents = 2 }); // activity resets the clock
+        time.Advance(TimeSpan.FromMinutes(20));
+        await manager.SweepAsync();
+        Assert.NotNull(manager.Get(room.Code));
+
+        time.Advance(TimeSpan.FromMinutes(11));
+        await manager.SweepAsync();
+        Assert.Null(manager.Get(room.Code));
+        Assert.Contains(pub.Messages, m => m.Method == ClientEvents.RoomClosed);
+    }
 }

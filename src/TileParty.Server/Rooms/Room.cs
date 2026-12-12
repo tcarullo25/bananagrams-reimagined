@@ -61,6 +61,7 @@ public sealed partial class Room : IAsyncDisposable
         _seedSource = seedSource;
         CreatedAt = time.GetUtcNow();
         EmptySince = CreatedAt;
+        LastHumanActivity = CreatedAt;
         AddBots();
         _consumer = Task.Run(ConsumeAsync);
         _ticker = Task.Run(TickLoopAsync);
@@ -75,6 +76,10 @@ public sealed partial class Room : IAsyncDisposable
     public DateTimeOffset? EmptySince { get; private set; }
     /// <summary>Since when only a TV or spectators have been connected (no human player); null otherwise.</summary>
     public DateTimeOffset? WatchersOnlySince { get; private set; }
+    /// <summary>When a person last did anything here (joined, played, changed settings). CPUs don't count.</summary>
+    public DateTimeOffset LastHumanActivity { get; private set; }
+
+    private void Touch() => LastHumanActivity = _time.GetUtcNow();
 
     private string Group => $"room:{Code}";
     private string TvGroup => $"room:{Code}:tv";
@@ -86,39 +91,40 @@ public sealed partial class Room : IAsyncDisposable
     // ---- Public operations (each runs on the room's single consumer) -----------------------------
 
     public Task<JoinRoomResult> JoinAsync(string connectionId, string name, RoomRole role, string? playerToken) =>
-        RunAsync(() => Join(connectionId, name, role, playerToken));
+        RunAsync(() => { Touch(); return Join(connectionId, name, role, playerToken); });
 
     public Task LeaveAsync(string connectionId) => RunAsync(() => Leave(connectionId));
 
     public Task DisconnectAsync(string connectionId) => RunAsync(() => Disconnect(connectionId));
 
-    public Task StartRoundAsync(string connectionId) => RunAsync(() => StartRound(connectionId));
+    public Task StartRoundAsync(string connectionId) => RunAsync(() => { Touch(); StartRound(connectionId); });
 
     /// <summary>VIP only, between rounds. Re-creates the CPU players if their count or difficulty changed.</summary>
     public Task UpdateSettingsAsync(string connectionId, RoomSettingsDto settings) =>
-        RunAsync(() => UpdateSettings(connectionId, settings));
+        RunAsync(() => { Touch(); UpdateSettings(connectionId, settings); });
 
-    public Task SetTeamAsync(string connectionId, int playerId, int team) => RunAsync(() => SetTeam(connectionId, playerId, team));
-    public Task BalanceTeamsAsync(string connectionId) => RunAsync(() => BalanceTeams(connectionId, shuffle: true));
-    public Task PingAsync(string connectionId, string kind, CellDto? cell) => RunAsync(() => Ping(connectionId, kind, cell));
+    public Task SetTeamAsync(string connectionId, int playerId, int team) => RunAsync(() => { Touch(); SetTeam(connectionId, playerId, team); });
+    public Task BalanceTeamsAsync(string connectionId) => RunAsync(() => { Touch(); BalanceTeams(connectionId, shuffle: true); });
+    public Task PingAsync(string connectionId, string kind, CellDto? cell) => RunAsync(() => { Touch(); Ping(connectionId, kind, cell); });
 
     /// <summary>VIP only. Removes a player (or CPU) from the room; a kicked human can rejoin with the code.</summary>
-    public Task KickAsync(string connectionId, int playerId) => RunAsync(() => Kick(connectionId, playerId));
+    public Task KickAsync(string connectionId, int playerId) => RunAsync(() => { Touch(); Kick(connectionId, playerId); });
 
     public Task TickAsync() => RunAsync(Tick);
 
     /// <summary>Applies a player action and replies with ActionAck / ActionRejected.</summary>
     public Task ActAsync(string connectionId, string clientActionId, Func<Game, PlayerId, DateTimeOffset, ActionResult> action) =>
-        RunAsync(() => Act(connectionId, clientActionId, action));
+        RunAsync(() => { Touch(); Act(connectionId, clientActionId, action); });
 
     public void OnKicked(Action<string> handler) => _onKicked = handler;
 
-    /// <summary>Tells everyone still connected that the room is closing (call before disposing it).</summary>
-    public Task EndRoundAsync(string connectionId) => RunAsync(() => EndRoundEarly(connectionId));
+    /// <summary>The TV ends the round in progress (no winner).</summary>
+    public Task EndRoundAsync(string connectionId) => RunAsync(() => { Touch(); EndRoundEarly(connectionId); });
 
     /// <summary>The TV closes the room; the caller (RoomManager) then removes it.</summary>
     public Task CloseAsync(string connectionId) => RunAsync(() => Close(connectionId));
 
+    /// <summary>Tells everyone still connected that the room is closing (call before disposing it).</summary>
     public Task NotifyClosingAsync(string message = "This room has closed. Start a new one to keep playing.") =>
         RunAsync(() => ToRoom(ClientEvents.RoomClosed, message));
 

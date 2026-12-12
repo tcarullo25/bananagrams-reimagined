@@ -307,13 +307,20 @@ public class RoomCodeAndManagerTests
         await busy.JoinAsync("c1", "Maya", RoomRole.Player, null);
         Assert.Same(empty, mgr.Get(empty.Code.ToLowerInvariant()));
 
-        time.Advance(TimeSpan.FromMinutes(31));
+        time.Advance(TimeSpan.FromMinutes(20));
+        await busy.JoinAsync("c1", "Maya", RoomRole.Player, null); // someone's doing something
+        time.Advance(TimeSpan.FromMinutes(11));
         await mgr.SweepAsync();
         Assert.Null(mgr.Get(empty.Code));       // empty for 30+ min
-        Assert.NotNull(mgr.Get(busy.Code));      // still connected
+        Assert.NotNull(mgr.Get(busy.Code));      // still connected and in use
 
-        time.Advance(TimeSpan.FromHours(4));
-        await mgr.SweepAsync();
+        for (int i = 0; i < 10; i++)              // in use all along, but 4 h is the cap
+        {
+            time.Advance(TimeSpan.FromMinutes(25));
+            if (mgr.Get(busy.Code) is null) break;
+            await busy.JoinAsync("c1", "Maya", RoomRole.Player, null);
+            await mgr.SweepAsync();
+        }
         Assert.Null(mgr.Get(busy.Code));         // 4 h cap
     }
 

@@ -12,6 +12,8 @@ public sealed class TilePartyOptions
     /// open, so a TV left on overnight would otherwise keep the server up (and billed) for the 4-hour limit.
     /// </summary>
     public TimeSpan WatchersOnlyLifetime { get; set; } = TimeSpan.FromMinutes(10);
+    /// <summary>A room nobody has done anything in for this long closes, even with screens still connected.</summary>
+    public TimeSpan IdleRoomLifetime { get; set; } = TimeSpan.FromMinutes(30);
     public TimeSpan MaxRoomLifetime { get; set; } = TimeSpan.FromHours(4);
     /// <summary>Scales CPU thinking/placing pauses. 1 = normal, 0 = instant (tests).</summary>
     public double BotSpeedMultiplier { get; set; } = 1.0;

@@ -528,7 +528,11 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     connections a month). A room where only a TV or spectators have been connected for `WatchersOnlyLifetime` (10 min)
     is closed by the sweeper; the TV shows "Room closed" (nobody has played for a while) with New room, and lets go of
     its connection. Rooms with nobody connected keep the 30-minute rule (no socket, no cost), so a locked phone's Solo
-    game is unaffected. A TV waiting 10 minutes before anyone joins closes too: press New room.
+    game is unaffected. A TV waiting 10 minutes before anyone joins closes too: press New room. Also (user request,
+    "don't want to approach any cost"): a room no person has done anything in for `IdleRoomLifetime` (30 min; joins,
+    moves, settings count, CPUs don't: `Room.LastHumanActivity`) closes even with screens connected, and a tab hidden for
+    5 minutes lets go of its connection unless it's mid-round (desktop browsers keep background sockets open), then
+    reconnects when shown. A CPU stuck-check (45 games, Easy/Medium/Hard, 3-letter minimum) found none stuck.
 
 ## Open questions (for the user)
 
