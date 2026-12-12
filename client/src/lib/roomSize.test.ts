@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultPool, isBigGroup, leaders, maxHand, maxPool, maxTiles } from './roomSize'
+import { defaultPool, isBigGroup, leaders, maxHand, maxPool, maxTiles, shortList } from './roomSize'
 
 describe('roomSize', () => {
   it('uses one 144-tile set per 8 players', () => {
@@ -48,5 +48,26 @@ describe('tileCounts', () => {
     const s = { ...defaultSetup('online'), handSize: 30, poolSize: 400 }
     expect(tileCounts(s, 'online', 30)).toEqual({ minHand: 7, handMax: 19, hand: 19, poolMax: 6, pool: 6 })
     expect(tileCounts(defaultSetup('online'), 'online', 12)).toMatchObject({ hand: 11, pool: 84 })
+  })
+})
+
+describe('shortList', () => {
+  const rows = Array.from({ length: 30 }, (_, i) => i + 1)
+
+  it('keeps short lists whole', () => {
+    expect(shortList([1, 2], 8)).toEqual({ rows: [{ row: 1, rank: 1 }, { row: 2, rank: 2 }], more: 0 })
+  })
+
+  it('cuts to the top rows and counts the rest', () => {
+    const r = shortList(rows, 8)
+    expect(r.rows.map((x) => x.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(r.more).toBe(22)
+  })
+
+  it('keeps your own row, with its rank, when it fell below the cut', () => {
+    const r = shortList(rows, 8, (n) => n === 20)
+    expect(r.rows.map((x) => x.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 20])
+    expect(r.more).toBe(22)
+    expect(shortList(rows, 8, (n) => n === 3).rows.map((x) => x.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
   })
 })

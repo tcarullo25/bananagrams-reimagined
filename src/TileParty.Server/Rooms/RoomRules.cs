@@ -128,7 +128,8 @@ public static class RoomRules
         int? hand = dto.HandSize;
         if (mode == GameModeKind.Solo && hand is { } h && h < 11)
             throw new RoomException("Solo hands are 11–30 tiles.");
-        if (dto.TileSet == "Double" && dto.PoolSize is null) return (TileSetDefinition.Double, hand);
+        // Double (288) only for rooms of up to 8: a big group already gets a set per 8 players, and 288 can't deal 30 hands.
+        if (dto.TileSet == "Double" && dto.PoolSize is null && !RoomSize.IsBigGroup(players)) return (TileSetDefinition.Double, hand);
 
         int maxHand = RoomSize.MaxHand(players);
         if (clampPool && hand > maxHand) hand = Math.Max(GameSettings.MinHandSize, maxHand);

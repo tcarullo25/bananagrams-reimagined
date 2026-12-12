@@ -84,7 +84,8 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 | `Rooms/RoomSize.cs` | pure: big groups (9–30 players): tile sets per 8 players, hand / pool limits and default pool, slower live updates |
 | `Rooms/RoomRules.cs` | pure: player limits, settings validation → `GameSettings` (`BuildEngineSettings`), Solitaire `Normalize`, which `IGameMode` |
 | `Rooms/RoomMembers.cs`, `RoomMember.cs` | who's in the room (VIP, teams, unique names) and what each connection was last sent |
-| `Rooms/RoomDtos.cs`, `PartyScoreboard.cs`, `TvGridThrottle.cs` | engine → wire DTOs; Party points across rounds; 100 ms TV grid throttle |
+| `Rooms/RoomDtos.cs`, `PartyScoreboard.cs`, `TvGridThrottle.cs` | engine → wire DTOs; Party points across rounds; 100 ms TV grid throttle (one per shared grid) |
+| `Rooms/PlayerListSync.cs`, `SentGrid.cs` | what the room hears: big groups' `PlayerCounts`; each connection's grid as `GridPatched` changes |
 | `Rooms/RoomManager.cs` | rooms by code, connection→room map, sweeper (30 min empty / 4 h max) |
 | `Dictionary/ThemeCatalog.cs` | Theme Race themes from `data/themes.json` (built against the dictionary), `Resolve` (Surprise), `GET /api/themes` |
 | `Leaderboard/LeaderboardStore.cs` | Solitaire scores: memory + JSON file (`LeaderboardPath`), `GET /api/leaderboard?period=week\|all` |
@@ -100,7 +101,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 | `hooks/useGameRoom.ts` | owns the connection, rejoins after reconnect, sends actions (`GameRoom` type) |
 | `hooks/roomEvents.ts` | server → client event wiring (reducer + toasts/sound/haptics); toast text in `lib/messages.ts` |
 | `lib/playRules.ts` | pure: DRAW!/DONE!, one-player, teammates' tiles left (unit tested) |
-| `lib/roomSize.ts`, `components/TileSettings.tsx` | big groups: the server's `RoomSize` mirrored, TV `leaders` (top 8); hand / pool fields and the big-group note |
+| `lib/roomSize.ts`, `components/TileSettings.tsx` | big groups: the server's `RoomSize` mirrored, TV `leaders` (top 8), `shortList` (results; `components/MoreRows.tsx`); hand / pool fields and the big-group note |
 | `lib/setupSettings.ts` | setup model + `toRoomSettings`/`fromRoomSettings`, game kind race/theme/co-op (pure, unit tested) |
 | `lib/theme.ts`, `components/Theme.tsx`, `components/ThemeSettings.tsx` | Theme Race: progress + gate (pure, unit tested); theme bar and results; theme picker |
 | `components/FormFields.tsx` | setup-form fields (`Choices`, `RangeField`, `chip`) shared by `SettingsForm` and `ThemeSettings` |
@@ -224,7 +225,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     returns `{ playerToken, playerId }`. (§8.5 had CreateRoom return a token; separating them lets a TV
     create a room without being a player.) Non-Solo modes are refused until M2.
 16. **Grid updates** send the owner's whole grid (`GridChanged`) instead of `GridPatched` diffs. Fine for
-    one viewer; revisit for TV fan-out in M3.
+    one viewer; revisit for TV fan-out in M3. (Superseded for phones by decision 74: `GridPatched` after the first.)
 17. **Optimistic UI:** the server sends `RackChanged` / `GridChanged` *before* `ActionAck` /
     `ActionRejected`. The client shows server state + still-pending actions; dropping a pending action on
     reject is the rollback.
@@ -550,9 +551,26 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     teams. **TV** (user's idea): the 8 players with the fewest tiles left get panels (ties keep their panel, so they
     don't flicker; panels stay in seat order) and everyone else is a chip list, fewest tiles first; the lobby shows
     chips instead of mats past 8. Phones list a big group's opponents by tiles left. **Cost:** big groups get
-    PlayersChanged at most every 2 s and TV grids every 1 s (100 ms otherwise), so a 30-player hour is a few hundred
-    MB of traffic, within Cloud Run's free egress for a handful of parties a month. Player colors repeat after 8 (the
-    kit has 8); names tell them apart.
+    PlayersChanged at most every 2 s and TV grids every 1 s (100 ms otherwise). (Measured afterwards: still ~300 MB a
+    30-player hour, against a free 1 GiB a month; decision 74 cut it.) Player colors repeat after 8 (the kit has 8);
+    names tell them apart.
+74. **Big-group regression pass** (user request, 2026-12-12: "scout bugs and regression", keep it $0). Played 30-player
+    Race, Teams (4), Co-op and Theme rooms with a TV, a spectator, a late joiner and a mid-round reconnect, measuring
+    what each connection receives. Fixes: (a) **Traffic.** A big group's live counts go out as `PlayerCounts` (flat
+    `[id, rack, grid, …]` for changed players only; `PlayerListSync`) unless something else changed (then
+    `PlayersChanged`): ~9 → ~1 MB an hour per phone. Grids go out as `GridPatched` (tiles placed or moved, ids
+    removed; `SentGrid`, per connection, any room size) after the first `GridChanged` or snapshot; a mid-round
+    snapshot resets the baseline (`MarkSent`). In a big group a shared grid reaches teammates at most every second
+    (`BigGroupGridInterval`); the mover hears at once. The TV and snapshots get each shared grid once (under its first
+    player's id, `RoomDtos.GridHolders`; the TV finds it by any member, `gridOf`), not once per teammate. A 30-player
+    Co-op phone went from ~25 to ~1 MB an hour, its TV from ~140 to ~10. A 30-player hour is now roughly 50–120 MB.
+    (b) **Static files** (found on the way, older than big groups): .NET serves .js as `text/javascript`, which the
+    compression list lacked, so the 490 KB bundle went out raw; now ~150 KB (Brotli/gzip at Optimal), and hashed
+    `/assets` files are cached a year (`immutable`). (c) **Results** cut long lists (`shortList`, `MoreRows`): the TV
+    shows 10 rows (6 + 3 theme rows in Theme Race) and "+ N more", phones 8 with your own row kept, so the TV's
+    scoreboard no longer ran off screen and phones reach "Next round" without scrolling past 60 rows. (d) Picking the
+    Double set in a big group fell over at round start (288 tiles can't deal 30 hands): it now uses the big-group
+    sizing. (e) The TV header's join line truncates instead of pushing the buttons onto a second line.
 
 ## Open questions (for the user)
 

@@ -57,7 +57,7 @@ public class CoopTests
                 var (x, y) = cells[k++];
                 await room.ActAsync(conn, $"p{k}", (g, p, now) => g.PlaceTile(p, new TileId(t.Id), new Cell(x, y), now));
             }
-        Assert.Equal(21, pub.Last<GridChangedDto>("c3", ClientEvents.GridChanged).Tiles.Count);
+        Assert.Equal(21, pub.GridHeard("c3").Count);
         time.Advance(TimeSpan.FromMinutes(2));
         await room.ActAsync("c2", "done", (g, p, now) => g.Done(p, now));
 

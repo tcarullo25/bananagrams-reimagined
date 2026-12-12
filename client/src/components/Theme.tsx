@@ -1,5 +1,7 @@
 import type { RoundResultsDto, RoundThemeDto } from '../lib/contracts'
 import type { ThemeProgress } from '../lib/theme'
+import { shortList } from '../lib/roomSize'
+import { MoreRows } from './MoreRows'
 
 /** The four-point star that marks theme words everywhere (with the double bar on tiles). */
 export const THEME_MARK = '✦'
@@ -31,10 +33,11 @@ export function ThemeBar({ theme, progress }: { theme: RoundThemeDto; progress: 
   )
 }
 
-/** Theme Race results: who had the most theme words, and everyone's list. */
-export function ThemeResults({ results, me }: { results: RoundResultsDto; me: number | null }) {
+/** Theme Race results: who had the most theme words, and everyone's list (`limit` cuts a big group's; your own row stays). */
+export function ThemeResults({ results, me, limit = Infinity }: { results: RoundResultsDto; me: number | null; limit?: number }) {
   const rows = results.themeWords
   if (!rows || rows.length === 0) return null
+  const cut = shortList(rows, limit, (r) => r.playerId === me)
   const best = rows[0].words.length
   const solo = rows.length === 1
   return (
@@ -44,7 +47,7 @@ export function ThemeResults({ results, me }: { results: RoundResultsDto; me: nu
           {rows.filter((r) => r.words.length === best).map((r) => (r.playerId === me ? 'You' : r.name)).join(' & ')}</span> ({best})</p>
       )}
       <ul className="grid gap-1">
-        {rows.map((r) => (
+        {cut.rows.map(({ row: r }) => (
           <li key={r.playerId} className="rounded-md bg-black/25 px-3 py-1.5">
             <span className={`font-semibold ${r.playerId === me ? 'text-action' : ''}`}>
               {solo ? 'Theme words' : r.playerId === me ? 'You' : r.name}
@@ -55,6 +58,7 @@ export function ThemeResults({ results, me }: { results: RoundResultsDto; me: nu
           </li>
         ))}
       </ul>
+      <MoreRows more={cut.more} />
     </section>
   )
 }

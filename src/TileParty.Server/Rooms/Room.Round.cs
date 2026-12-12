@@ -14,9 +14,7 @@ public sealed partial class Room
     private SolitaireMode? _solitaire;
     private readonly PartyScoreboard _scoreboard = new();
     private readonly TvGridThrottle _tvGrids = new();
-    /// <summary>Signature of the last PlayersChanged sent, so it only goes out on a change.</summary>
-    private string? _sentPlayers;
-    private DateTimeOffset _sentPlayersAt;
+    private readonly PlayerListSync _playerList = new();
     /// <summary>The pool count clients last heard (snapshots, Draw / Swap events, PoolChanged).</summary>
     private int _sentPool;
     /// <summary>Theme Race: last round's theme, so Surprise picks a different one.</summary>
@@ -89,7 +87,9 @@ public sealed partial class Room
         else if (_game is null) result = ActionResult.Reject(RejectReason.WrongPhase);
         else result = action(_game, pid, _time.GetUtcNow());
 
-        SyncState(); // state updates go out before the ack so the client can drop its pending action cleanly
+        _actingConnection = connectionId;
+        try { SyncState(); } // state updates go out before the ack so the client can drop its pending action cleanly
+        finally { _actingConnection = null; }
         if (result.IsSuccess)
         {
             ToConnection(connectionId, ClientEvents.ActionAck, clientActionId);
@@ -194,16 +194,13 @@ public sealed partial class Room
     /// <summary>Live rack / grid counts and statuses for everyone, when any of them changed.</summary>
     private void SyncPlayers()
     {
-        var players = RoomDtos.Players(_members, _game?.State);
-        var signature = string.Join(';', players.Select(p => $"{p.Id}:{p.Status}:{p.RackCount}:{p.GridCount}:{p.Connected}:{p.FrozenUntilUtc}:{p.ThemeWords}"));
-        if (signature == _sentPlayers) return;
-        // Big groups: at most every 2 s (a later command or the tick sends what's held back), to keep traffic down.
-        var now = _time.GetUtcNow();
-        if (RoomSize.IsBigGroup(players.Count) && now - _sentPlayersAt < RoomSize.BigGroupPlayersInterval) return;
-        _sentPlayers = signature;
-        _sentPlayersAt = now;
-        ToRoom(ClientEvents.PlayersChanged, players);
+        var update = _playerList.Take(RoomDtos.Players(_members, _game?.State), _time.GetUtcNow());
+        if (update?.Players is { } players) ToRoom(ClientEvents.PlayersChanged, players);
+        else if (update?.Counts is { } counts) ToRoom(ClientEvents.PlayerCounts, counts);
     }
+
+    /// <summary>The connection whose action is being synced (it hears its own grid change at once).</summary>
+    private string? _actingConnection;
 
     /// <summary>Each connected player gets their own rack and grid when they change.</summary>
     private void SyncRacksAndGrids()
@@ -213,9 +210,10 @@ public sealed partial class Room
             if (m.PlayerId is not { } pid || _game!.State.FindPlayer(pid) is not { } player) continue;
             if (m.TryMarkRack(player.Rack))
                 ToConnection(m.ConnectionId, ClientEvents.RackChanged, RoomDtos.Rack(player));
-            var grid = _game.State.GridOf(player);
-            if (m.TryMarkGrid(grid))
-                ToConnection(m.ConnectionId, ClientEvents.GridChanged, new GridChangedDto(player.Owner.Value, grid.Version, RoomDtos.Grid(grid)));
+            // A big group's shared grid (Teams, Co-op) reaches teammates at most every second; whoever just moved hears at once.
+            var gap = RoomSize.IsBigGroup(_game.State.Players.Count) && m.ConnectionId != _actingConnection ? RoomSize.BigGroupGridInterval : TimeSpan.Zero;
+            if (m.SentGrid.Take(player.Owner.Value, _game.State.GridOf(player), _time.GetUtcNow(), gap) is { } update)
+                ToConnection(m.ConnectionId, update.Method, update.Dto);
         }
     }
 

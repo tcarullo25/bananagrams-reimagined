@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.ResponseCompression;
 using TileParty.Server;
 using TileParty.Server.Dictionary;
 using TileParty.Server.Hubs;
@@ -18,8 +19,13 @@ builder.Services.AddHostedService<RoomSweeper>();
 builder.Services.AddResponseCompression(o =>
 {
     o.EnableForHttps = true;
-    o.MimeTypes = ["text/plain", "application/javascript", "text/css", "image/svg+xml", "application/manifest+json"];
+    // .NET serves .js as text/javascript: without it here the 490 KB app bundle went out uncompressed (~150 KB gzipped).
+    o.MimeTypes = ["text/plain", "text/html", "text/javascript", "application/javascript", "application/json", "text/css",
+        "image/svg+xml", "application/manifest+json"];
 });
+// The default (fastest) level left the bundle at ~195 KB with Brotli; optimal is ~150 KB, still quick for these sizes.
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Optimal);
+builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Optimal);
 builder.Services.AddSignalR()
     .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -32,7 +38,16 @@ app.UseResponseCompression();
 
 // The built React client (client/ → wwwroot/) is served from here in production.
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    // Vite names built files by content hash (assets/index-CJBEyyaE.js), so a phone can keep them; index.html is
+    // left to revalidate, so a deploy still reaches everyone.
+    OnPrepareResponse = ctx =>
+    {
+        if (ctx.Context.Request.Path.StartsWithSegments("/assets"))
+            ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    },
+});
 app.MapHub<GameHub>("/hub");
 app.MapGet("/healthz", () => Results.Text("ok"));
 

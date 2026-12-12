@@ -227,7 +227,11 @@ public sealed partial class Room : IAsyncDisposable
     {
         if (!_snapshotRequested) return;
         _snapshotRequested = false;
-        foreach (var m in _members.Connected) ToConnection(m.ConnectionId, ClientEvents.RoomSnapshot, BuildSnapshot(m));
+        foreach (var m in _members.Connected)
+        {
+            ToConnection(m.ConnectionId, ClientEvents.RoomSnapshot, BuildSnapshot(m));
+            if (_game is not null) m.MarkSent(_game); // the snapshot carried the rack and grid: later updates build on it
+        }
     }
 
     public async ValueTask DisposeAsync()

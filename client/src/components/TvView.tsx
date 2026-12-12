@@ -8,9 +8,11 @@ import { useNow } from '../hooks/useNow'
 import { useMusic } from '../hooks/useMusic'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { formatClock } from '../lib/board'
-import type { PlayerDto, ScoreboardDto } from '../lib/contracts'
-import { SMALL_ROOM, leaders } from '../lib/roomSize'
+import { gridOf } from '../lib/roomState'
+import type { PlayerDto, RoundResultsDto, ScoreboardDto } from '../lib/contracts'
+import { SMALL_ROOM, leaders, shortList } from '../lib/roomSize'
 import { CastButton } from './CastButton'
+import { MoreRows } from './MoreRows'
 import { ConnectionBanner } from './ConnectionBanner'
 import { MusicButton } from './MusicButton'
 import { EndRoundButton, NewRoomButton } from './NewRoomButton'
@@ -72,24 +74,28 @@ function TvHeader({ room, onLeave, onNewRoom }: { room: GameRoom; onLeave?: () =
           )}
         </>
       )}
-      {/* The lobby shows the code in giant tiles already; during a round late joiners still need it. */}
-      <span className="flex-1" />
-      <span className={`opacity-80 ${snapshot.phase === 'Lobby' ? 'sr-only' : 'max-[699px]:sr-only'}`}>
+      {/* The lobby shows the code in giant tiles already; during a round late joiners still need it. It takes the free
+          space and cuts itself short (a long host name), so the buttons never wrap under it. */}
+      <span className={`min-w-0 grow basis-0 truncate text-right opacity-80 ${snapshot.phase === 'Lobby' ? 'sr-only' : 'max-[699px]:sr-only'}`}>
         Join at <b>{location.host}/join</b> · code <b className="tracking-widest" data-testid="tv-code">{snapshot.code}</b>
       </span>
-      {snapshot.you.role === 'Host' && snapshot.phase === 'Playing' && <EndRoundButton onEndRound={() => void room.endRound()} />}
-      {onNewRoom && <NewRoomButton onNewRoom={onNewRoom} />}
-      <CastButton code={snapshot.code} onError={room.showToast} round />
-      {snapshot.you.role === 'Host' && <MusicButton className="bg-black/25 active:bg-black/40" />}
-      <button
-        type="button"
-        aria-label={soundOn ? 'Mute sound' : 'Turn sound on'}
-        aria-pressed={soundOn}
-        onClick={() => { sound.setEnabled(!soundOn); setSoundOn(!soundOn); if (!soundOn) sound.play('clack') }}
-        className="flex h-11 w-11 items-center justify-center rounded-full bg-black/25 active:bg-black/40"
-      >
-        <Icon name={soundOn ? 'soundOn' : 'soundOff'} />
-      </button>
+      {/* While the join line is hidden, this pushes the buttons right. */}
+      <span className={`grow ${snapshot.phase === 'Lobby' ? '' : 'min-[700px]:hidden'}`} />
+      <span className="flex items-center gap-x-[1.2em]">
+        {snapshot.you.role === 'Host' && snapshot.phase === 'Playing' && <EndRoundButton onEndRound={() => void room.endRound()} />}
+        {onNewRoom && <NewRoomButton onNewRoom={onNewRoom} />}
+        <CastButton code={snapshot.code} onError={room.showToast} round />
+        {snapshot.you.role === 'Host' && <MusicButton className="bg-black/25 active:bg-black/40" />}
+        <button
+          type="button"
+          aria-label={soundOn ? 'Mute sound' : 'Turn sound on'}
+          aria-pressed={soundOn}
+          onClick={() => { sound.setEnabled(!soundOn); setSoundOn(!soundOn); if (!soundOn) sound.play('clack') }}
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-black/25 active:bg-black/40"
+        >
+          <Icon name={soundOn ? 'soundOn' : 'soundOff'} />
+        </button>
+      </span>
     </header>
   )
 }
@@ -138,8 +144,8 @@ function TvPanels({ room }: { room: GameRoom }) {
   // Teams: one panel per team (they share a grid), named for the team.
   const teams = [...new Set(all.map((p) => p.team).filter((t): t is number => t != null))].sort()
   const together = snapshot.settings.coop === true
-  const players: (PlayerDto & { seatOverride?: number })[] = together && all.length > 0
-    ? [{ ...all[0], name: 'Everyone', isVip: false, rackCount: all.reduce((n, m) => n + m.rackCount, 0), status: 'Active', seatOverride: 1 } as PlayerDto & { seatOverride: number }]
+  const players: PanelPlayer[] = together && all.length > 0
+    ? [{ ...all[0], name: 'Everyone', isVip: false, rackCount: all.reduce((n, m) => n + m.rackCount, 0), status: 'Active', seatOverride: 1, memberIds: all.map((m) => m.id) } as PanelPlayer]
     : teams.length >= 2
     ? teams.map((t) => {
       const members = all.filter((p) => p.team === t)
@@ -151,7 +157,8 @@ function TvPanels({ room }: { room: GameRoom }) {
         status: members.some((m) => m.status === 'Active') ? 'Active' : members[0].status,
         seatOverride: t - 1,
         members: members.map((m) => m.name).join(' & '),
-      } as PlayerDto & { seatOverride: number }
+        memberIds: members.map((m) => m.id),
+      } as PanelPlayer
     })
     : all
   // Who had a panel last render, so ties keep their panel (React's "store info from previous renders").
@@ -204,7 +211,10 @@ function NameChip({ player: p, seat, tilesLeft, className = '' }: { player: Play
   )
 }
 
-function Panel({ player, seat, room, spotlight }: { player: PlayerDto; seat: number; room: GameRoom; spotlight: boolean }) {
+/** A panel's player: a person, or a whole team / the Co-op table (whose one grid the TV gets under any member's id). */
+type PanelPlayer = PlayerDto & { seatOverride?: number; memberIds?: number[] }
+
+function Panel({ player, seat, room, spotlight }: { player: PanelPlayer; seat: number; room: GameRoom; spotlight: boolean }) {
   const { state } = room
   const body = useRef<HTMLDivElement>(null)
   const size = useElementSize(body)
@@ -213,7 +223,7 @@ function Panel({ player, seat, room, spotlight }: { player: PlayerDto; seat: num
   const frozenFor = frozenUntil ? Math.ceil((frozenUntil - (now + state.clockOffsetMs)) / 1000) : 0
   const status: PanelStatus = player.status === 'Removed' || player.status === 'Eliminated' ? 'left'
     : frozenFor > 0 ? 'frozen' : 'playing'
-  const tiles = state.tvGrids[player.id]?.tiles ?? []
+  const tiles = gridOf(state.tvGrids, player.memberIds ?? [player.id])?.tiles ?? []
   return (
     <PlayerPanel
       seat={seat}
@@ -266,16 +276,10 @@ function TvResults({ room }: { room: GameRoom }) {
         </div>
       </section>
       <section>
-        {board ? <Scoreboard board={board} /> : (
-          <ul className="grid gap-[0.3em]">
-            {[...results.tilesRemaining].sort((a, b) => a.tiles - b.tiles).map((t) => (
-              <li key={t.playerId} className="flex justify-between rounded-lg bg-black/25 px-[0.6em] py-[0.3em]">
-                <span>{t.name}</span><span className="tabular-nums">{t.tiles === 0 ? 'finished' : `${t.tiles} left`}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <ThemeResults results={results} me={null} />
+        {/* A themed round also lists theme words: both lists share the screen. */}
+        {board ? <Scoreboard board={board} limit={results.themeWords ? TV_RESULT_ROWS - 4 : TV_RESULT_ROWS} />
+          : <TvStandings results={results} limit={results.themeWords ? TV_RESULT_ROWS - 4 : TV_RESULT_ROWS} />}
+        <ThemeResults results={results} me={null} limit={3} />
         <p className="mt-[1em] opacity-80">{vip ? <><b>{vip.name}</b> starts the next round from their phone.</> : 'Waiting for the VIP…'}</p>
       </section>
     </main>
@@ -283,22 +287,44 @@ function TvResults({ room }: { room: GameRoom }) {
 }
 
 /** Party points: shared by the TV and the phones' results screen. */
-export function Scoreboard({ board, me }: { board: ScoreboardDto; me?: number | null }) {
+/** Party points, best first. `limit` cuts a big group's list (the viewer's own row stays). */
+export function Scoreboard({ board, me, limit = Infinity }: { board: ScoreboardDto; me?: number | null; limit?: number }) {
+  const { rows, more } = shortList(board.scores, limit, (s) => s.playerId === me)
   return (
     <div data-testid="scoreboard">
       <h2 className="font-bold">Scoreboard <span className="font-normal opacity-70">· first to {board.pointsToWin}</span></h2>
       <ol className="mt-[0.4em] grid gap-[0.3em]">
-        {board.scores.map((s, i) => (
+        {rows.map(({ row: s, rank }) => (
           <li key={s.playerId} className={`flex items-center gap-[0.5em] rounded-lg px-[0.6em] py-[0.3em] ${s.playerId === board.matchWinnerId ? 'bg-action text-ink' : 'bg-black/25'}`}
             data-testid={`score-${s.name}`}>
-            <span className="w-[1.5em] opacity-70">{i + 1}.</span>
+            <span className="w-[1.5em] opacity-70">{rank}.</span>
             <span className="font-semibold">{s.playerId === me ? 'You' : s.name}</span>
             {s.lastRound > 0 && <span className="text-[0.8em] opacity-80">+{s.lastRound}</span>}
             <span className="ml-auto font-black tabular-nums" data-testid="score-points">{s.points}</span>
           </li>
         ))}
       </ol>
+      <MoreRows more={more} />
     </div>
+  )
+}
+
+/** Rows that fit under a TV's results title at 1080p; a big group's list stops there. */
+const TV_RESULT_ROWS = 10
+
+function TvStandings({ results, limit }: { results: RoundResultsDto; limit: number }) {
+  const { rows, more } = shortList([...results.tilesRemaining].sort((a, b) => a.tiles - b.tiles), limit)
+  return (
+    <>
+      <ul className="grid gap-[0.3em]">
+        {rows.map(({ row: t }) => (
+          <li key={t.playerId} className="flex justify-between rounded-lg bg-black/25 px-[0.6em] py-[0.3em]">
+            <span>{t.name}</span><span className="tabular-nums">{t.tiles === 0 ? 'finished' : `${t.tiles} left`}</span>
+          </li>
+        ))}
+      </ul>
+      <MoreRows more={more} />
+    </>
   )
 }
 

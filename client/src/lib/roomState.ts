@@ -1,6 +1,6 @@
 import { emptyBoard, type Board, type PendingAction } from './board'
 import type {
-  ActionRejectedDto, GridChangedDto, OwnerGridDto, PlayerDto, RoomSnapshotDto, RoundResultsDto, ScoreboardDto, TileDto,
+  ActionRejectedDto, GridChangedDto, GridPatchedDto, OwnerGridDto, PlacedTileDto, PlayerDto, RoomSnapshotDto, RoundResultsDto, ScoreboardDto, TileDto,
 } from './contracts'
 
 export interface RoomState {
@@ -49,6 +49,7 @@ export type RoomEvent =
   | { type: 'snapshot'; snapshot: RoomSnapshotDto; newRound: boolean; receivedAt: number }
   | { type: 'rack'; rack: TileDto[] }
   | { type: 'grid'; grid: GridChangedDto }
+  | { type: 'gridPatch'; patch: GridPatchedDto }
   | { type: 'pool'; poolCount: number }
   | { type: 'pending'; action: PendingAction }
   | { type: 'done-sent'; id: string }
@@ -57,6 +58,7 @@ export type RoomEvent =
   | { type: 'dropped'; id: string }
   | { type: 'ended'; results: RoundResultsDto }
   | { type: 'players'; players: PlayerDto[] }
+  | { type: 'playerCounts'; counts: number[] }
   | { type: 'frozen'; playerId: number; untilUtc: string | null }
   | { type: 'tvGrid'; grid: OwnerGridDto }
   | { type: 'scoreboard'; scoreboard: ScoreboardDto }
@@ -89,6 +91,9 @@ export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
     case 'grid':
       if (e.grid.version < state.gridVersion) return state
       return { ...state, server: { ...state.server, grid: e.grid.tiles }, gridVersion: e.grid.version }
+    case 'gridPatch':
+      if (e.patch.version < state.gridVersion) return state
+      return { ...state, server: { ...state.server, grid: patchGrid(state.server.grid, e.patch) }, gridVersion: e.patch.version }
     case 'pool':
       return { ...state, poolCount: e.poolCount }
     case 'pending':
@@ -121,6 +126,8 @@ export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
       }
     case 'players':
       return state.snapshot ? { ...state, snapshot: { ...state.snapshot, players: e.players } } : state
+    case 'playerCounts':
+      return state.snapshot ? { ...state, snapshot: { ...state.snapshot, players: withCounts(state.snapshot.players, e.counts) } } : state
     case 'frozen':
       if (state.snapshot?.you.playerId !== e.playerId) return state
       return { ...state, frozenUntilUtc: e.untilUtc }
@@ -138,4 +145,30 @@ export function roomReducer(state: RoomState, e: RoomEvent): RoomState {
     case 'reset':
       return initialRoomState
   }
+}
+
+/** Big groups' PlayerCounts: flat [playerId, rackCount, gridCount, …] triples merged into the player list. */
+export function withCounts(players: PlayerDto[], counts: number[]): PlayerDto[] {
+  const byId = new Map<number, [number, number]>()
+  for (let i = 0; i + 2 < counts.length; i += 3) byId.set(counts[i], [counts[i + 1], counts[i + 2]])
+  return players.map((p) => {
+    const c = byId.get(p.id)
+    return c ? { ...p, rackCount: c[0], gridCount: c[1] } : p
+  })
+}
+
+/** A GridPatched applied to the grid it builds on, in the server's order (top to bottom, then left to right). */
+export function patchGrid(grid: readonly PlacedTileDto[], patch: Pick<GridPatchedDto, 'tiles' | 'removed'>): PlacedTileDto[] {
+  const gone = new Set([...patch.removed, ...patch.tiles.map((t) => t.id)])
+  return [...grid.filter((t) => !gone.has(t.id)), ...patch.tiles].sort((a, b) => a.y - b.y || a.x - b.x)
+}
+
+/** A team's or Co-op table's grid on the TV: it goes out once, under one member's id (the newest wins). */
+export function gridOf(grids: Record<number, OwnerGridDto>, playerIds: readonly number[]): OwnerGridDto | undefined {
+  let best: OwnerGridDto | undefined
+  for (const id of playerIds) {
+    const g = grids[id]
+    if (g && (!best || g.version > best.version)) best = g
+  }
+  return best
 }

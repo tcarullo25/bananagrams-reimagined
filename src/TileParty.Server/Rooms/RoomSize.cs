@@ -18,6 +18,8 @@ public static class RoomSize
 
     /// <summary>Live tile counts (PlayersChanged) go out at most this often in a big group.</summary>
     public static readonly TimeSpan BigGroupPlayersInterval = TimeSpan.FromSeconds(2);
+    /// <summary>A big group's shared grid (Teams, Co-op) reaches teammates at most this often (the mover hears at once).</summary>
+    public static readonly TimeSpan BigGroupGridInterval = TimeSpan.FromSeconds(1);
     /// <summary>The TV gets each player's grid at most this often in a big group (100 ms otherwise).</summary>
     public static readonly TimeSpan BigGroupTvInterval = TimeSpan.FromSeconds(1);
 

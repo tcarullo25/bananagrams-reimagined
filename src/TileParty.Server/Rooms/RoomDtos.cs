@@ -18,7 +18,10 @@ public static class RoomDtos
 
     /// <summary>Every grid, keyed by player: what the TV and spectators see.</summary>
     public static List<OwnerGridDto> AllGrids(GameState state) =>
-        state.Players.Select(p => OwnerGrid(p.Id, state.GridOf(p))).ToList();
+        GridHolders(state).Select(p => OwnerGrid(p.Id, state.GridOf(p))).ToList();
+
+    /// <summary>One player per grid (the first of each team or Co-op table): whose id a shared grid goes out under.</summary>
+    public static IEnumerable<PlayerState> GridHolders(GameState state) => state.Players.DistinctBy(p => p.Owner);
 
     /// <summary>The live player list: everyone seated, with their status in the current round if any.</summary>
     public static List<PlayerDto> Players(RoomMembers members, GameState? state) =>

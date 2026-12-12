@@ -148,6 +148,8 @@ public sealed record RoomSnapshotDto(
     ScoreboardDto? Scoreboard = null);
 
 public sealed record GridChangedDto(int OwnerId, int Version, IReadOnlyList<PlacedTileDto> Tiles);
+/// <summary>What changed since the grid this connection last heard: tiles placed or moved, and tiles taken off.</summary>
+public sealed record GridPatchedDto(int OwnerId, int Version, IReadOnlyList<PlacedTileDto> Tiles, IReadOnlyList<int> Removed);
 public sealed record ActionRejectedDto(string ClientActionId, string ReasonCode, IReadOnlyList<string> InvalidWords, bool? IsConnected);
 public sealed record PoolEventDto(int ByPlayerId, int PoolCount);
 public sealed record PlayerFrozenDto(int PlayerId, DateTimeOffset UntilUtc, IReadOnlyList<string> InvalidWords);
@@ -159,6 +161,8 @@ public static class ClientEvents
     public const string RoundStarted = nameof(RoundStarted);
     public const string RackChanged = nameof(RackChanged);
     public const string GridChanged = nameof(GridChanged);
+    /// <summary>Only what changed since the last GridChanged / GridPatched / snapshot this connection got.</summary>
+    public const string GridPatched = nameof(GridPatched);
     public const string ActionAck = nameof(ActionAck);
     public const string ActionRejected = nameof(ActionRejected);
     public const string DrawHappened = nameof(DrawHappened);
@@ -167,6 +171,8 @@ public static class ClientEvents
     public const string PlayerUnfrozen = nameof(PlayerUnfrozen);
     public const string RoundEnded = nameof(RoundEnded);
     public const string PlayersChanged = nameof(PlayersChanged);
+    /// <summary>Big groups: only tile counts changed. Flat [playerId, rackCount, gridCount, …] for the players that changed.</summary>
+    public const string PlayerCounts = nameof(PlayerCounts);
     public const string Kicked = nameof(Kicked);
     /// <summary>To the TV group only, at most every 100 ms per player.</summary>
     public const string TvGrid = nameof(TvGrid);

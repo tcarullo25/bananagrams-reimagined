@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RoomSnapshotDto } from './contracts'
-import { initialRoomState, roomReducer } from './roomState'
+import { gridOf, initialRoomState, patchGrid, roomReducer, withCounts } from './roomState'
 
 const snapshot = (over: Partial<RoomSnapshotDto> = {}): RoomSnapshotDto => ({
   code: 'BCDF', mode: 'Solo', phase: 'Playing', settings: {},
@@ -79,5 +79,38 @@ describe('roomReducer', () => {
     expect(s.frozenUntilUtc).toBe('2026-01-01T12:01:00Z')
     s = roomReducer(s, { type: 'frozen', playerId: 1, untilUtc: null })
     expect(s.frozenUntilUtc).toBeNull()
+  })
+})
+
+describe('withCounts', () => {
+  const p = (id: number) => ({ id, name: `P${id}`, isVip: false, isBot: false, connected: true, status: 'Active' as const, rackCount: 11, gridCount: 0 })
+
+  it('updates only the players in the triples, and ignores ids it does not know', () => {
+    const players = [p(1), p(2), p(3)]
+    const out = withCounts(players, [2, 9, 2, 3, 8, 3, 99, 1, 1])
+    expect(out.map((x) => [x.id, x.rackCount, x.gridCount])).toEqual([[1, 11, 0], [2, 9, 2], [3, 8, 3]])
+    expect(out[0]).toBe(players[0])
+  })
+})
+
+describe('patchGrid', () => {
+  const t = (id: number, x: number, y: number, letter = 'A') => ({ id, letter, x, y })
+
+  it('adds, moves and removes tiles, in the server order', () => {
+    const grid = [t(1, 0, 0), t(2, 1, 0), t(3, 0, 1)]
+    const out = patchGrid(grid, { tiles: [t(4, 5, -1), t(2, 2, 1)], removed: [3] })
+    expect(out).toEqual([t(4, 5, -1), t(1, 0, 0), t(2, 2, 1)])
+  })
+
+  it('removing a tile that is already gone is harmless', () => {
+    expect(patchGrid([t(1, 0, 0)], { tiles: [], removed: [7] })).toEqual([t(1, 0, 0)])
+  })
+})
+
+describe('gridOf', () => {
+  it("finds a team's grid under any member's id, newest first", () => {
+    const g = (playerId: number, version: number) => ({ playerId, version, tiles: [] })
+    expect(gridOf({ 3: g(3, 4), 5: g(5, 9) }, [1, 3, 5])?.version).toBe(9)
+    expect(gridOf({}, [1])).toBeUndefined()
   })
 })

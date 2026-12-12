@@ -31,13 +31,14 @@ public sealed class RoomMember(string token, string name, RoomRole role, string?
     // ---- What this member's connection has seen -----------------------------------------------
 
     private string? _sentRack;
-    private int _sentGridVersion = -1;
+    /// <summary>The grid this connection last heard (it gets only the changes after that).</summary>
+    public SentGrid SentGrid { get; } = new();
 
     /// <summary>Forget what was sent, so the next sync sends everything (reconnects, new rounds).</summary>
     internal void ResetSent()
     {
         _sentRack = null;
-        _sentGridVersion = -1;
+        SentGrid.Reset();
     }
 
     /// <summary>Records the rack and grid as sent (a snapshot just carried them).</summary>
@@ -45,7 +46,7 @@ public sealed class RoomMember(string token, string name, RoomRole role, string?
     {
         if (PlayerId is not { } pid || game.State.FindPlayer(pid) is not { } p) return;
         TryMarkRack(p.Rack);
-        TryMarkGrid(game.State.GridOf(p));
+        SentGrid.Mark(p.Owner.Value, game.State.GridOf(p));
     }
 
     /// <summary>True (and recorded) when the rack differs from what was last sent.</summary>
@@ -54,14 +55,6 @@ public sealed class RoomMember(string token, string name, RoomRole role, string?
         var signature = string.Join(',', rack.Tiles.Select(t => t.Id.Value));
         if (signature == _sentRack) return false;
         _sentRack = signature;
-        return true;
-    }
-
-    /// <summary>True (and recorded) when the grid's version differs from what was last sent.</summary>
-    internal bool TryMarkGrid(Grid grid)
-    {
-        if (grid.Version == _sentGridVersion) return false;
-        _sentGridVersion = grid.Version;
         return true;
     }
 }

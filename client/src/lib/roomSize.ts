@@ -35,3 +35,16 @@ export function leaders<T extends { id: number; rackCount: number }>(players: T[
   )
   return players.filter((p) => picked.has(p.id)) // seat order, so a panel only moves when it changes hands
 }
+
+/**
+ * A long list cut to its top `limit` rows (results and scoreboards in big groups), keeping the viewer's own row
+ * if it fell below the cut. Each row keeps its rank (1-based); `more` counts the rows left out.
+ */
+export function shortList<T>(rows: readonly T[], limit: number, isMine: (row: T) => boolean = () => false) {
+  const ranked = rows.map((row, i) => ({ row, rank: i + 1 }))
+  if (rows.length <= limit) return { rows: ranked, more: 0 }
+  const top = ranked.slice(0, limit)
+  const mine = ranked.slice(limit).find((r) => isMine(r.row))
+  const shown = mine ? [...top.slice(0, limit - 1), mine] : top
+  return { rows: shown, more: rows.length - shown.length }
+}

@@ -25,6 +25,25 @@ public sealed class RecordingPublisher : IRoomPublisher
     public List<T> Of<T>(string target, string method) => To(target).Where(m => m.Method == method).Select(m => (T)m.Arg!).ToList();
     public T Last<T>(string target, string method) => Of<T>(target, method).Last();
     public void Clear() => Messages.Clear();
+
+    /// <summary>The grid a connection has heard so far: snapshots, then GridChanged / GridPatched applied in order, as a phone does.</summary>
+    public List<PlacedTileDto> GridHeard(string connectionId)
+    {
+        var grid = new Dictionary<int, PlacedTileDto>();
+        foreach (var m in To(connectionId))
+        {
+            switch (m.Arg)
+            {
+                case RoomSnapshotDto { Game.YourGrid: { } g }: grid = g.ToDictionary(t => t.Id); break;
+                case GridChangedDto full: grid = full.Tiles.ToDictionary(t => t.Id); break;
+                case GridPatchedDto patch:
+                    foreach (var id in patch.Removed) grid.Remove(id);
+                    foreach (var t in patch.Tiles) grid[t.Id] = t;
+                    break;
+            }
+        }
+        return grid.Values.OrderBy(t => t.Y).ThenBy(t => t.X).ToList();
+    }
 }
 
 public static class ServerTestKit

@@ -167,6 +167,8 @@ export interface RoomSnapshotDto {
 }
 
 export interface GridChangedDto { ownerId: number; version: number; tiles: PlacedTileDto[] }
+/** What changed since the grid this connection last heard: tiles placed or moved, and tile ids taken off. */
+export interface GridPatchedDto { ownerId: number; version: number; tiles: PlacedTileDto[]; removed: number[] }
 export interface ActionRejectedDto {
   clientActionId: string
   reasonCode: string
@@ -181,6 +183,7 @@ export interface ServerEvents {
   RoundStarted: RoomSnapshotDto
   RackChanged: TileDto[]
   GridChanged: GridChangedDto
+  GridPatched: GridPatchedDto
   ActionAck: string
   ActionRejected: ActionRejectedDto
   DrawHappened: PoolEventDto
@@ -189,6 +192,8 @@ export interface ServerEvents {
   PlayerUnfrozen: number
   RoundEnded: RoundResultsDto
   PlayersChanged: PlayerDto[]
+  /** Big groups: only tile counts changed. Flat [playerId, rackCount, gridCount, …] for the players that changed. */
+  PlayerCounts: number[]
   Kicked: string
   TvGrid: OwnerGridDto
   Scoreboard: ScoreboardDto

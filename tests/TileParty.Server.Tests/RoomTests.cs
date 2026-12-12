@@ -172,7 +172,7 @@ public class RoomTests
         await room.ActAsync("c1", "a", Place(rack[0].Id, 0, 0));
         await room.ActAsync("c1", "b", Place(rack[1].Id, 3, 2));
         var rackBefore = pub.Last<IReadOnlyList<TileDto>>("c1", ClientEvents.RackChanged);
-        var gridBefore = pub.Last<GridChangedDto>("c1", ClientEvents.GridChanged);
+        var gridBefore = pub.GridHeard("c1");
 
         await room.DisconnectAsync("c1");
         var again = await room.JoinAsync("c2", "ignored", RoomRole.Player, join.PlayerToken);
@@ -180,7 +180,8 @@ public class RoomTests
         Assert.Equal(join.PlayerId, again.PlayerId);
         var snap = pub.Last<RoomSnapshotDto>("c2", ClientEvents.RoomSnapshot);
         Assert.Equal(rackBefore, snap.Game!.YourRack!);
-        Assert.Equal(gridBefore.Tiles, snap.Game.YourGrid!);
+        Assert.Equal(gridBefore, snap.Game.YourGrid!);
+        Assert.Equal(2, gridBefore.Count);
         Assert.Equal("Maya", snap.Players.Single().Name);
     }
 

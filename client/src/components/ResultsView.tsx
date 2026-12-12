@@ -3,6 +3,8 @@ import { Button, Icon, TableSurface, TileGrid } from '../design'
 import type { RoundResultsDto, ScoreboardDto, SolitaireResultDto } from '../lib/contracts'
 import { ThemeResults, THEME_MARK } from './Theme'
 import { Scoreboard } from './TvView'
+import { MoreRows } from './MoreRows'
+import { shortList } from '../lib/roomSize'
 import { formatClock } from '../lib/board'
 import { iWonRound } from '../lib/playRules'
 
@@ -19,6 +21,9 @@ interface Props {
   scoreboard?: ScoreboardDto | null
 }
 
+/** A big group's standings and scoreboard stop here on a phone (your own row stays), so the buttons stay near. */
+const PHONE_RESULT_ROWS = 8
+
 export function ResultsView({ results, me, myTeam = null, solo, actions, scoreboard }: Props) {
   const won = results.winnerPlayerId != null
   const teamWin = results.winnerTeam != null
@@ -28,6 +33,7 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
     : solo ? (won ? 'Solved!' : 'Round over')
     : iWon ? (teamWin ? 'Your team wins!' : 'You win!') : won ? `${results.winnerName} wins` : 'Round over'
   const words = results.winningWords.length
+  const standings = shortList([...results.tilesRemaining].sort((a, b) => a.tiles - b.tiles), PHONE_RESULT_ROWS, (t) => t.playerId === me)
   // Theme Race: the winner's theme words get the star in the word list.
   const themed = new Set(results.themeWords?.find((t) => t.playerId === results.winnerPlayerId)?.words ?? [])
   // The primary button's autoFocus scrolls it into view; start at the top so the title and score show first.
@@ -71,10 +77,10 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
             </ul>
           </>
         )}
-        <ThemeResults results={results} me={me} />
+        <ThemeResults results={results} me={me} limit={PHONE_RESULT_ROWS} />
         {!solo && !coop && (
           <ul className="mt-5 grid gap-1" data-testid="result-standings">
-            {[...results.tilesRemaining].sort((a, b) => a.tiles - b.tiles).map((t) => (
+            {standings.rows.map(({ row: t }) => (
               <li key={t.playerId} className="flex justify-between rounded-md bg-black/25 px-3 py-1.5">
                 <span className={t.playerId === me ? 'font-bold text-action' : ''}>{t.playerId === me ? 'You' : t.name}</span>
                 <span className="tabular-nums opacity-80">{t.tiles === 0 ? 'finished' : `${t.tiles} left`}</span>
@@ -82,6 +88,7 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
             ))}
           </ul>
         )}
+        {!solo && !coop && <MoreRows more={standings.more} />}
         {scoreboard && (
           <div className="mt-5">
             {scoreboard.matchWinnerName && (
@@ -89,7 +96,7 @@ export function ResultsView({ results, me, myTeam = null, solo, actions, scorebo
                 {scoreboard.matchWinnerId === me ? 'You win the match!' : `${scoreboard.matchWinnerName} wins the match!`}
               </p>
             )}
-            <Scoreboard board={scoreboard} me={me} />
+            <Scoreboard board={scoreboard} me={me} limit={PHONE_RESULT_ROWS} />
           </div>
         )}
         {results.fastestDraw && (
