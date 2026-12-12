@@ -484,7 +484,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     penalty, any mode except Solitaire (its scores compare only if nobody gets help); hidden while Assist is on
     (redundant). Like Assist it doesn't apply the family filter.
 
-65. **Auto deploy** (user's choice, 2026-12-12, over a deploy button): `.github/workflows/deploy.yml` tests then
+66. **Auto deploy** (user's choice, 2026-12-12, over a deploy button): `.github/workflows/deploy.yml` tests then
     deploys every push to `main`, so pushing to `main` (decision 32) now restarts the live server and ends games
     in progress. Keyless auth (Workload Identity Federation, trusted for this repo's `main` only); the deploy
     account has only the roles `run deploy --source` needs. Skips the deploy until `GCP_WORKLOAD_IDENTITY_PROVIDER`
