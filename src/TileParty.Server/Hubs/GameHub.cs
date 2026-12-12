@@ -41,6 +41,8 @@ public sealed class GameHub(RoomManager rooms, HubRateLimiter limiter) : Hub
         return Current().PingAsync(Context.ConnectionId, kind, cell);
     });
 
+    public Task CloseRoom() => Guard(() => rooms.CloseAsync(Current(), Context.ConnectionId));
+
     public Task Kick(int playerId) => Guard(() => Current().KickAsync(Context.ConnectionId, playerId));
 
     public Task PlaceTile(string clientActionId, int tileId, int x, int y) =>

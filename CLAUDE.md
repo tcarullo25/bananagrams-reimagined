@@ -119,6 +119,7 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
 | `pages/LeaderboardPage.tsx` | Solitaire leaderboard (this week / all time; `?me=<entryId>` highlights a game) |
 | `pages/SettingsPage.tsx`, `HowToPlayPage.tsx`, `NotFoundPage.tsx` | device settings, rules walk-through, 404 |
 | `pages/HostPage.tsx`, `components/TvView.tsx` | the TV: lobby (code, QR), live panels, results + `Scoreboard`; also the phone spectator view |
+| `components/NewRoomButton.tsx` | the TV's "New room" (asks first; `CloseRoom`, then HostPage mounts a fresh room) |
 
 ### Engine map
 
@@ -491,6 +492,13 @@ data/themes.json              Theme Race themes: id, name, blurb, examples, hand
     in progress. Keyless auth (Workload Identity Federation, trusted for this repo's `main` only); the deploy
     account has only the roles `run deploy --source` needs. Skips the deploy until `GCP_WORKLOAD_IDENTITY_PROVIDER`
     and `GCP_SERVICE_ACCOUNT` repo variables exist. See HOSTING.md "Automatic deploys".
+67. **Empty rooms stop; the TV can start over** (user report, 2026-12-12: left a TV game and two CPUs played on, and
+    /host kept rejoining it). The TV counts as someone connected, so such a room never looked empty. (a) A round that
+    no human player is still in (left, removed, or away past `ReconnectGrace`) ends with no winner: the CPUs are taken
+    out too (`EndIfOnlyCpusLeft`). A reload within the grace keeps the round going. (b) The TV header has **New room**
+    (with a confirm): the hub's `CloseRoom`, allowed only for a `Host` member, sends `RoomClosed` to everyone, removes
+    the room, and `/host` sets up a fresh one. It isn't offered on a cast tab (`/host?room=`), whose room is a phone's.
+    The "Room closed" screen on the TV also offers New room. Phones still have no "end the round" button (not asked for).
 
 ## Open questions (for the user)
 

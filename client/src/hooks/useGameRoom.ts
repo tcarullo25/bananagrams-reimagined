@@ -119,6 +119,15 @@ export function useGameRoom() {
   const startRound = useCallback(() => command((c) => c.startRound()), [command])
   const updateSettings = useCallback((settings: RoomSettingsDto) => command((c) => c.updateSettings(settings)), [command])
   const kick = useCallback((playerId: number) => command((c) => c.kick(playerId)), [command])
+  /**
+   * The TV only: closes the room for everyone. The answer is `RoomClosed` (see `closed`), which lets go of
+   * the connection, so the call itself may then fail; only a refusal while still connected is shown.
+   */
+  const closeRoom = useCallback(async () => {
+    if (!conn) return
+    try { await conn.closeRoom() }
+    catch (e) { if (!parked.current) showToast((e as Error).message) }
+  }, [conn, showToast])
   const setTeam = useCallback((playerId: number, team: number) => command((c) => c.setTeam(playerId, team)), [command])
   const balanceTeams = useCallback(() => command((c) => c.balanceTeams()), [command])
 
@@ -168,6 +177,6 @@ export function useGameRoom() {
 
   return {
     ready: conn !== null, status, state, board, toast, showToast, clearToast,
-    createRoom, join, leave, startRound, act, done, draw, updateSettings, kick, kicked, closed, setTeam, balanceTeams, ping,
+    createRoom, join, leave, startRound, act, done, draw, updateSettings, kick, closeRoom, kicked, closed, setTeam, balanceTeams, ping,
   }
 }

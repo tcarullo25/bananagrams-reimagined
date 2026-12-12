@@ -108,6 +108,7 @@ public sealed partial class Room
                 BroadcastSnapshots();
             }
         }
+        EndIfOnlyCpusLeft();
     }
 
     /// <summary>

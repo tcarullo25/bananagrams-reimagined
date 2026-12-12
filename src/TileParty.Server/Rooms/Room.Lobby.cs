@@ -58,6 +58,7 @@ public sealed partial class Room
         RemoveFromGroups(connectionId, member);
         _members.Remove(member);
         RemoveFromRound(member);
+        EndIfOnlyCpusLeft();
         UpdateEmptySince();
         BroadcastSnapshots();
     }
@@ -80,6 +81,7 @@ public sealed partial class Room
 
         _members.Remove(target);
         RemoveFromRound(target);
+        EndIfOnlyCpusLeft();
         if (target.IsBot)
         {
             Settings = Settings with { CpuOpponents = _members.BotCount };
@@ -168,6 +170,28 @@ public sealed partial class Room
     {
         if (member.PlayerId is { } pid && _game?.State.Phase == GamePhase.Playing && IsInRound(pid))
             _game.RemovePlayer(pid, _time.GetUtcNow());
+    }
+
+    /// <summary>
+    /// A round that no person is still playing ends with no winner, so CPUs don't race on for an
+    /// empty room (or just a TV, which counts as someone there and keeps the room open).
+    /// </summary>
+    private void EndIfOnlyCpusLeft()
+    {
+        if (_game?.State.Phase != GamePhase.Playing) return;
+        if (_members.Players.Any(m => !m.IsBot && m.PlayerId is { } p && IsInRound(p))) return;
+        var now = _time.GetUtcNow();
+        foreach (var bot in _members.Bots)
+            if (bot.PlayerId is { } p && IsInRound(p)) _game.RemovePlayer(p, now);
+    }
+
+    /// <summary>The TV that set the room up closes it ("New room"): everyone in it is told.</summary>
+    private void Close(string connectionId)
+    {
+        if (_members.WithConnection(connectionId) is not { Role: RoomRole.Host })
+            throw new RoomException("Only the TV can close the room.");
+        _botCts?.Cancel();
+        ToRoom(ClientEvents.RoomClosed, "The TV closed this room. Join its new room with the code on the TV.");
     }
 
     private void UpdateEmptySince()

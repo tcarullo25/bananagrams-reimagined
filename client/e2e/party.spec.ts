@@ -72,3 +72,25 @@ test('party on a TV: lobby with QR, live panels, scoreboard across three rounds,
   await expect(tv.getByTestId('scoreboard')).toContainText('first to 10')
   await expect(maya.getByTestId('scoreboard')).toContainText('9')
 })
+
+test('the TV starts a new room: the old one closes for everyone, and a reload keeps the new one', async ({ browser }) => {
+  const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage()
+  await tv.goto('/host')
+  const code = (await tv.getByTestId('tv-code').textContent())!.trim()
+  const maya = await joinAs(browser, code, 'Maya')
+  await expect(tv.getByTestId('tv-lobby-players')).toContainText('Maya')
+
+  await tv.getByRole('button', { name: 'New room' }).click()
+  await tv.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(tv.getByTestId('tv-code')).toHaveText(code)
+
+  await tv.getByRole('button', { name: 'New room' }).click()
+  await tv.getByRole('dialog').getByRole('button', { name: 'New room' }).click()
+  await expect(tv.getByTestId('tv-code')).not.toHaveText(code)
+  const fresh = (await tv.getByTestId('tv-code').textContent())!.trim()
+  await expect(tv.getByTestId('tv-lobby-players')).toContainText('Waiting for players')
+  await expect(maya.getByText(/The TV closed this room/)).toBeVisible()
+
+  await tv.reload()
+  await expect(tv.getByTestId('tv-code')).toHaveText(fresh)
+})

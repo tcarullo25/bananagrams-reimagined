@@ -44,6 +44,8 @@ export class GameConnection {
   balanceTeams = () => this.invoke<void>('BalanceTeams')
   ping = (kind: PingKind, cell: { x: number; y: number } | null) => this.invoke<void>('Ping', kind, cell)
   leaveRoom = () => this.invoke<void>('LeaveRoom')
+  /** The TV only: closes the room for everyone in it. */
+  closeRoom = () => this.invoke<void>('CloseRoom')
 
   placeTile = (id: string, tileId: number, x: number, y: number) => this.invoke<void>('PlaceTile', id, tileId, x, y)
   moveTile = (id: string, tileId: number, x: number, y: number) => this.invoke<void>('MoveTile', id, tileId, x, y)

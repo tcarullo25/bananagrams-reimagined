@@ -112,6 +112,9 @@ public sealed partial class Room : IAsyncDisposable
     public void OnKicked(Action<string> handler) => _onKicked = handler;
 
     /// <summary>Tells everyone still connected that the room is closing (call before disposing it).</summary>
+    /// <summary>The TV closes the room; the caller (RoomManager) then removes it.</summary>
+    public Task CloseAsync(string connectionId) => RunAsync(() => Close(connectionId));
+
     public Task NotifyClosingAsync() =>
         RunAsync(() => ToRoom(ClientEvents.RoomClosed, "This room has closed. Start a new one to keep playing."));
 

@@ -51,6 +51,15 @@ export function QuitDialog({ onePlayer, onQuit, onCancel }: { onePlayer: boolean
   )
 }
 
+/** The TV starting over: its room closes for everyone, CPUs and all. */
+export function NewRoomDialog({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <ConfirmDialog title="Start a new room?" confirm="New room" onConfirm={onConfirm} onCancel={onCancel}>
+      This room closes for everyone in it, and any game in progress ends. Phones join the new room with its code.
+    </ConfirmDialog>
+  )
+}
+
 /** The VIP removing someone, from the lobby or (by tapping their card) mid-round. */
 export function RemovePlayerDialog({ name, isBot, midRound, onRemove, onCancel }: {
   name: string; isBot: boolean; midRound: boolean; onRemove: () => void; onCancel: () => void

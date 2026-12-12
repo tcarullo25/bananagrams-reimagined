@@ -1,0 +1,82 @@
+using TileParty.Server.Contracts;
+using TileParty.Server.Rooms;
+using static TileParty.Server.Tests.ServerTestKit;
+
+namespace TileParty.Server.Tests;
+
+/// <summary>Rooms that nobody is playing in anymore: CPUs stop, and the TV can start over.</summary>
+public class EmptyRoomTests
+{
+    private static RoomSettingsDto TwoCpus => new() { CpuOpponents = 2, CpuDifficulty = "Easy" };
+
+    [Fact]
+    public async Task The_round_ends_when_the_last_person_leaves_and_only_cpus_are_left()
+    {
+        var (room, pub, _) = NewRoom(GameModeKind.Party, TwoCpus);
+        await using var _r = room;
+        await room.JoinAsync("tv", "TV", RoomRole.Host, null);
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+        await room.StartRoundAsync("c1");
+
+        await room.LeaveAsync("c1");
+
+        var results = pub.Last<RoundResultsDto>("room:BCDF", ClientEvents.RoundEnded);
+        Assert.Null(results.WinnerPlayerId);
+        Assert.Equal(RoomPhase.Ended, pub.Last<RoomSnapshotDto>("tv", ClientEvents.RoomSnapshot).Phase);
+    }
+
+    [Fact]
+    public async Task The_round_ends_when_the_last_person_stays_away_too_long()
+    {
+        var (room, pub, time) = NewRoom(GameModeKind.Party, TwoCpus);
+        await using var _r = room;
+        await room.JoinAsync("tv", "TV", RoomRole.Host, null);
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+        await room.StartRoundAsync("c1");
+
+        await room.DisconnectAsync("c1");
+        time.Advance(TimeSpan.FromSeconds(30));
+        await room.TickAsync();
+        Assert.Empty(pub.Of<RoundResultsDto>("room:BCDF", ClientEvents.RoundEnded)); // a reload is fine
+
+        time.Advance(TimeSpan.FromSeconds(31));
+        await room.TickAsync();
+        Assert.Null(pub.Last<RoundResultsDto>("room:BCDF", ClientEvents.RoundEnded).WinnerPlayerId);
+    }
+
+    [Fact]
+    public async Task The_round_goes_on_while_one_person_is_still_playing()
+    {
+        var (room, pub, _) = NewRoom(GameModeKind.Party, new RoomSettingsDto { CpuOpponents = 1, CpuDifficulty = "Easy" });
+        await using var _r = room;
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+        await room.JoinAsync("c2", "Leo", RoomRole.Player, null);
+        await room.StartRoundAsync("c1");
+
+        await room.LeaveAsync("c2");
+
+        Assert.Empty(pub.Of<RoundResultsDto>("room:BCDF", ClientEvents.RoundEnded));
+    }
+
+    [Fact]
+    public async Task The_tv_can_close_its_room_and_everyone_is_told()
+    {
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);
+        var pub = new RecordingPublisher();
+        var manager = new RoomManager(pub, time, SharedWordList, Microsoft.Extensions.Options.Options.Create(Options()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<RoomManager>.Instance);
+        var room = manager.Create(GameModeKind.Party, TwoCpus);
+        await room.JoinAsync("tv", "TV", RoomRole.Host, null);
+        await room.JoinAsync("c1", "Maya", RoomRole.Player, null);
+        manager.Track("tv", room.Code);
+        manager.Track("c1", room.Code);
+
+        await Assert.ThrowsAsync<RoomException>(() => manager.CloseAsync(room, "c1")); // a phone can't
+        Assert.NotNull(manager.Get(room.Code));
+
+        await manager.CloseAsync(room, "tv");
+        Assert.Contains(pub.Messages, m => m.Target == $"room:{room.Code}" && m.Method == ClientEvents.RoomClosed);
+        Assert.Null(manager.Get(room.Code));
+        Assert.Null(manager.ForConnection("c1"));
+    }
+}

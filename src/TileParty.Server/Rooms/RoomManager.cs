@@ -57,13 +57,24 @@ public sealed class RoomManager(
         {
             bool expired = now - room.CreatedAt >= o.MaxRoomLifetime
                 || (room.EmptySince is { } empty && now - empty >= o.EmptyRoomLifetime);
-            if (!expired || !_rooms.TryRemove(code, out _)) continue;
-            foreach (var (conn, c) in _connectionRooms)
-                if (c == code) _connectionRooms.TryRemove(conn, out _);
-            try { await room.NotifyClosingAsync(); } catch (RoomException) { }
-            await room.DisposeAsync();
-            logger.LogInformation("Removed room {Code}", code);
+            if (!expired) continue;
+            await RemoveAsync(room, async () => { try { await room.NotifyClosingAsync(); } catch (RoomException) { } });
         }
+    }
+
+    /// <summary>The TV closes its room ("New room"). Only a TV in the room may.</summary>
+    public Task CloseAsync(Room room, string connectionId) => RemoveAsync(room, () => room.CloseAsync(connectionId));
+
+    /// <summary>Tells the room's members (<paramref name="notify"/>), then forgets and disposes it.</summary>
+    private async Task RemoveAsync(Room room, Func<Task> notify)
+    {
+        if (Get(room.Code) != room) return; // already gone
+        await notify(); // a refusal (RoomException) leaves the room as it was
+        if (!_rooms.TryRemove(room.Code, out _)) return;
+        foreach (var (conn, c) in _connectionRooms)
+            if (c == room.Code) _connectionRooms.TryRemove(conn, out _);
+        await room.DisposeAsync();
+        logger.LogInformation("Removed room {Code}", room.Code);
     }
 }
 

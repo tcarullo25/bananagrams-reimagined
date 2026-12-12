@@ -12,6 +12,7 @@ import type { PlayerDto, ScoreboardDto } from '../lib/contracts'
 import { CastButton } from './CastButton'
 import { ConnectionBanner } from './ConnectionBanner'
 import { MusicButton } from './MusicButton'
+import { NewRoomButton } from './NewRoomButton'
 import { ThemeResults, THEME_MARK } from './Theme'
 import { Clock } from './TopBar'
 
@@ -19,9 +20,10 @@ import { Clock } from './TopBar'
 /**
  * The shared big screen (DESIGN.md §4.3, §7.3): lobby with the code, QR and players; live panels of
  * every player's grid during a round (never their racks); results and the scoreboard between rounds.
- * Read-only: the VIP runs the game from their phone. Also used for phone spectators.
+ * Read-only: the VIP runs the game from their phone; the TV can only start over (`onNewRoom`).
+ * Also used for phone spectators.
  */
-export function TvView({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
+export function TvView({ room, onLeave, onNewRoom }: { room: GameRoom; onLeave?: () => void; onNewRoom?: () => void }) {
   const { state } = room
   const snapshot = state.snapshot!
   const joinPath = `${location.host}/join`
@@ -32,7 +34,7 @@ export function TvView({ room, onLeave }: { room: GameRoom; onLeave?: () => void
 
   return (
     <TableSurface tone="tv" className="flex min-h-dvh flex-col text-[clamp(16px,1.6vw,32px)]" data-testid="tv">
-      <TvHeader room={room} onLeave={onLeave} />
+      <TvHeader room={room} onLeave={onLeave} onNewRoom={onNewRoom} />
       {snapshot.phase === 'Lobby' && <TvLobby room={room} joinPath={joinPath} />}
       {snapshot.phase === 'Playing' && <TvPanels room={room} />}
       {snapshot.phase === 'Ended' && <TvResults room={room} />}
@@ -42,7 +44,7 @@ export function TvView({ room, onLeave }: { room: GameRoom; onLeave?: () => void
   )
 }
 
-function TvHeader({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
+function TvHeader({ room, onLeave, onNewRoom }: { room: GameRoom; onLeave?: () => void; onNewRoom?: () => void }) {
   const { state } = room
   const snapshot = state.snapshot!
   const [soundOn, setSoundOn] = useState(sound.enabled())
@@ -74,6 +76,7 @@ function TvHeader({ room, onLeave }: { room: GameRoom; onLeave?: () => void }) {
       <span className={`opacity-80 ${snapshot.phase === 'Lobby' ? 'sr-only' : 'max-[699px]:sr-only'}`}>
         Join at <b>{location.host}/join</b> · code <b className="tracking-widest" data-testid="tv-code">{snapshot.code}</b>
       </span>
+      {onNewRoom && <NewRoomButton onNewRoom={onNewRoom} />}
       <CastButton code={snapshot.code} onError={room.showToast} round />
       {snapshot.you.role === 'Host' && <MusicButton className="bg-black/25 active:bg-black/40" />}
       <button
