@@ -67,6 +67,7 @@ client/                       React + TS + Vite + Tailwind; src/lib is the teste
 client/src/design/            design system: tokens, primitives (Tile, Rack, Table, ActionToken, PlayerPanel…),
                               motion, sound, music, haptics, fonts. Spec: DESIGN-SYSTEM.md; adoption guide: MIGRATION.md;
                               live preview at /styleguide
+RUNNING-IT.md                 keeping it running at $0 without help: checks, alerts, fixes
 deploy/artifact-cleanup.json  Artifact Registry cleanup policy for Cloud Run deploys (keeps the latest 3 images)
 .github/workflows/deploy.yml  push to main → all tests → Cloud Run deploy (once GCP_* repo variables are set)
 deploy/setup-github-deploy.sh one-time Google setup for that (keyless: Workload Identity Federation)
